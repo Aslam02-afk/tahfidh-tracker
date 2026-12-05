@@ -1,31 +1,7 @@
 // js/settings.js
 
-// ── Backend API URL — update after deploying to Render ───────────────────
 // ── Backend API URL (same-origin for Vercel, Render, & localhost)
 const API_BASE = '';
-
-function updateDarkBtn() {
-  const isDark = document.documentElement.classList.contains('dark');
-  const btn = qs('darkModeBtn');
-  if (btn) btn.textContent = isDark ? t('disable') : t('enable');
-  updateDarkIcon();
-}
-
-function updateLangBtn() {
-  const lang = getLang();
-  const btn = qs('langBtn');
-  if (btn) btn.textContent = lang === 'ar' ? 'English' : 'العربية';
-}
-
-updateDarkBtn();
-updateLangBtn();
-
-function switchLang() {
-  toggleLang();
-  updateDarkBtn();
-  updateLangBtn();
-  applyLang();
-}
 
 function doImport() {
   const file = qs('importFile').files[0];
@@ -44,7 +20,7 @@ function doImport() {
 
 function clearAllData() {
   if (confirm(t('clearConfirm'))) {
-    localStorage.removeItem('tahfidh_tracker_db');
+    dbClearAll();
     alert(t('clearDone'));
     location.href = 'index.html';
   }
@@ -59,8 +35,12 @@ async function shareApp() {
   };
   if (navigator.share) {
     try { await navigator.share(data); } catch (_) {}
+  } else if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url)
+      .then(() => alert(t('shareCopied')))
+      .catch(() => prompt(t('shareBtn'), url));
   } else {
-    navigator.clipboard.writeText(url).then(() => alert(t('shareCopied')));
+    prompt(t('shareBtn'), url);
   }
 }
 
@@ -84,10 +64,12 @@ async function sendContactMessage() {
   }
 
   const btn = qs('contactSubmitBtn');
-  const originalText = btn ? btn.textContent : '';
+  const btnLabel = btn ? btn.querySelector('span') : null;
+  const originalText = btnLabel ? btnLabel.textContent : (btn ? btn.textContent : '');
   if (btn) {
     btn.disabled = true;
-    btn.textContent = t('contactSending');
+    if (btnLabel) btnLabel.textContent = t('contactSending');
+    else btn.textContent = t('contactSending');
   }
 
   try {
@@ -129,7 +111,8 @@ async function sendContactMessage() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = originalText;
+      if (btnLabel) btnLabel.textContent = originalText;
+      else btn.textContent = originalText;
     }
   }
 }
@@ -139,17 +122,6 @@ async function sendContactMessage() {
    ========================= */
 const FEEDBACK_QUEUE_KEY = "tt_feedback_queue_v1";
 var selectedStars    = 0;
-var _telegramConfig  = null;
-
-async function getTelegramConfig() {
-  if (_telegramConfig) return _telegramConfig;
-  try {
-    const res = await fetch(`${API_BASE}/api/config`);
-    if (!res.ok) throw new Error('config_failed');
-    _telegramConfig = await res.json();
-    return _telegramConfig;
-  } catch { return null; }
-}
 
 function setTextSafe(id, text) {
   const el = qs(id);
@@ -190,45 +162,19 @@ function saveFeedbackQueue(items) { localStorage.setItem(FEEDBACK_QUEUE_KEY, JSO
 function enqueueFeedback(item) { const q = loadFeedbackQueue(); q.push(item); saveFeedbackQueue(q); }
 
 async function sendFeedbackToBackend(payload) {
-  // First attempt: secure backend endpoint (token never exposed to client)
-  try {
-    const res = await fetch(`${API_BASE}/api/send-rating`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        rating: payload.rating,
-        comment: payload.comment,
-        timestamp: payload.timestamp
-      })
-    });
-    if (res.ok) return;
-  } catch (err) {
-    console.warn('[send-rating] Backend endpoint failed, trying fallback:', err);
+  const res = await fetch(`${API_BASE}/api/send-rating`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      rating: payload.rating,
+      comment: payload.comment,
+      timestamp: payload.timestamp
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || "feedback_failed");
   }
-
-  // Fallback: direct Telegram call if backend provides /api/config
-  const config = await getTelegramConfig();
-  if (!config?.botToken || !config?.userId) throw new Error("feedback_failed");
-
-  const text = [
-    "━━━━━━━━━━━━━━━━━━",
-    "⭐ Tahfidh Tracker – New Rating",
-    "━━━━━━━━━━━━━━━━━━",
-    "",
-    `📊 Rating: ${payload.rating} / 5  ${"⭐".repeat(payload.rating)}`,
-    `💬 Feedback:\n${payload.comment?.trim() || "No comment"}`,
-    "",
-    `🕒 Time: ${payload.timestamp || new Date().toISOString()}`,
-    "",
-    "━━━━━━━━━━━━━━━━━━"
-  ].join("\n");
-
-  const res = await fetch(
-    `https://api.telegram.org/bot${config.botToken}/sendMessage`,
-    { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: config.userId, text }) }
-  );
-  if (!res.ok) throw new Error("feedback_failed");
 }
 
 async function flushFeedbackQueue() {
@@ -283,9 +229,10 @@ async function submitRating() {
 (function initRateUs() {
   syncRateUIText();
   flushFeedbackQueue().catch(() => {});
-  getTelegramConfig().catch(() => {});
 
-  qs("rateCard")?.addEventListener("click", openRateModal);
+  qs("rateModal")?.addEventListener("click", e => {
+    if (e.target === qs("rateModal")) closeRateModal();
+  });
   qs("rateCloseBtn")?.addEventListener("click", closeRateModal);
   qs("rateCancelBtn")?.addEventListener("click", closeRateModal);
 

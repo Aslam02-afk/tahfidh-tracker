@@ -1,5 +1,5 @@
-// Service Worker – Tahfidh Tracker v78
-const CACHE = 'tahfidh-v78';
+// Service Worker – Tahfidh Tracker v79
+const CACHE = 'tahfidh-v79';
 
 // ── ESSENTIAL files only — must exist on server ───────────────────────────
 const PRECACHE = [
@@ -114,14 +114,9 @@ self.addEventListener('install', e => {
   console.log('[SW] Installing', CACHE);
   e.waitUntil(
     caches.open(CACHE).then(async cache => {
-      // Cache essential files one by one
+      // Essential files must all succeed so a broken install never replaces a working cache
       for (const url of PRECACHE) {
-        try {
-          await cache.add(new Request(url, { cache: 'reload' }));
-          console.log('[SW] Cached:', url);
-        } catch (err) {
-          console.error('[SW] Failed to cache essential file:', url, err);
-        }
+        await cache.add(new Request(url, { cache: 'reload' }));
       }
       // Cache optional files — skip silently if missing
       for (const url of OPTIONAL) {
@@ -161,6 +156,15 @@ function isAppShell(url, req) {
          !url.pathname.includes('kfgqpc_hafs_smart_data');
 }
 
+function offlineFallback(req) {
+  if (req.mode === 'navigate') {
+    return caches.match('index.html', { ignoreSearch: true }).then(
+      cached => cached || new Response('Offline', { status: 503, statusText: 'Service Unavailable' })
+    );
+  }
+  return new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
+}
+
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
 
@@ -185,12 +189,7 @@ self.addEventListener('fetch', e => {
         }
         return res;
       }).catch(() =>
-        caches.match(e.request, { ignoreSearch: true }).then(cached => {
-          if (cached) return cached;
-          if (e.request.mode === 'navigate') {
-            return caches.match('index.html', { ignoreSearch: true });
-          }
-        })
+        caches.match(e.request, { ignoreSearch: true }).then(cached => cached || offlineFallback(e.request))
       )
     );
     return;
@@ -206,11 +205,7 @@ self.addEventListener('fetch', e => {
           caches.open(CACHE).then(cache => cache.put(e.request, clone));
         }
         return res;
-      }).catch(() => {
-        if (e.request.mode === 'navigate') {
-          return caches.match('index.html', { ignoreSearch: true });
-        }
-      });
+      }).catch(() => offlineFallback(e.request));
     })
   );
 });

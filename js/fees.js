@@ -41,57 +41,7 @@
   }
 
   function getAllPeriods(startMonth, feePeriod) {
-    const periods = [];
-    const now     = new Date();
-    const start   = new Date(startMonth + '-01');
-
-    if (feePeriod === 'monthly') {
-      let cur = new Date(start.getFullYear(), start.getMonth(), 1);
-      const end = new Date(now.getFullYear(), now.getMonth(), 1);
-      while (cur <= end) {
-        periods.push(cur.toISOString().slice(0, 7));
-        cur.setMonth(cur.getMonth() + 1);
-      }
-    } else if (feePeriod === 'weekly') {
-      // Get week number
-      function getWeek(d) {
-        const onejan = new Date(d.getFullYear(), 0, 1);
-        return Math.ceil((((d - onejan) / 86400000) + onejan.getDay() + 1) / 7);
-      }
-      let cur = new Date(start);
-      while (cur <= now) {
-        const w = String(getWeek(cur)).padStart(2, '0');
-        const key = `${cur.getFullYear()}-W${w}`;
-        if (!periods.includes(key)) periods.push(key);
-        cur.setDate(cur.getDate() + 7);
-      }
-    } else if (feePeriod === 'term') {
-      // 3 terms per year
-      function getTerm(d) {
-        const m = d.getMonth() + 1;
-        if (m >= 9 && m <= 12) return 1;
-        if (m >= 1 && m <= 4)  return 2;
-        return 3;
-      }
-      let curYear  = start.getFullYear();
-      let curTerm  = getTerm(start);
-      const nowTerm = getTerm(now);
-      const nowYear = now.getFullYear();
-      while (curYear < nowYear || (curYear === nowYear && curTerm <= nowTerm)) {
-        periods.push(`${curYear}-T${curTerm}`);
-        curTerm++;
-        if (curTerm > 3) { curTerm = 1; curYear++; }
-      }
-    } else {
-      // custom — treat as monthly
-      let cur = new Date(start.getFullYear(), start.getMonth(), 1);
-      const end = new Date(now.getFullYear(), now.getMonth(), 1);
-      while (cur <= end) {
-        periods.push(cur.toISOString().slice(0, 7));
-        cur.setMonth(cur.getMonth() + 1);
-      }
-    }
-    return periods;
+    return getFeePeriods(startMonth, feePeriod);
   }
 
   function getPaidPeriods(student) {
@@ -133,6 +83,8 @@
   window.autoCalculatePeriods = function() {
     const amount    = parseFloat(qs('paymentAmount').value) || 0;
     const feeAmount = _student.feeAmount || 0;
+    const checkboxes = document.querySelectorAll('#periodCheckboxes input[type=checkbox]');
+    checkboxes.forEach(cb => { cb.checked = false; });
     if (!feeAmount || !amount) {
       qs('autoCalcHint').style.display = 'none';
       return;
@@ -140,7 +92,6 @@
     const count = Math.floor(amount / feeAmount);
     if (count > 0) {
       // Auto-check first N unpaid periods
-      const checkboxes = document.querySelectorAll('#periodCheckboxes input[type=checkbox]');
       let checked = 0;
       checkboxes.forEach(cb => {
         if (checked < count && _unpaidPeriods.includes(cb.value)) {
@@ -150,7 +101,7 @@
       });
       const isAr = getLang() === 'ar';
       qs('autoCalcHint').style.display = 'block';
-      qs('autoCalcCount').textContent  = count + ' ' + (isAr ? 'فترة' : 'periods');
+      qs('autoCalcCount').textContent  = checked + ' ' + (isAr ? 'فترة' : 'periods');
     } else {
       qs('autoCalcHint').style.display = 'none';
     }
@@ -177,9 +128,9 @@
         const label = getPeriodLabel(p, _halaqah.feePeriod, isAr);
         html += `
           <label style="display:flex; align-items:center; gap:10px; padding:8px; background:var(--bg); border-radius:8px; cursor:pointer;">
-            <input type="checkbox" value="${p}" style="width:18px; height:18px; cursor:pointer;" />
-            <span style="font-size:0.88rem;">${label}</span>
-            <span style="margin-right:auto; font-size:0.82rem; color:var(--text-muted); font-weight:700;">${_student.feeAmount || 0} ${_halaqah.feeCurrency || ''}</span>
+            <input type="checkbox" value="${escapeHtml(p)}" style="width:18px; height:18px; cursor:pointer;" />
+            <span style="font-size:0.88rem;">${escapeHtml(label)}</span>
+            <span style="margin-right:auto; font-size:0.82rem; color:var(--text-muted); font-weight:700;">${escapeHtml(_student.feeAmount || 0)} ${escapeHtml(_halaqah.feeCurrency || '')}</span>
           </label>`;
       });
     }
@@ -197,9 +148,9 @@
   };
 
   window.savePayment = function() {
-    const amount  = parseFloat(qs('paymentAmount').value) || 0;
-    const method  = qs('paymentMethod').value;
-    const checked = [...document.querySelectorAll('#periodCheckboxes input[type=checkbox]:checked')].map(cb => cb.value);
+    const rawAmount = parseFloat(qs('paymentAmount').value);
+    const method    = qs('paymentMethod').value;
+    const checked   = [...document.querySelectorAll('#periodCheckboxes input[type=checkbox]:checked')].map(cb => cb.value);
 
     if (!checked.length) {
       alert(getLang() === 'ar' ? 'يرجى اختيار فترة واحدة على الأقل' : 'Please select at least one period');
@@ -210,16 +161,20 @@
     const student = data.students.find(s => s.id === studentId);
     if (!student) return;
 
+    const amount = (!Number.isNaN(rawAmount) && rawAmount > 0)
+      ? rawAmount
+      : (checked.length * (student.feeAmount || 0));
+
     if (!student.feePayments) student.feePayments = [];
     student.feePayments.push({
       id:     uid(),
       months: checked,
       amount: amount,
       method: method,
-      date:   new Date().toISOString().slice(0, 10),
+      date:   localDateStr(),
     });
 
-    saveStudent(student);
+    if (!saveStudent(student)) return;
     closePaymentModal();
 
     // Send WhatsApp receipt
@@ -232,7 +187,6 @@
 
   // ── WhatsApp messages ─────────────────────────────────────────────────────
 
-  
   function getMethodLabel(method, isAr) {
     const map = {
       bank: isAr ? 'تحويل بنكي' : 'Bank transfer',
@@ -244,26 +198,30 @@
   }
 
   function sendPaymentReceipt(student, months, amount, method) {
-    if (!student.phone) return;
+    const phone = (student.phone || '').replace(/[^0-9]/g, '');
+    if (!phone) return;
     const isAr    = getLang() === 'ar';
     const halaqah = _halaqah;
     const currency = halaqah.feeCurrency || '';
 
     const periodLabels = months.map(m => getPeriodLabel(m, halaqah.feePeriod, isAr)).join('، ');
-
-    const methodMap = { bank: isAr ? 'تحويل بنكي' : 'Bank transfer', wallet: isAr ? 'محفظة إلكترونية' : 'Digital Wallet', stc: 'STC Pay', cash: isAr ? 'نقداً' : 'Cash' };
+    const methodLabel  = getMethodLabel(method, isAr);
 
     const msg = isAr
-      ? `السلام عليكم ورحمة الله،\n\nتم استلام مبلغ *${amount} ${currency}* من رسوم الطالب *${student.name}*.\n\n📅 يغطي الفترة: ${periodLabels}\n💳 طريقة الدفع: ${methodMap[method] || method}\n\nشكراً لكم ✅\n— ${halaqah.name}`
-      : `Assalamu Alaikum,\n\nPayment of *${amount} ${currency}* received for student *${student.name}*.\n\n📅 Covers: ${periodLabels}\n💳 Method: ${methodMap[method] || method}\n\nThank you ✅\n— ${halaqah.name}`;
+      ? `السلام عليكم ورحمة الله،\n\nتم استلام مبلغ *${amount} ${currency}* من رسوم الطالب *${student.name}*.\n\n📅 يغطي الفترة: ${periodLabels}\n💳 طريقة الدفع: ${methodLabel}\n\nشكراً لكم ✅\n— ${halaqah.name}`
+      : `Assalamu Alaikum,\n\nPayment of *${amount} ${currency}* received for student *${student.name}*.\n\n📅 Covers: ${periodLabels}\n💳 Method: ${methodLabel}\n\nThank you ✅\n— ${halaqah.name}`;
 
-    const phone = student.phone.replace(/[^0-9]/g, '');
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
   }
 
   window.sendFeeReminder = function() {
     if (!_student || !_halaqah) return;
     const isAr    = getLang() === 'ar';
+    const phone   = (_student.phone || '').replace(/[^0-9]/g, '');
+    if (!phone) {
+      alert(isAr ? 'لا يوجد رقم هاتف مسجل لولي الأمر لهذا الطالب' : 'No parent phone number registered for this student');
+      return;
+    }
     const summary = getTotalBalance(_student, _halaqah);
     if (!summary.unpaidPeriods.length) {
       alert(isAr ? 'لا توجد رسوم متأخرة لهذا الطالب' : 'No outstanding fees for this student');
@@ -281,22 +239,18 @@
         : `\n🏦 Bank: ${_halaqah.feeBankName || '—'}\n💳 Account: ${_halaqah.feeBankAccount || '—'}`;
     }
     if (_halaqah.feeStcNumber) {
-      paymentDetails += isAr
-        ? `\n📱 STC Pay: ${_halaqah.feeStcNumber}`
-        : `\n📱 STC Pay: ${_halaqah.feeStcNumber}`;
+      paymentDetails += `\n📱 STC Pay: ${_halaqah.feeStcNumber}`;
     }
 
     const msg = isAr
       ? `السلام عليكم ورحمة الله،\n\nنود تذكيركم بأن رسوم الطالب *${_student.name}* غير مسددة للفترات التالية:\n📅 ${periodLabels}\n\n💰 المبلغ المستحق: *${balance} ${currency}*${paymentDetails}\n\nيرجى التكرم بالسداد في أقرب وقت ممكن.\nجزاكم الله خيراً 🙏\n— ${_halaqah.name}`
       : `Assalamu Alaikum,\n\nThis is a reminder that fees for student *${_student.name}* are outstanding for:\n📅 ${periodLabels}\n\n💰 Amount due: *${balance} ${currency}*${paymentDetails}\n\nPlease arrange payment at your earliest convenience.\nJazakum Allah Khayran 🙏\n— ${_halaqah.name}`;
 
-    const phone = _student.phone.replace(/[^0-9]/g, '');
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
 
-  
   window.deletePayment = function(paymentId) {
     const isAr = getLang() === 'ar';
     const conf = confirm(isAr ? 'هل أنت متأكد من حذف هذه الدفعة؟' : 'Are you sure you want to delete this payment record?');
@@ -335,22 +289,23 @@
     let html = '';
 
     // ── Summary card ──
+    const safeCurrency = escapeHtml(currency);
     html += `
       <section class="card" style="background:linear-gradient(135deg,${hasBalance ? '#7F1D1D,#DC2626' : '#14532D,#16A34A'}); color:#fff; border:none;">
-        <div style="font-size:0.85rem; opacity:0.9; margin-bottom:4px;">${isAr ? 'سجل رسوم' : 'Fee Record'} — ${_student.name}</div>
-        <div style="font-size:0.82rem; opacity:0.8; margin-bottom:14px;">${_halaqah.name}</div>
+        <div style="font-size:0.85rem; opacity:0.9; margin-bottom:4px;">${isAr ? 'سجل رسوم' : 'Fee Record'} — ${escapeHtml(_student.name)}</div>
+        <div style="font-size:0.82rem; opacity:0.8; margin-bottom:14px;">${escapeHtml(_halaqah.name)}</div>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; text-align:center;">
           <div style="background:rgba(255,255,255,0.15); border-radius:10px; padding:10px;">
-            <div style="font-size:1.3rem; font-weight:900;">${summary.total}</div>
-            <div style="font-size:0.72rem; opacity:0.85;">${isAr ? 'الإجمالي' : 'Total'}<br>${currency}</div>
+            <div style="font-size:1.3rem; font-weight:900;">${escapeHtml(summary.total)}</div>
+            <div style="font-size:0.72rem; opacity:0.85;">${isAr ? 'الإجمالي' : 'Total'}<br>${safeCurrency}</div>
           </div>
           <div style="background:rgba(255,255,255,0.15); border-radius:10px; padding:10px;">
-            <div style="font-size:1.3rem; font-weight:900;">${summary.paid}</div>
-            <div style="font-size:0.72rem; opacity:0.85;">${isAr ? 'المدفوع' : 'Paid'}<br>${currency}</div>
+            <div style="font-size:1.3rem; font-weight:900;">${escapeHtml(summary.paid)}</div>
+            <div style="font-size:0.72rem; opacity:0.85;">${isAr ? 'المدفوع' : 'Paid'}<br>${safeCurrency}</div>
           </div>
           <div style="background:rgba(255,255,255,0.25); border-radius:10px; padding:10px; border:2px solid rgba(255,255,255,0.4);">
-            <div style="font-size:1.3rem; font-weight:900;">${summary.balance}</div>
-            <div style="font-size:0.72rem; opacity:0.85;">${isAr ? 'المتبقي' : 'Balance'}<br>${currency}</div>
+            <div style="font-size:1.3rem; font-weight:900;">${escapeHtml(summary.balance)}</div>
+            <div style="font-size:0.72rem; opacity:0.85;">${isAr ? 'المتبقي' : 'Balance'}<br>${safeCurrency}</div>
           </div>
         </div>
       </section>`;
@@ -386,11 +341,10 @@
         if (isPaid) {
           const payment = (_student.feePayments || []).find(p => (p.months || []).includes(period));
           if (payment) {
-            const methodMap = { bank: isAr ? 'تحويل بنكي' : 'Bank', wallet: isAr ? 'محفظة إلكترونية' : 'Wallet', stc: 'STC Pay', cash: isAr ? 'نقداً' : 'Cash' };
             paymentInfo = `<div style="font-size:0.72rem; color:#16A34A; margin-top:2px;">
-              ${new Date(payment.date + 'T00:00:00').toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { year:'numeric', month:'short', day:'numeric' })}
-              · ${methodMap[payment.method] || payment.method}
-              · ${payment.amount} ${currency}
+              ${escapeHtml(new Date(payment.date + 'T00:00:00').toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { year:'numeric', month:'short', day:'numeric' }))}
+              · ${escapeHtml(getMethodLabel(payment.method, isAr))}
+              · ${escapeHtml(payment.amount)} ${safeCurrency}
             </div>`;
           }
         }
@@ -399,12 +353,12 @@
           <div style="display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border);">
             <div><img src="icons/${isPaid ? 'check-circle icon.svg' : 'x-circle icon.svg'}" style="width:22px; height:22px;" alt=""></div>
             <div style="flex:1;">
-              <div style="font-size:0.88rem; font-weight:700;">${label}</div>
+              <div style="font-size:0.88rem; font-weight:700;">${escapeHtml(label)}</div>
               ${paymentInfo}
             </div>
             <div style="text-align:end;">
               <div style="font-size:0.85rem; font-weight:700; color:${isPaid ? '#16A34A' : '#DC2626'};">
-                ${_student.feeAmount || 0} ${currency}
+                ${escapeHtml(_student.feeAmount || 0)} ${safeCurrency}
               </div>
               <div style="font-size:0.72rem; color:${isPaid ? '#16A34A' : '#DC2626'};">
                 ${isPaid ? (isAr ? 'مدفوع' : 'Paid') : (isAr ? 'غير مدفوع' : 'Unpaid')}
@@ -424,22 +378,34 @@
           ${isAr ? 'سجل المدفوعات' : 'Payment History'}
         </div>`;
       payments.forEach(p => {
-        const methodMap = { bank: isAr ? 'تحويل بنكي' : 'Bank transfer', stc: 'STC Pay', cash: isAr ? 'نقداً' : 'Cash' };
-        const dateStr   = new Date(p.date + 'T00:00:00').toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { year:'numeric', month:'short', day:'numeric' });
+        const dateStr = new Date(p.date + 'T00:00:00').toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { year:'numeric', month:'short', day:'numeric' });
         html += `
           <div style="display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border);">
             <div><img src="icons/receipt icon.svg" style="width:20px; height:20px;" alt=""></div>
             <div style="flex:1;">
-              <div style="font-size:0.88rem; font-weight:700;">${p.amount} ${currency}</div>
-              <div style="font-size:0.75rem; color:var(--text-muted);">${dateStr} · ${methodMap[p.method] || p.method}</div>
-              <div style="font-size:0.75rem; color:var(--text-muted);">${(p.months || []).map(m => getPeriodLabel(m, _halaqah.feePeriod, isAr)).join('، ')}</div>
+              <div style="font-size:0.88rem; font-weight:700;">${escapeHtml(p.amount)} ${safeCurrency}</div>
+              <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(dateStr)} · ${escapeHtml(getMethodLabel(p.method, isAr))}</div>
+              <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml((p.months || []).map(m => getPeriodLabel(m, _halaqah.feePeriod, isAr)).join('، '))}</div>
             </div>
+            <button type="button" class="btn" style="background:#FEE2E2; padding:0.35rem 0.55rem;" data-delete-payment="${escapeHtml(p.id)}" title="${isAr ? 'حذف' : 'Delete'}">
+              <img src="icons/delete icon.svg" style="width:16px; height:16px;" alt="">
+            </button>
           </div>`;
       });
       html += `</section>`;
     }
 
     container.innerHTML = html;
+  }
+
+  const feesContainer = qs('feesContainer');
+  if (feesContainer) {
+    feesContainer.addEventListener('click', function(e) {
+      const delBtn = e.target.closest('[data-delete-payment]');
+      if (delBtn) {
+        window.deletePayment(delBtn.dataset.deletePayment);
+      }
+    });
   }
 
   renderFees();

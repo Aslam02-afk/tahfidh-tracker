@@ -219,7 +219,6 @@ const LANG = {
     quran: 'القرآن', quranTitle: 'القرآن الكريم', quranSubtitle: 'تلاوة وقراءة',
     allJuz: 'كل الأجزاء', ayahs: 'آية', loadingQuran: 'جاري تحميل القرآن...',
     quranLoadError: 'فشل تحميل بيانات القرآن. يرجى المحاولة مرة أخرى.',
-    quranLoadError: 'فشل تحميل بيانات القرآن. يرجى المحاولة مرة أخرى.',
 
 // Rate Us
 rateSectionTitle: "قيّمنا",
@@ -491,7 +490,6 @@ thankMsg: "شكرًا لتقييمك.",
     quran: 'Quran', quranTitle: 'The Noble Quran', quranSubtitle: 'Quran Reader',
     allJuz: 'All Juz', ayahs: 'Ayahs', loadingQuran: 'Loading Quran...',
     quranLoadError: 'Failed to load Quran data. Please try again.',
-    quranLoadError: 'Failed to load Quran data. Please try again.',
 
 // Rate Us
 rateSectionTitle: "Rate Us",
@@ -558,6 +556,7 @@ function setLang(lang) {
 function toggleLang() {
   setLang(getLang() === 'ar' ? 'en' : 'ar');
   // Re-render dynamic content if functions exist
+  if (typeof initDates === 'function') initDates();
   if (typeof renderClasses === 'function') renderClasses();
   if (typeof renderPage === 'function') renderPage();
   if (typeof renderQuranPage === 'function') renderQuranPage();
@@ -585,9 +584,11 @@ function applyLang() {
     el.innerHTML = t(el.getAttribute('data-i18n-html'));
   });
 
-  // Update lang toggle button
+  // Update lang toggle button while keeping globe icon
   const btn = document.getElementById('langToggle');
-  if (btn) btn.textContent = lang === 'ar' ? 'EN' : 'ع';
+  if (btn) {
+    btn.innerHTML = `<img src="icons/globe icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1); margin-inline-end:4px;" alt=""><span>${lang === 'ar' ? 'EN' : 'ع'}</span>`;
+  }
 }
 
 // Auto-apply on load

@@ -99,8 +99,6 @@
   <script src="js/ui.js"></script>
   <script src="js/home.js"></script>
   <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-
     // ── Backup reminder on home load ──────────────────────────────────────
     document.addEventListener('DOMContentLoaded', function() {
       checkBackupReminder();

@@ -60,13 +60,16 @@
   window.handleTeacherPhoto = function(input) {
     const file = input.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      teacherPhotoBase64 = e.target.result;
-      qs('teacherPhotoPreview').src = teacherPhotoBase64;
-      qs('teacherPhotoClearBtn').style.display = 'block';
-    };
-    reader.readAsDataURL(file);
+    compressImageFile(file, 256, 0.75)
+      .then(function(dataUrl) {
+        teacherPhotoBase64 = dataUrl;
+        qs('teacherPhotoPreview').src = teacherPhotoBase64;
+        qs('teacherPhotoClearBtn').style.display = 'block';
+      })
+      .catch(function() {
+        alert(getLang() === 'ar' ? 'تعذّر قراءة الصورة. يرجى اختيار صورة صالحة.' : 'Could not read image. Please choose a valid image file.');
+        input.value = '';
+      });
   };
 
   window.clearTeacherPhoto = function() {
@@ -137,9 +140,9 @@
         selectSalahTime(rawTime);
       }
 
-      if (h.teacherPhoto) {
-        teacherPhotoBase64 = h.teacherPhoto;
-        qs('teacherPhotoPreview').src = h.teacherPhoto;
+      if (safePhotoUrl(h.teacherPhoto)) {
+        teacherPhotoBase64 = safePhotoUrl(h.teacherPhoto);
+        qs('teacherPhotoPreview').src = teacherPhotoBase64;
         qs('teacherPhotoClearBtn').style.display = 'block';
       }
 
@@ -168,6 +171,7 @@
 
     const feesEnabled = qs('feesEnabled').checked;
 
+    const existingClass = isEdit ? getHalaqahById(classId) : null;
     const halaqah = {
       id:              isEdit ? classId : uid(),
       name:            name,
@@ -176,8 +180,8 @@
       classTime:       qs("classTime").value,
       classTimeCustom: qs("classTime").value === 'custom' ? (qs("classTimeCustom").value || '') : '',
       cardTheme:       qs("cardTheme").value || 'none',
-      teacherPhoto:    teacherPhotoBase64 || '',
-      notes:           qs("notes") ? qs("notes").value.trim() : '',
+      teacherPhoto:    safePhotoUrl(teacherPhotoBase64) || '',
+      notes:           qs("notes") ? qs("notes").value.trim() : (existingClass?.notes || ''),
       classDays:       getSelectedDays(),
       feesEnabled:     feesEnabled,
       feePeriod:       feesEnabled ? qs("feePeriod").value          : '',
@@ -187,8 +191,8 @@
       feeStcNumber:    feesEnabled ? qs("feeStcNumber").value.trim() : '',
     };
 
-    saveClass(halaqah);
-    location.href = isEdit ? 'class.html?classId=' + halaqah.id : 'index.html';
+    if (!saveClass(halaqah)) return;
+    location.href = isEdit ? 'class.html?classId=' + encodeURIComponent(halaqah.id) : 'index.html';
   };
 
   qs("btnDelete").onclick = function() {

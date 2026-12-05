@@ -23,7 +23,7 @@ const SURAH_META = [
   [19, "مريم",        305, 98, "مكية"],
   [20, "طه",          312, 135,"مكية"],
   [21, "الأنبياء",    322, 112,"مكية"],
-  [22, "الحج",        333, 78, "مدنية"],
+  [22, "الحج",        332, 78, "مدنية"],
   [23, "المؤمنون",    342, 118,"مكية"],
   [24, "النور",       350, 64, "مدنية"],
   [25, "الفرقان",     359, 77, "مكية"],
@@ -129,50 +129,8 @@ const JUZ_PAGES = [
 // Al-Fatiha (1) Basmalah IS verse 1 — don't add separately
 const NO_BASMALAH = [1, 9];
 
-// ── Smart field name detector ─────────────────────────────────────────────
-function detectFields(verse) {
-  console.log('[Quran] Sample verse keys:', Object.keys(verse));
-  console.log('[Quran] Sample verse:', JSON.stringify(verse));
-
-  // Page field
-  const pageField =
-    'page_number' in verse ? 'page_number' :
-    'page'        in verse ? 'page'        :
-    'page_no'     in verse ? 'page_no'     :
-    'p'           in verse ? 'p'           : null;
-
-  // Surah field
-  const surahField =
-    'surah_number' in verse ? 'surah_number' :
-    'chapter'      in verse ? 'chapter'      :
-    'sura_no'      in verse ? 'sura_no'      :
-    'surah'        in verse ? 'surah'        :
-    'sura'         in verse ? 'sura'         :
-    's'            in verse ? 's'            : null;
-
-  // Ayah field
-  const ayahField =
-    'verse_number' in verse ? 'verse_number' :
-    'verse'        in verse ? 'verse'        :
-    'aya_no'       in verse ? 'aya_no'       :
-    'ayah'         in verse ? 'ayah'         :
-    'aya'          in verse ? 'aya'          :
-    'v'            in verse ? 'v'            : null;
-
-  // Text field
-  const textField =
-    'text_uthmani' in verse ? 'text_uthmani' :
-    'aya_text'     in verse ? 'aya_text'     :
-    'text'         in verse ? 'text'         :
-    'aya'          in verse ? 'aya'          :
-    't'            in verse ? 't'            : null;
-
-  console.log('[Quran] Detected fields → page:', pageField, '| surah:', surahField, '| ayah:', ayahField, '| text:', textField);
-  return { pageField, surahField, ayahField, textField };
-}
-
 let FIELDS        = null;
-let currentPage   = parseInt(localStorage.getItem('quranPage') || '1');
+let currentPage   = Math.max(1, Math.min(604, parseInt(localStorage.getItem('quranPage') || '1', 10) || 1));
 let quranData     = null;
 let pagesByNum    = {};
 let BASMALAH_TEXT = '﷽';
@@ -225,7 +183,7 @@ async function loadQuranData() {
   } catch (err) {
     document.getElementById('loadingState').innerHTML =
       '<div style="color:#DC2626;text-align:center;padding:20px;">' +
-      '⚠️ تعذّر تحميل بيانات القرآن<br><small>' + err.message + '</small></div>';
+      '⚠️ تعذّر تحميل بيانات القرآن<br><small>' + escapeHtml(err && err.message ? err.message : err) + '</small></div>';
   }
 }
 
@@ -238,27 +196,10 @@ function getJuz(page) {
   return juz;
 }
 
-// ── Get hizb for a page (rough) ───────────────────────────────────────────
-function getHizb(page) {
-  return Math.ceil(page / (604 / 60));
-}
-
 // ── Get surah name by number ───────────────────────────────────────────────
 function getSurahName(num) {
   const s = SURAH_META.find(x => x[0] === num);
   return s ? s[1] : '';
-}
-
-// ── Get surah start page ───────────────────────────────────────────────────
-function getSurahStartPage(num) {
-  const s = SURAH_META.find(x => x[0] === num);
-  return s ? s[2] : null;
-}
-
-// ── Get surah type ────────────────────────────────────────────────────────
-function getSurahType(num) {
-  const s = SURAH_META.find(x => x[0] === num);
-  return s ? s[4] : '';
 }
 
 // ── Render a page ─────────────────────────────────────────────────────────
@@ -285,7 +226,6 @@ function renderPage(pageNum) {
 
   // Get juz from first verse on page (comes directly from data)
   const juz  = verses[0] ? (verses[0][FIELDS.juzField] || getJuz(pageNum)) : getJuz(pageNum);
-  const hizb = getHizb(pageNum);
 
   // Get unique surahs on this page
   const surahsOnPage = [...new Set(verses.map(v => FIELDS.surahField ? v[FIELDS.surahField] : null).filter(Boolean))];
@@ -386,11 +326,6 @@ function renderPage(pageNum) {
   document.getElementById('mushafScroll').scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// ── Arabic numerals ───────────────────────────────────────────────────────
-function toArabicNum(n) {
-  return String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
-}
-
 // ── Navigation ────────────────────────────────────────────────────────────
 function goPage(n) {
   if (n < 1 || n > 604) return;
@@ -410,7 +345,7 @@ function toggleGoto() {
 }
 
 function doGoto() {
-  const val = parseInt(document.getElementById('gotoInput').value);
+  const val = parseInt(document.getElementById('gotoInput').value, 10);
   if (val >= 1 && val <= 604) {
     goPage(val);
   }
@@ -451,17 +386,29 @@ function goSurah(page) {
   goPage(page);
 }
 
+function _isOverlayOrInputActive(target) {
+  if (document.getElementById('surahModal')?.classList.contains('show')) return true;
+  if (document.getElementById('bkModal')?.classList.contains('show')) return true;
+  const active = target || document.activeElement;
+  if (active && /^(INPUT|TEXTAREA|SELECT)$/i.test(active.tagName)) return true;
+  return false;
+}
+
 // ── Swipe gestures — RTL Arabic book direction ────────────────────────────
 // In an Arabic book: swipe RIGHT → next page (forward), swipe LEFT → prev page (back)
 let touchStartX = 0;
 let touchStartY = 0;
+let swipeIgnored = false;
 
 document.addEventListener('touchstart', e => {
+  swipeIgnored = _isOverlayOrInputActive(e.target);
+  if (swipeIgnored || !e.touches.length) return;
   touchStartX = e.touches[0].clientX;
   touchStartY = e.touches[0].clientY;
 }, { passive: true });
 
 document.addEventListener('touchend', e => {
+  if (swipeIgnored || !e.changedTouches.length || _isOverlayOrInputActive(e.target)) return;
   const dx = e.changedTouches[0].clientX - touchStartX;
   const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
   if (Math.abs(dx) > 60 && dy < 80) {
@@ -474,6 +421,7 @@ document.addEventListener('touchend', e => {
 // ArrowRight = forward in Arabic book = next page
 // ArrowLeft  = backward in Arabic book = prev page
 document.addEventListener('keydown', e => {
+  if (_isOverlayOrInputActive(e.target)) return;
   if (e.key === 'ArrowRight') goPage(currentPage + 1);
   if (e.key === 'ArrowLeft')  goPage(currentPage - 1);
 });
@@ -496,6 +444,7 @@ function isBookmarked(page) {
 }
 
 function toggleBookmark() {
+  if (!quranData) return;
   const bks = loadBookmarks();
   const idx  = bks.findIndex(b => b.page === currentPage);
   if (idx >= 0) {
@@ -542,16 +491,18 @@ function renderBkList() {
     list.innerHTML = '<div class="bk-empty">📖 لا توجد إشارات مرجعية بعد<br><small>No bookmarks yet</small></div>';
     return;
   }
-  list.innerHTML = bks.map((b, i) => `
-    <div class="bk-item" onclick="goFromBookmark(${b.page})">
-      <div class="bk-pg">${b.page}</div>
+  list.innerHTML = bks.map((b, i) => {
+    const pg = Number(b.page) || 1;
+    return `
+    <div class="bk-item" onclick="goFromBookmark(${pg})">
+      <div class="bk-pg">${pg}</div>
       <div class="bk-info">
-        <div class="bk-name">سورة ${b.surah || '—'}</div>
-        <div class="bk-time">${b.time}</div>
+        <div class="bk-name">سورة ${escapeHtml(b.surah || '—')}</div>
+        <div class="bk-time">${escapeHtml(b.time)}</div>
       </div>
       <button class="bk-del" onclick="event.stopPropagation(); deleteBookmark(${i})">🗑</button>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 function deleteBookmark(idx) {
@@ -568,16 +519,19 @@ function goFromBookmark(page) {
   goPage(page);
 }
 
-// Long press to open bookmarks list
+// Long press on Bookmark button opens bookmarks list
 let longPressTimer = null;
-document.addEventListener('touchstart', e => {
-  longPressTimer = setTimeout(() => {
-    openBkModal();
-  }, 600);
-}, { passive: true });
-
-document.addEventListener('touchend',   () => clearTimeout(longPressTimer), { passive: true });
-document.addEventListener('touchmove',  () => clearTimeout(longPressTimer), { passive: true });
+const bkBtnEl = document.getElementById('bkBtn');
+if (bkBtnEl) {
+  bkBtnEl.addEventListener('touchstart', () => {
+    longPressTimer = setTimeout(() => {
+      openBkModal();
+    }, 600);
+  }, { passive: true });
+  bkBtnEl.addEventListener('touchend',   () => clearTimeout(longPressTimer), { passive: true });
+  bkBtnEl.addEventListener('touchmove',  () => clearTimeout(longPressTimer), { passive: true });
+  bkBtnEl.addEventListener('touchcancel', () => clearTimeout(longPressTimer), { passive: true });
+}
 
 // ── Last read ─────────────────────────────────────────────────────────────
 function saveLastRead(page) {

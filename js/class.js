@@ -1,7 +1,7 @@
 // js/class.js
 (function () {
   const classId = getQueryParam("classId");
-  const today   = new Date().toISOString().slice(0, 10);
+  const today   = localDateStr();
 
   // Get start of current week (Saturday as first day for Arabic calendar)
   function getWeekStart() {
@@ -10,8 +10,7 @@
     const diff = (day >= 6) ? 0 : day + 1;
     const start = new Date(d);
     start.setDate(d.getDate() - diff);
-    start.setHours(0, 0, 0, 0);
-    return start.toISOString().slice(0, 10);
+    return localDateStr(start);
   }
 
   // Check if report was sent this week
@@ -53,11 +52,15 @@
       const isFemale = (s.gender === 'أنثى' || s.gender === 'Female');
       const studentIconSrc = isFemale
         ? 'icons/female teacher icon.svg' : 'icons/male teacher icon.svg';
-      const studentImgSrc = s.studentPhoto || studentIconSrc;
+      const validPhoto = safePhotoUrl(s.studentPhoto);
+      const studentImgSrc = validPhoto || studentIconSrc;
       const avatarBorder = isFemale ? '#FF5C77' : 'var(--border)';
-      const studentImgStyle = s.studentPhoto
+      const studentImgStyle = validPhoto
         ? `width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid ${avatarBorder}; flex-shrink:0; cursor:pointer;`
         : `width:44px; height:44px; border-radius:50%; border:2px solid ${avatarBorder}; padding:8px; background:var(--bg); flex-shrink:0; cursor:pointer;`;
+      const safeStudentId = escapeHtml(s.id);
+      const encClassId = encodeURIComponent(classId || '');
+      const encStudentId = encodeURIComponent(s.id || '');
 
       // Report badge
       const reportBadge = reportSent
@@ -76,61 +79,54 @@
         const paidPeriods = new Set();
         (s.feePayments || []).forEach(p => (p.months || []).forEach(m => paidPeriods.add(m)));
 
-        // Check all periods from start to now for any unpaid
-        const now = new Date();
-        let cur = new Date(s.feeStartMonth + '-01');
-        const end = new Date(now.getFullYear(), now.getMonth(), 1);
-        let hasBalance = false;
-        while (cur <= end) {
-          const key = cur.toISOString().slice(0, 7);
-          if (!paidPeriods.has(key)) { hasBalance = true; break; }
-          cur.setMonth(cur.getMonth() + 1);
-        }
+        // Check all periods from start to now for any unpaid (supports monthly, weekly, term, custom)
+        const periods = getFeePeriods(s.feeStartMonth, halaqah.feePeriod);
+        const hasBalance = periods.some(key => !paidPeriods.has(key));
 
         const feeColor = hasBalance
           ? 'invert(27%) sepia(51%) saturate(2878%) hue-rotate(346deg)' // red
           : 'invert(48%) sepia(79%) saturate(476%) hue-rotate(86deg)';  // green
         feeIcon = `
-          <button style="background:none; border:none; cursor:pointer; padding:2px;"
-            onclick="event.stopPropagation(); location.href='fees.html?classId=${classId}&studentId=${s.id}'">
+          <button type="button" style="background:none; border:none; cursor:pointer; padding:2px;"
+            data-action="open-fees" data-student-id="${safeStudentId}">
             <img src="icons/fee icon.svg" style="width:22px; height:22px; filter:${feeColor};" alt="fees">
           </button>`;
       }
 
       return `
-        <article class="card" style="cursor:pointer; position:relative;" onclick="location.href='student-detail.html?classId=${classId}&studentId=${s.id}'">
+        <article class="card" style="cursor:pointer; position:relative;" data-action="open-student" data-student-id="${safeStudentId}">
           <div style="display:flex; align-items:center; gap:12px;">
             <img src="${studentImgSrc}" alt="" style="${studentImgStyle}">
             <div style="flex:1;">
               <div style="font-size:1.05rem; font-weight:900; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                ${s.name}
-                <span style="font-size:0.7rem; background:${courseBg}; color:${courseClr}; padding:2px 8px; border-radius:6px; font-weight:700;">${t(courseKey)}</span>
+                ${escapeHtml(s.name)}
+                <span style="font-size:0.7rem; background:${courseBg}; color:${courseClr}; padding:2px 8px; border-radius:6px; font-weight:700;">${escapeHtml(t(courseKey))}</span>
               </div>
               <div style="margin-top:4px; font-size:0.82rem; color:${hasRecord ? '#16A34A' : 'var(--text-muted)'}; font-weight:700;">
-                ${hasRecord ? t('recordedToday') : t('notRecorded')}
+                ${escapeHtml(hasRecord ? t('recordedToday') : t('notRecorded'))}
               </div>
               ${reportBadge}
             </div>
             <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
               ${feeIcon}
-              <button style="background:none; border:none; padding:2px; cursor:pointer; display:flex; align-items:center;" onclick="event.stopPropagation(); toggleStar('${s.id}')">
+              <button type="button" style="background:none; border:none; padding:2px; cursor:pointer; display:flex; align-items:center;" data-action="toggle-star" data-student-id="${safeStudentId}">
                 <img src="icons/${s.starred ? 'star-gold icon.svg' : 'star-outline icon.svg'}" style="width:20px; height:20px;" alt="Star">
               </button>
-              <a href="add-student.html?classId=${classId}&studentId=${s.id}"
+              <a href="add-student.html?classId=${encClassId}&studentId=${encStudentId}"
                 style="display:flex; align-items:center; opacity:0.45;"
-                onclick="event.stopPropagation()">
+                data-action="edit-student">
                 <img src="icons/edit icon.svg" style="width:16px; height:16px;" alt="">
               </a>
             </div>
           </div>
           <div style="display:flex; gap:8px; margin-top:10px;">
-            <button class="btn btn-success" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;"
-              onclick="event.stopPropagation(); location.href='record.html?classId=${classId}&studentId=${s.id}'">
+            <button type="button" class="btn btn-success" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;"
+              data-action="take-record" data-student-id="${safeStudentId}">
               <img src="icons/file icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="">
-              <span>${t('takeRecord')}</span>
+              <span>${escapeHtml(t('takeRecord'))}</span>
             </button>
-            <button class="btn" style="background:#FEE2E2; display:flex; align-items:center; justify-content:center; padding:0.5rem 0.75rem;"
-              onclick="event.stopPropagation(); confirmDeleteStudent('${s.id}', '${s.name.replace(/'/g, "\\'")}')"><img src="icons/delete icon.svg" style="width:18px; height:18px;" alt=""></button>
+            <button type="button" class="btn" style="background:#FEE2E2; display:flex; align-items:center; justify-content:center; padding:0.5rem 0.75rem;"
+              data-action="delete-student" data-student-id="${safeStudentId}"><img src="icons/delete icon.svg" style="width:18px; height:18px;" alt=""></button>
           </div>
         </article>`;
     }).join('');
@@ -146,24 +142,58 @@
   };
 
   window.confirmDeleteStudent = function(id, name) {
-    if (confirm(t('confirmDeleteStudent').replace('$1', name))) {
+    const s = getStudentById(id);
+    const label = name !== undefined ? name : (s ? s.name : '');
+    if (confirm(t('confirmDeleteStudent').replace('$1', label))) {
       deleteStudent(id);
       renderPage();
     }
   };
 
+  const studentsContainer = qs('studentsContainer');
+  if (studentsContainer) {
+    studentsContainer.addEventListener('click', function(e) {
+      const actionEl = e.target.closest('[data-action]');
+      if (!actionEl) return;
+      const action = actionEl.dataset.action;
+      if (action === 'edit-student') {
+        e.stopPropagation();
+        return;
+      }
+      const sid = actionEl.dataset.studentId;
+      if (!sid) return;
+      const encClassId = encodeURIComponent(classId || '');
+      const encStudentId = encodeURIComponent(sid);
+      if (action === 'open-fees') {
+        e.stopPropagation();
+        location.href = `fees.html?classId=${encClassId}&studentId=${encStudentId}`;
+      } else if (action === 'toggle-star') {
+        e.stopPropagation();
+        window.toggleStar(sid);
+      } else if (action === 'take-record') {
+        e.stopPropagation();
+        location.href = `record.html?classId=${encClassId}&studentId=${encStudentId}`;
+      } else if (action === 'delete-student') {
+        e.stopPropagation();
+        window.confirmDeleteStudent(sid);
+      } else if (action === 'open-student') {
+        location.href = `student-detail.html?classId=${encClassId}&studentId=${encStudentId}`;
+      }
+    });
+  }
+
   const weekBtn = qs('weeklyReportBtn');
   if (weekBtn) weekBtn.onclick = () => {
     const students = getStudentsByClass(classId);
     if (!students.length) return alert(t('noStudentsAlert'));
-    students.forEach(s => generateWeeklyReport(s.id, classId));
+    showStudentReportPicker('weekly', classId);
   };
 
   const monthBtn = qs('monthlyReportBtn');
   if (monthBtn) monthBtn.onclick = () => {
     const students = getStudentsByClass(classId);
     if (!students.length) return alert(t('noStudentsAlert'));
-    students.forEach(s => generateMonthlyReport(s.id, classId));
+    showStudentReportPicker('monthly', classId);
   };
 
   const exportBtn = qs('exportBtn');

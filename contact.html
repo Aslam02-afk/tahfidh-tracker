@@ -107,9 +107,11 @@
       }
 
       const btn = document.getElementById("sendBtn");
-      const originalText = btn.textContent;
+      const btnLabel = btn ? btn.querySelector("span") : null;
+      const originalText = btnLabel ? btnLabel.textContent : btn.textContent;
       btn.disabled = true;
-      btn.textContent = t('contactSending');
+      if (btnLabel) btnLabel.textContent = t('contactSending');
+      else btn.textContent = t('contactSending');
 
       try {
         const res = await fetch('/api/send-contact', {
@@ -149,14 +151,12 @@
         }
       } finally {
         btn.disabled = false;
-        btn.textContent = originalText;
+        if (btnLabel) btnLabel.textContent = originalText;
+        else btn.textContent = originalText;
       }
     }
   </script>
 
-  <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  </script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 

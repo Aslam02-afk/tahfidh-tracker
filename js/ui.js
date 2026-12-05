@@ -4,6 +4,66 @@ function qs(id) { return document.getElementById(id); }
 function getQueryParam(name) { return new URLSearchParams(window.location.search).get(name); }
 function uid() { return Math.random().toString(36).substring(2, 10); }
 
+function escapeHtml(val) {
+  return String(val == null ? '' : val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safePhotoUrl(url) {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)
+    ? trimmed
+    : '';
+}
+
+function compressImageFile(file, maxSize, quality) {
+  const limit = maxSize || 256;
+  const q = quality || 0.75;
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type || !file.type.startsWith('image/')) {
+      reject(new Error('invalid_image'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('read_failed'));
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onerror = () => reject(new Error('decode_failed'));
+      img.onload = function() {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (!w || !h) { reject(new Error('invalid_dimensions')); return; }
+        if (w > limit || h > limit) {
+          if (w >= h) {
+            h = Math.round((h * limit) / w);
+            w = limit;
+          } else {
+            w = Math.round((w * limit) / h);
+            h = limit;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          resolve(canvas.toDataURL('image/jpeg', q));
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 // ===== Dark Mode =====
 function initDarkMode() {
   if (localStorage.getItem('darkMode') === '1') {
@@ -29,26 +89,26 @@ updateDarkIcon();
 
 // ===== Theme System =====
 const THEME_FILES = {
-  'arabic': 'themes/arabic-patterns.svg',
-  'flower':  'themes/flower theme.svg',
-  'bg':      'themes/BG.svg'
+  'green':  'themes/green_theme.png',
+  'pink':   'themes/Pink_theme.png',
+  'purple': 'themes/puple_theme.png'
 };
 
 function applyTheme(theme) {
   if (!theme || theme === 'none') {
-    document.body.style.backgroundImage = '';
-    document.body.style.backgroundSize  = '';
-    document.body.style.backgroundRepeat = '';
+    document.body.style.backgroundImage      = '';
+    document.body.style.backgroundSize       = '';
+    document.body.style.backgroundRepeat     = '';
     document.body.style.backgroundAttachment = '';
+    document.body.style.backgroundPosition   = '';
   } else {
     const file = THEME_FILES[theme];
     if (!file) return;
-    const isFull = theme === 'bg';
-    document.body.style.backgroundImage     = `url('${file}')`;
-    document.body.style.backgroundSize      = isFull ? 'cover' : '380px 380px';
-    document.body.style.backgroundRepeat    = isFull ? 'no-repeat' : 'repeat';
+    document.body.style.backgroundImage      = `url('${file}')`;
+    document.body.style.backgroundSize       = 'cover';
+    document.body.style.backgroundRepeat     = 'no-repeat';
     document.body.style.backgroundAttachment = 'fixed';
-    document.body.style.backgroundPosition  = isFull ? 'center center' : '0 0';
+    document.body.style.backgroundPosition   = 'center center';
   }
 }
 
@@ -224,8 +284,8 @@ function initBottomNav() {
   `;
     document.body.appendChild(nav);
 
-    if (typeof applyI18n === 'function') {
-      applyI18n();
+    if (typeof applyLang === 'function') {
+      applyLang();
     }
   } else {
     // If nav already exists in HTML, synchronize active class
@@ -235,8 +295,8 @@ function initBottomNav() {
       btns[1].classList.toggle('active', isQuran);
       btns[2].classList.toggle('active', isSettings);
     }
-    if (typeof applyI18n === 'function') {
-      applyI18n();
+    if (typeof applyLang === 'function') {
+      applyLang();
     }
   }
 
@@ -269,25 +329,26 @@ const SURAHS = [
 
 function surahOptions(selected) {
   return SURAHS.map((s, i) =>
-    `<option value="${s}" ${s === selected ? 'selected' : ''}>${i+1}. ${s}</option>`
+    `<option value="${escapeHtml(s)}" ${s === selected ? 'selected' : ''}>${i+1}. ${escapeHtml(s)}</option>`
   ).join('');
 }
 
 function surahSelect(id, selected) {
-  return `<select id="${id}" class="form-input form-select"><option value="">${t('chooseSurah')}</option>${surahOptions(selected)}</select>`;
+  return `<select id="${escapeHtml(id)}" class="form-input form-select"><option value="">${escapeHtml(t('chooseSurah'))}</option>${surahOptions(selected)}</select>`;
 }
 
 function surahSearchInput(id, selected) {
-  const listId = id + '_list';
+  const safeId = escapeHtml(id);
+  const listId = safeId + '_list';
   return `<div style="position:relative;">
-    <input id="${id}" class="form-input" list="${listId}"
-      placeholder="${t('chooseSurah')}"
-      value="${selected || ''}" autocomplete="off"
+    <input id="${safeId}" class="form-input" list="${listId}"
+      placeholder="${escapeHtml(t('chooseSurah'))}"
+      value="${escapeHtml(selected || '')}" autocomplete="off"
       style="padding-inline-end:2.4rem;" />
     <img src="icons/search icon.svg" style="position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;opacity:0.35;pointer-events:none;" alt="">
   </div>
   <datalist id="${listId}">
-    ${SURAHS.map((s, i) => `<option value="${s}">${i + 1}. ${s}</option>`).join('')}
+    ${SURAHS.map((s, i) => `<option value="${escapeHtml(s)}">${i + 1}. ${escapeHtml(s)}</option>`).join('')}
   </datalist>`;
 }
 

@@ -39,15 +39,15 @@ function noTahfidhRating(r)  { return !r.tahfidh || !r.tahfidh.rating; }
 function noMurajaahRating(r) { return !r.murajaah || !r.murajaah.rating; }
 
 // ── WhatsApp text block per day ────────────────────────────────────────────
-function renderRecordBlock(r, skipTahfidh, isAr) {
+function renderRecordBlock(r, course, isAr) {
   const absent      = isAbsent(r);
   const excused     = isExcused(r);
   const dayName     = getDayName(r.date);
   const dateLabel   = fmtDate(r.date);
-  const noRecord    = isAr ? '⚠️ لا يوجد سجل' : '⚠️ No record';
   const absentLbl   = isAr ? '🔴 غائب'          : '🔴 Absent';
   const excusedLbl  = isAr ? '🟣 معذور'          : '🟣 Excused';
   const notTaken    = isAr ? '🟡 لم يؤدِ'       : '🟡 Not taken';
+  const skipTahfidh = course !== 'hifdh';
 
   let block = dayName + ' – ' + dateLabel + '\n';
 
@@ -65,12 +65,38 @@ function renderRecordBlock(r, skipTahfidh, isAr) {
     return block;
   }
 
+  if (course === 'talqin') {
+    const tq = r.talqin || {};
+    if (tq.startedFrom || tq.endedAt) {
+      block += t('courseTalqin') + ': ' + (tq.startedFrom || '—') + ' → ' + (tq.endedAt || '—') + '\n';
+      if (tq.notes) block += '📝 ' + tq.notes + '\n';
+    } else {
+      block += t('courseTalqin') + ': ' + notTaken + '\n';
+    }
+    if (r.teacherComments) block += '📝 ' + (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
+    block += '\n';
+    return block;
+  }
+
+  if (course === 'qaida') {
+    const qd = r.qaida || {};
+    if (qd.bookName || qd.fromPage || qd.toPage) {
+      block += t('courseQaida') + ': ' + (qd.bookName ? qd.bookName + ' — ' : '')
+        + t('fromPage') + ' ' + (qd.fromPage || '—') + ' ' + t('toPage') + ' ' + (qd.toPage || '—') + '\n';
+    } else {
+      block += t('courseQaida') + ': ' + notTaken + '\n';
+    }
+    if (r.teacherComments) block += '📝 ' + (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
+    block += '\n';
+    return block;
+  }
+
   // Tahfidh
   if (!skipTahfidh) {
-    if (tahfidhOff(r)) {
+    if (tahfidhOff(r) || !r.tahfidh) {
       block += (isAr ? 'الحفظ: ' : 'Tahfidh: ') + notTaken + '\n';
     } else {
-      block += (isAr ? t('rptNewMemorization') : t('rptNewMemorization')) + '\n';
+      block += t('rptNewMemorization') + '\n';
       block += (r.tahfidh.surahFrom || '') + ' (' + (r.tahfidh.ayahFrom || '') + '–' + (r.tahfidh.ayahTo || '') + ')\n';
       block += (isAr ? t('errors') : 'Errors') + ': ' + (r.tahfidh.errors || 0) + '\n';
       block += (isAr ? t('rating') : 'Rating') + ': ' + (r.tahfidh.rating || notTaken) + '\n';
@@ -78,10 +104,10 @@ function renderRecordBlock(r, skipTahfidh, isAr) {
   }
 
   // Murajaah
-  if (murajaahOff(r)) {
+  if (murajaahOff(r) || !r.murajaah) {
     block += (isAr ? 'المراجعة: ' : 'Murajaah: ') + notTaken + '\n';
   } else {
-    block += (isAr ? t('rptRevision') : t('rptRevision')) + '\n';
+    block += t('rptRevision') + '\n';
     block += t('rptFrom') + ' ' + (r.murajaah.surahFrom || '') + ' ' + t('rptTo') + ' ' + (r.murajaah.surahTo || '') + '\n';
     block += (isAr ? t('errors') : 'Errors') + ': ' + (r.murajaah.errors || 0) + '\n';
     block += (isAr ? t('rating') : 'Rating') + ': ' + (r.murajaah.rating || notTaken) + '\n';
@@ -91,6 +117,59 @@ function renderRecordBlock(r, skipTahfidh, isAr) {
   if (r.teacherComments) block += '📝 ' + (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
   block += '\n';
   return block;
+}
+
+// ====================================================
+// Student Picker Modal (for class.html Weekly/Monthly buttons)
+// ====================================================
+function showStudentReportPicker(type, classId) {
+  const isAr     = getLang() === 'ar';
+  const students = getStudentsByClass(classId);
+  if (!students.length) { alert(t('noStudentsAlert')); return; }
+
+  const existing = document.getElementById('studentPickerModal');
+  if (existing) existing.remove();
+
+  const title = type === 'weekly'
+    ? (isAr ? 'اختر طالباً للتقرير الأسبوعي' : 'Choose Student for Weekly Report')
+    : (isAr ? 'اختر طالباً للتقرير الشهري'  : 'Choose Student for Monthly Report');
+
+  const modal = document.createElement('div');
+  modal.id = 'studentPickerModal';
+  modal.className = 'tt-modal show';
+  modal.innerHTML = `
+    <div class="tt-modal-box" style="max-width:360px; max-height:80vh; display:flex; flex-direction:column;">
+      <div class="tt-modal-header">
+        <div class="tt-modal-title">${escapeHtml(title)}</div>
+        <button type="button" class="tt-icon-btn" data-picker-close><img src="icons/close icon.svg" style="width:16px; height:16px;" alt=""></button>
+      </div>
+      <div style="overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:6px 0;">
+        ${students.map(s => `
+          <button type="button" class="btn btn-secondary btn-full" style="text-align:start; display:flex; align-items:center; justify-content:space-between; padding:0.7rem 0.9rem;"
+            data-pick-student="${escapeHtml(s.id)}">
+            <span>${escapeHtml(s.name)}</span>
+            <span style="font-size:0.75rem; opacity:0.65;">${escapeHtml(t(s.course === 'talqin' ? 'courseTalqin' : s.course === 'murajaah' ? 'courseMurajaah' : s.course === 'qaida' ? 'courseQaida' : 'courseHifdh'))}</span>
+          </button>
+        `).join('')}
+      </div>
+      <div class="tt-actions">
+        <button type="button" class="btn btn-secondary" data-picker-close>${isAr ? 'إلغاء' : 'Cancel'}</button>
+      </div>
+    </div>
+  `;
+  modal.addEventListener('click', function(e) {
+    if (e.target === modal || e.target.closest('[data-picker-close]')) {
+      modal.remove();
+      return;
+    }
+    const pickBtn = e.target.closest('[data-pick-student]');
+    if (pickBtn) {
+      const sid = pickBtn.dataset.pickStudent;
+      modal.remove();
+      showReportFormatModal(type, sid, classId);
+    }
+  });
+  document.body.appendChild(modal);
 }
 
 // ====================================================
@@ -111,16 +190,16 @@ function showReportFormatModal(type, studentId, classId) {
 
 function _showDateRangeModal(type) {
   const isAr  = getLang() === 'ar';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateStr();
 
-  // Default date range
+  // Default date range (local calendar dates)
   var fromDate, toDate = today;
   if (type === 'weekly') {
     var f = new Date(); f.setDate(f.getDate() - 6);
-    fromDate = f.toISOString().slice(0, 10);
+    fromDate = localDateStr(f);
   } else {
     var n = new Date();
-    fromDate = new Date(n.getFullYear(), n.getMonth(), 1).toISOString().slice(0, 10);
+    fromDate = localDateStr(new Date(n.getFullYear(), n.getMonth(), 1));
   }
 
   // Build modal HTML if not exists
@@ -171,18 +250,66 @@ function _submitDateRange() {
   _showFormatModal(fromDate, toDate);
 }
 
-function _showFormatModal(fromDate, toDate) {
+function _ensureReportFmtModal() {
   var modal = document.getElementById('reportFmtModal');
-  if (modal) {
-    modal.setAttribute('data-from', fromDate);
-    modal.setAttribute('data-to', toDate);
-    modal.classList.add('show');
-  }
+  if (modal) return modal;
+  modal = document.createElement('div');
+  modal.id = 'reportFmtModal';
+  modal.className = 'tt-modal';
+  modal.onclick = function(event) { if (event.target === modal) closeReportFmtModal(); };
+  modal.innerHTML = `
+    <div class="tt-modal-box" style="max-width:340px;">
+      <h3 style="margin:0 0 16px; font-size:1.05rem;">${escapeHtml(t('reportFmtTitle'))}</h3>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button type="button" class="btn btn-primary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:10px;"
+          onclick="submitReportFormat('pdf')">
+          <img src="icons/printer icon.svg" style="width:24px; height:24px; filter:brightness(0) invert(1);" alt="">
+          <span>${escapeHtml(t('reportFmtPdf'))}</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:10px;"
+          onclick="submitReportFormat('img')">
+          <img src="icons/image icon.svg" style="width:24px; height:24px;" alt="">
+          <span>${escapeHtml(t('reportFmtImg'))}</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:10px;"
+          onclick="submitReportFormat('msg')">
+          <img src="icons/whatsapp icon.svg" style="width:24px; height:24px;" alt="">
+          <span>${escapeHtml(t('reportFmtMsg'))}</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-full" style="padding:0.7rem; font-size:0.9rem;"
+          onclick="closeReportFmtModal()">${escapeHtml(t('cancel'))}</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function _showFormatModal(fromDate, toDate) {
+  var modal = _ensureReportFmtModal();
+  modal.setAttribute('data-from', fromDate);
+  modal.setAttribute('data-to', toDate);
+  modal.classList.add('show');
 }
 
 function closeReportFmtModal() {
   var modal = document.getElementById('reportFmtModal');
   if (modal) modal.classList.remove('show');
+}
+
+function _markStudentReportSent(studentId, type) {
+  if (!studentId || !type) return;
+  if (typeof window.markReportSent === 'function') {
+    window.markReportSent(type);
+    return;
+  }
+  const data = dbLoad();
+  const student = data.students.find(s => s.id === studentId);
+  if (!student) return;
+  const today = localDateStr();
+  if (type === 'weekly')  student.lastWeeklyReport  = today;
+  if (type === 'monthly') student.lastMonthlyReport = today;
+  saveStudent(student);
 }
 
 function submitReportFormat(format) {
@@ -191,6 +318,7 @@ function submitReportFormat(format) {
   var toDate   = modal ? modal.getAttribute('data-to')   : null;
   closeReportFmtModal();
 
+  _markStudentReportSent(_rptStudentId, _rptType);
   if (format === 'msg') {
     _generateWhatsAppReport(_rptStudentId, _rptClassId, fromDate, toDate);
   } else {
@@ -231,21 +359,31 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
   const halaqah     = classId ? data.halaqah.find(h => h.id === classId) : null;
   const className   = halaqah ? halaqah.name : '';
   const teacherName = halaqah ? (halaqah.teacher || '') : '';
-  const skipTahfidh = student.course === 'murajaah';
+  const course      = student.course || 'hifdh';
+  const skipTahfidh = course !== 'hifdh';
   const records     = _getRecords(studentId, fromDate, toDate, classId);
   const isAr        = getLang() === 'ar';
   const locale      = isAr ? 'ar-SA' : 'en-US';
   const fromLabel   = new Date(fromDate + 'T00:00:00').toLocaleDateString(locale);
   const toLabel     = new Date(toDate   + 'T00:00:00').toLocaleDateString(locale);
 
-  // Active records only (not absent, section on)
-  const hifdhActive    = records.filter(r => !isAbsent(r) && !isExcused(r) && !tahfidhOff(r) && !skipTahfidh);
-  const murajaahActive = records.filter(r => !isAbsent(r) && !isExcused(r) && !murajaahOff(r));
+  // Active records only (not absent, section on, sub-object exists)
+  const hifdhActive    = records.filter(r => !isAbsent(r) && !isExcused(r) && !tahfidhOff(r) && !skipTahfidh && r.tahfidh);
+  const murajaahActive = records.filter(r => !isAbsent(r) && !isExcused(r) && !murajaahOff(r) && (course === 'hifdh' || course === 'murajaah') && r.murajaah);
 
   const totalTErr  = hifdhActive.reduce((a, r) => a + (r.tahfidh.errors || 0), 0);
   const tScores    = hifdhActive.map(r => ratingToScore(r.tahfidh.rating)).filter(s => s > 0);
   const avgT       = tScores.length ? tScores.reduce((a, b) => a + b, 0) / tScores.length : 0;
-  const weekRating = scoreToRating(skipTahfidh ? (murajaahActive.map(r => ratingToScore(r.murajaah.rating)).filter(s=>s>0).reduce((a,b)=>a+b,0) / (murajaahActive.length || 1)) : avgT);
+
+  const totalMErr  = murajaahActive.reduce((a, r) => a + (r.murajaah.errors || 0), 0);
+  const mScores    = murajaahActive.map(r => ratingToScore(r.murajaah.rating)).filter(s => s > 0);
+  const avgM       = mScores.length ? mScores.reduce((a, b) => a + b, 0) / mScores.length : 0;
+
+  const summaryAvg = course === 'murajaah'
+    ? avgM
+    : (tScores.length && mScores.length) ? (avgT + avgM) / 2
+    : tScores.length ? avgT : avgM;
+  const weekRating = scoreToRating(summaryAvg);
 
   let text = '';
   if (isAr) {
@@ -257,9 +395,12 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     if (!records.length) {
       text += t('rptNoRecords') + '\n\n';
     } else {
-      records.forEach(r => { text += renderRecordBlock(r, skipTahfidh, true); });
-      if (!skipTahfidh && tScores.length) {
+      records.forEach(r => { text += renderRecordBlock(r, course, true); });
+      if (course === 'hifdh' && tScores.length) {
         text += 'إجمالي أخطاء الحفظ: ' + totalTErr + '\n';
+        text += t('rptWeeklyRating') + ' ' + weekRating + '\n\n';
+      } else if (course === 'murajaah' && mScores.length) {
+        text += 'إجمالي أخطاء المراجعة: ' + totalMErr + '\n';
         text += t('rptWeeklyRating') + ' ' + weekRating + '\n\n';
       }
     }
@@ -275,9 +416,12 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     if (!records.length) {
       text += t('rptNoRecords') + '\n\n';
     } else {
-      records.forEach(r => { text += renderRecordBlock(r, skipTahfidh, false); });
-      if (!skipTahfidh && tScores.length) {
+      records.forEach(r => { text += renderRecordBlock(r, course, false); });
+      if (course === 'hifdh' && tScores.length) {
         text += 'Total Memorization Errors: ' + totalTErr + '\n';
+        text += t('rptWeeklyRating') + ' ' + weekRating + '\n\n';
+      } else if (course === 'murajaah' && mScores.length) {
+        text += 'Total Revision Errors: ' + totalMErr + '\n';
         text += t('rptWeeklyRating') + ' ' + weekRating + '\n\n';
       }
     }
@@ -302,7 +446,7 @@ function _generateDocReport(studentId, classId, fromDate, toDate, format) {
   const student     = data.students.find(s => s.id === studentId);
   if (!student) return;
   const halaqah     = classId ? data.halaqah.find(h => h.id === classId) : null;
-  const skipTahfidh = student.course === 'murajaah';
+  const skipTahfidh = (student.course || 'hifdh') !== 'hifdh';
   const isAr        = getLang() === 'ar';
   const locale      = isAr ? 'ar-SA' : 'en-US';
   const records     = _getRecords(studentId, fromDate, toDate, classId);
@@ -328,9 +472,11 @@ function generateReportDocument(type, studentId, classId, format) {
 // ====================================================
 function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, title, periodLabel, format) {
   const dir         = isAr ? 'rtl' : 'ltr';
+  const course      = student.course || 'hifdh';
+  const isQuranTrack = (course === 'hifdh' || course === 'murajaah');
   const className   = halaqah ? halaqah.name           : '';
   const teacherName = halaqah ? (halaqah.teacher || '') : '';
-  const logoSrc     = halaqah && halaqah.teacherPhoto   ? halaqah.teacherPhoto : '';
+  const logoSrc     = halaqah && halaqah.teacherPhoto   ? safePhotoUrl(halaqah.teacherPhoto) : '';
   const appName     = isAr ? 'متتبع التحفيظ | Tahfidh Tracker' : 'Tahfidh Tracker | متتبع التحفيظ';
   const absentCount  = records.filter(r => r.attendance === 'absent').length;
   const lateCount    = records.filter(r => r.attendance === 'late').length;
@@ -340,9 +486,9 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   const excusedLbl  = isAr ? 'معذور'   : 'Excused';
   const noRecLbl    = isAr ? 'لا يوجد سجل' : 'No record';
 
-  // ── Summary calculations (active records only) ──────────────────────────
-  const hifdhActive    = records.filter(r => !isAbsent(r) && !isExcused(r) && !tahfidhOff(r) && !skipTahfidh);
-  const murajaahActive = records.filter(r => !isAbsent(r) && !isExcused(r) && !murajaahOff(r));
+  // ── Summary calculations (active records only, null-safe) ───────────────
+  const hifdhActive    = records.filter(r => !isAbsent(r) && !isExcused(r) && !tahfidhOff(r) && !skipTahfidh && r.tahfidh);
+  const murajaahActive = records.filter(r => !isAbsent(r) && !isExcused(r) && !murajaahOff(r) && isQuranTrack && r.murajaah);
 
   const totalTErrors = hifdhActive.reduce((a, r) => a + (r.tahfidh.errors || 0), 0);
   const hifdhScores  = hifdhActive.map(r => ratingToScore(r.tahfidh.rating)).filter(s => s > 0);
@@ -373,109 +519,189 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   var hifdhRows = '';
   if (!skipTahfidh) {
     records.forEach(function(r) {
+      const safeComments = r.teacherComments
+        ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
+        : '';
       if (isAbsent(r)) {
         // Red row — absent
         hifdhRows += '<tr>'
-          + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + getDayName(r.date) + '</td>'
-          + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + fmtDate(r.date) + '</td>'
-          + '<td colspan="3" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">🔴 ' + absentLbl + '</td>'
-          + '<td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + (r.teacherComments ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + r.teacherComments : '') + '</td>'
+          + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td>'
+          + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td>'
+          + '<td colspan="4" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">🔴 ' + escapeHtml(absentLbl) + '</td>'
+          + '<td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       } else if (isExcused(r)) {
         // Purple row — excused
         hifdhRows += '<tr>'
-          + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + getDayName(r.date) + '</td>'
-          + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + fmtDate(r.date) + '</td>'
-          + '<td colspan="3" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">🟣 ' + excusedLbl + '</td>'
-          + '<td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + (r.teacherComments ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + r.teacherComments : '') + '</td>'
+          + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td>'
+          + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td>'
+          + '<td colspan="4" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">🟣 ' + escapeHtml(excusedLbl) + '</td>'
+          + '<td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       } else if (tahfidhOff(r)) {
         // Yellow row — not taken
         hifdhRows += '<tr>'
-          + '<td style="background:#FEFCE8;">' + getDayName(r.date) + '</td>'
-          + '<td style="background:#FEFCE8;">' + fmtDate(r.date) + '</td>'
-          + '<td colspan="3" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + notTaken + '</td>'
-          + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + (r.teacherComments ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + r.teacherComments : '') + '</td>'
+          + '<td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td>'
+          + '<td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td>'
+          + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(notTaken) + '</td>'
+          + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       } else {
         const hasData = r.tahfidh && r.tahfidh.surahFrom;
         if (!hasData) {
           // Yellow — present but no data entered
           hifdhRows += '<tr>'
-            + '<td style="background:#FEFCE8;">' + getDayName(r.date) + '</td>'
-            + '<td style="background:#FEFCE8;">' + fmtDate(r.date) + '</td>'
-            + '<td colspan="3" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + noRecLbl + '</td>'
-            + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + (r.teacherComments ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + r.teacherComments : '') + '</td>'
+            + '<td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td>'
+            + '<td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td>'
+            + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(noRecLbl) + '</td>'
+            + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
             + '</tr>';
         } else {
           const rc = r.tahfidh.rating ? ratingColor(r.tahfidh.rating) : '#B45309';
           const ratingDisplay = r.tahfidh.rating
-            ? '<img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:2px;margin-right:2px;"> <span style="color:' + rc + ';font-weight:700;">' + r.tahfidh.rating + '</span>'
-            : '<span style="color:#B45309;font-weight:700;">🟡 ' + notTaken + '</span>';
+            ? '<img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:2px;margin-right:2px;"> <span style="color:' + rc + ';font-weight:700;">' + escapeHtml(r.tahfidh.rating) + '</span>'
+            : '<span style="color:#B45309;font-weight:700;">🟡 ' + escapeHtml(notTaken) + '</span>';
           hifdhRows += '<tr>'
-            + '<td>' + getDayName(r.date) + '</td>'
-            + '<td>' + fmtDate(r.date) + '</td>'
-            + '<td>' + (r.tahfidh.surahFrom || '—') + '</td>'
-            + '<td>' + (r.tahfidh.ayahFrom || '—') + ' – ' + (r.tahfidh.ayahTo || '—') + '</td>'
-            + '<td>' + (r.tahfidh.errors || 0) + '</td>'
+            + '<td>' + escapeHtml(getDayName(r.date)) + '</td>'
+            + '<td>' + escapeHtml(fmtDate(r.date)) + '</td>'
+            + '<td>' + escapeHtml(r.tahfidh.surahFrom || '—') + '</td>'
+            + '<td>' + escapeHtml(r.tahfidh.ayahFrom || '—') + ' – ' + escapeHtml(r.tahfidh.ayahTo || '—') + '</td>'
+            + '<td>' + escapeHtml(r.tahfidh.errors || 0) + '</td>'
             + '<td>' + ratingDisplay + '</td>'
-            + '<td style="color:#6B7280;font-size:0.78rem;">' + (r.teacherComments ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + r.teacherComments : '') + '</td>'
+            + '<td style="color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
             + '</tr>';
         }
       }
     });
   }
 
-  // ── Murajaah rows ─────────────────────────────────────────────────────────
+  // ── Murajaah rows (for hifdh / murajaah tracks) ───────────────────────────
   var mRows = '';
-  records.forEach(function(r) {
-    if (isAbsent(r)) {
-      mRows += '<tr>'
-        + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + getDayName(r.date) + '</td>'
-        + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + fmtDate(r.date) + '</td>'
-        + '<td colspan="3" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">🔴 ' + absentLbl + '</td>'
-        + '<td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + (r.teacherComments ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + r.teacherComments : '') + '</td>'
-        + '</tr>';
-    } else if (isExcused(r)) {
-      mRows += '<tr>'
-        + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + getDayName(r.date) + '</td>'
-        + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + fmtDate(r.date) + '</td>'
-        + '<td colspan="3" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">🟣 ' + excusedLbl + '</td>'
-        + '<td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + (r.teacherComments ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + r.teacherComments : '') + '</td>'
-        + '</tr>';
-    } else if (murajaahOff(r)) {
-      mRows += '<tr>'
-        + '<td style="background:#FEFCE8;">' + getDayName(r.date) + '</td>'
-        + '<td style="background:#FEFCE8;">' + fmtDate(r.date) + '</td>'
-        + '<td colspan="3" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + notTaken + '</td>'
-        + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + (r.teacherComments ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + r.teacherComments : '') + '</td>'
-        + '</tr>';
-    } else {
-      const hasData = r.murajaah && r.murajaah.surahFrom;
-      if (!hasData) {
+  if (isQuranTrack) {
+    records.forEach(function(r) {
+      const safeComments = r.teacherComments
+        ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
+        : '';
+      if (isAbsent(r)) {
         mRows += '<tr>'
-          + '<td style="background:#FEFCE8;">' + getDayName(r.date) + '</td>'
-          + '<td style="background:#FEFCE8;">' + fmtDate(r.date) + '</td>'
-          + '<td colspan="3" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + noRecLbl + '</td>'
-          + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + (r.teacherComments ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + r.teacherComments : '') + '</td>'
+          + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td>'
+          + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td>'
+          + '<td colspan="4" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">🔴 ' + escapeHtml(absentLbl) + '</td>'
+          + '<td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
+          + '</tr>';
+      } else if (isExcused(r)) {
+        mRows += '<tr>'
+          + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td>'
+          + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td>'
+          + '<td colspan="4" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">🟣 ' + escapeHtml(excusedLbl) + '</td>'
+          + '<td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
+          + '</tr>';
+      } else if (murajaahOff(r)) {
+        mRows += '<tr>'
+          + '<td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td>'
+          + '<td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td>'
+          + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(notTaken) + '</td>'
+          + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       } else {
-        const rc = r.murajaah.rating ? ratingColor(r.murajaah.rating) : '#B45309';
-        const ratingDisplay = r.murajaah.rating
-          ? '<img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:2px;margin-right:2px;"> <span style="color:' + rc + ';font-weight:700;">' + r.murajaah.rating + '</span>'
-          : '<span style="color:#B45309;font-weight:700;">🟡 ' + notTaken + '</span>';
-        mRows += '<tr>'
-          + '<td>' + getDayName(r.date) + '</td>'
-          + '<td>' + fmtDate(r.date) + '</td>'
-          + '<td>' + (r.murajaah.surahFrom || '—') + '</td>'
-          + '<td>' + (r.murajaah.surahTo   || '—') + '</td>'
-          + '<td>' + (r.murajaah.errors    || 0)   + '</td>'
-          + '<td>' + ratingDisplay + '</td>'
-          + '<td style="color:#6B7280;font-size:0.78rem;">' + (r.teacherComments ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + r.teacherComments : '') + '</td>'
+        const hasData = r.murajaah && r.murajaah.surahFrom;
+        if (!hasData) {
+          mRows += '<tr>'
+            + '<td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td>'
+            + '<td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td>'
+            + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(noRecLbl) + '</td>'
+            + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
+            + '</tr>';
+        } else {
+          const rc = r.murajaah.rating ? ratingColor(r.murajaah.rating) : '#B45309';
+          const ratingDisplay = r.murajaah.rating
+            ? '<img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:2px;margin-right:2px;"> <span style="color:' + rc + ';font-weight:700;">' + escapeHtml(r.murajaah.rating) + '</span>'
+            : '<span style="color:#B45309;font-weight:700;">🟡 ' + escapeHtml(notTaken) + '</span>';
+          mRows += '<tr>'
+            + '<td>' + escapeHtml(getDayName(r.date)) + '</td>'
+            + '<td>' + escapeHtml(fmtDate(r.date)) + '</td>'
+            + '<td>' + escapeHtml(r.murajaah.surahFrom || '—') + '</td>'
+            + '<td>' + escapeHtml(r.murajaah.surahTo   || '—') + '</td>'
+            + '<td>' + escapeHtml(r.murajaah.errors    || 0)   + '</td>'
+            + '<td>' + ratingDisplay + '</td>'
+            + '<td style="color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
+            + '</tr>';
+        }
+      }
+    });
+  }
+
+  // ── Talqin / Qaida rows ───────────────────────────────────────────────────
+  var extraCourseSection = '';
+  if (course === 'talqin') {
+    var tqRows = '';
+    records.forEach(function(r) {
+      const safeComments = r.teacherComments
+        ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
+        : '';
+      if (isAbsent(r)) {
+        tqRows += '<tr><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">🔴 ' + escapeHtml(absentLbl) + '</td><td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+      } else if (isExcused(r)) {
+        tqRows += '<tr><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">🟣 ' + escapeHtml(excusedLbl) + '</td><td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+      } else if (!r.talqin || (!r.talqin.startedFrom && !r.talqin.endedAt)) {
+        tqRows += '<tr><td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(noRecLbl) + '</td><td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+      } else {
+        tqRows += '<tr>'
+          + '<td>' + escapeHtml(getDayName(r.date)) + '</td>'
+          + '<td>' + escapeHtml(fmtDate(r.date)) + '</td>'
+          + '<td>' + escapeHtml(r.talqin.startedFrom || '—') + '</td>'
+          + '<td>' + escapeHtml(r.talqin.endedAt || '—') + '</td>'
+          + '<td>' + escapeHtml(r.talqin.notes || '—') + '</td>'
+          + '<td style="color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       }
-    }
-  });
+    });
+    extraCourseSection = '<h2>' + escapeHtml(t('courseTalqin')) + '</h2>'
+      + '<table><thead><tr>'
+      + '<th style="' + thStyle + '">' + (isAr ? 'اليوم' : 'Day') + '</th>'
+      + '<th style="' + thStyle + '">' + (isAr ? 'التاريخ' : 'Date') + '</th>'
+      + '<th style="' + thStyle + '">' + escapeHtml(t('startedFrom')) + '</th>'
+      + '<th style="' + thStyle + '">' + escapeHtml(t('endedAt')) + '</th>'
+      + '<th style="' + thStyle + '">' + (isAr ? 'ملاحظات التلقين' : 'Talqin Notes') + '</th>'
+      + '<th style="' + thStyle + '">' + (isAr ? 'ملاحظات المعلم' : 'Teacher Notes') + '</th>'
+      + '</tr></thead><tbody>'
+      + (tqRows || '<tr><td colspan="6" style="text-align:center;padding:16px;color:#6B7280;">' + (isAr ? 'لا توجد سجلات' : 'No records') + '</td></tr>')
+      + '</tbody></table>';
+  } else if (course === 'qaida') {
+    var qdRows = '';
+    records.forEach(function(r) {
+      const safeComments = r.teacherComments
+        ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
+        : '';
+      if (isAbsent(r)) {
+        qdRows += '<tr><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">🔴 ' + escapeHtml(absentLbl) + '</td><td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+      } else if (isExcused(r)) {
+        qdRows += '<tr><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">🟣 ' + escapeHtml(excusedLbl) + '</td><td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+      } else if (!r.qaida || (!r.qaida.bookName && !r.qaida.fromPage && !r.qaida.toPage)) {
+        qdRows += '<tr><td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(noRecLbl) + '</td><td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+      } else {
+        qdRows += '<tr>'
+          + '<td>' + escapeHtml(getDayName(r.date)) + '</td>'
+          + '<td>' + escapeHtml(fmtDate(r.date)) + '</td>'
+          + '<td>' + escapeHtml(r.qaida.bookName || '—') + '</td>'
+          + '<td>' + escapeHtml(r.qaida.fromPage || '—') + '</td>'
+          + '<td>' + escapeHtml(r.qaida.toPage || '—') + '</td>'
+          + '<td style="color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
+          + '</tr>';
+      }
+    });
+    extraCourseSection = '<h2>' + escapeHtml(t('courseQaida')) + '</h2>'
+      + '<table><thead><tr>'
+      + '<th style="' + thStyle + '">' + (isAr ? 'اليوم' : 'Day') + '</th>'
+      + '<th style="' + thStyle + '">' + (isAr ? 'التاريخ' : 'Date') + '</th>'
+      + '<th style="' + thStyle + '">' + escapeHtml(t('bookName')) + '</th>'
+      + '<th style="' + thStyle + '">' + escapeHtml(t('fromPage')) + '</th>'
+      + '<th style="' + thStyle + '">' + escapeHtml(t('toPage')) + '</th>'
+      + '<th style="' + thStyle + '">' + (isAr ? 'ملاحظات' : 'Notes') + '</th>'
+      + '</tr></thead><tbody>'
+      + (qdRows || '<tr><td colspan="6" style="text-align:center;padding:16px;color:#6B7280;">' + (isAr ? 'لا توجد سجلات' : 'No records') + '</td></tr>')
+      + '</tbody></table>';
+  }
 
   const logoHtml = logoSrc
     ? '<img src="' + logoSrc + '" alt="" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:4px solid #0D2D53;display:block;margin:0 auto 10px;">'
@@ -497,7 +723,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
 
   return '<!DOCTYPE html><html dir="' + dir + '" lang="' + (isAr ? 'ar' : 'en') + '"><head>'
     + '<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-    + '<title>' + title + ' – ' + student.name + '</title>'
+    + '<title>' + escapeHtml(title) + ' – ' + escapeHtml(student.name) + '</title>'
     + '<style>'
     + 'body{margin:0;padding:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#F8FAFC;color:#1E293B;direction:' + dir + ';}'
     + '@page{margin:1.5cm;size:A4;}'
@@ -522,13 +748,13 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '<div class="page">'
     + '<div style="text-align:center;padding:24px 0 16px;">'
     + logoHtml
-    + '<h1 style="margin:0;font-size:1.5rem;color:#0D2D53;font-weight:900;">' + title + '</h1>'
-    + (className   ? '<div style="color:#0F766E;font-weight:700;font-size:0.95rem;margin-top:4px;">' + className + '</div>' : '')
-    + (teacherName ? '<div style="color:#6B7280;font-size:0.88rem;margin-top:2px;">' + (isAr ? 'المعلم: ' : 'Teacher: ') + teacherName + '</div>' : '')
+    + '<h1 style="margin:0;font-size:1.5rem;color:#0D2D53;font-weight:900;">' + escapeHtml(title) + '</h1>'
+    + (className   ? '<div style="color:#0F766E;font-weight:700;font-size:0.95rem;margin-top:4px;">' + escapeHtml(className) + '</div>' : '')
+    + (teacherName ? '<div style="color:#6B7280;font-size:0.88rem;margin-top:2px;">' + (isAr ? 'المعلم: ' : 'Teacher: ') + escapeHtml(teacherName) + '</div>' : '')
     + '</div>'
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;">'
-    + '<div style="background:#F3F6FA;padding:12px;border-radius:10px;"><div style="color:#6B7280;font-size:0.78rem;">' + (isAr ? 'اسم الطالب' : 'Student Name') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;">' + student.name + '</div></div>'
-    + '<div style="background:#F3F6FA;padding:12px;border-radius:10px;"><div style="color:#6B7280;font-size:0.78rem;">' + (isAr ? 'الفترة' : 'Period') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;">' + periodLabel + '</div></div>'
+    + '<div style="background:#F3F6FA;padding:12px;border-radius:10px;"><div style="color:#6B7280;font-size:0.78rem;">' + (isAr ? 'اسم الطالب' : 'Student Name') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;">' + escapeHtml(student.name) + '</div></div>'
+    + '<div style="background:#F3F6FA;padding:12px;border-radius:10px;"><div style="color:#6B7280;font-size:0.78rem;">' + (isAr ? 'الفترة' : 'Period') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;">' + escapeHtml(periodLabel) + '</div></div>'
     + '<div style="background:#F3F6FA;padding:12px;border-radius:10px;"><div style="color:#6B7280;font-size:0.78rem;">' + (isAr ? 'أيام التسجيل' : 'Days Recorded') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;">' + records.length + '</div></div>'
     + '<div style="background:#F3F6FA;padding:12px;border-radius:10px;"><div style="color:#6B7280;font-size:0.78rem;">' + (isAr ? 'الغياب / التأخر / العذر' : 'Absent / Late / Excused') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;">' + absentCount + ' / ' + lateCount + ' / ' + excusedCount + '</div></div>'
     + '</div>'
@@ -544,32 +770,36 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         + '<th style="' + thStyle + '">' + (isAr ? 'التقييم'  : 'Rating') + '</th>'
         + '<th style="' + thStyle + '">' + (isAr ? 'ملاحظات'  : 'Notes')  + '</th>'
         + '</tr></thead><tbody>'
-        + (hifdhRows || '<tr><td colspan="6" style="text-align:center;padding:16px;color:#6B7280;">' + (isAr ? 'لا توجد سجلات' : 'No records') + '</td></tr>')
+        + (hifdhRows || '<tr><td colspan="7" style="text-align:center;padding:16px;color:#6B7280;">' + (isAr ? 'لا توجد سجلات' : 'No records') + '</td></tr>')
         + '</tbody></table>'
       ) : '')
-    + '<h2>' + (isAr ? 'تفاصيل المراجعة' : 'Revision Details') + '</h2>'
-    + '<table><thead><tr>'
-    + '<th style="' + thStyle + '">' + (isAr ? 'اليوم'      : 'Day')       + '</th>'
-    + '<th style="' + thStyle + '">' + (isAr ? 'التاريخ'    : 'Date')      + '</th>'
-    + '<th style="' + thStyle + '">' + (isAr ? 'من سورة'    : 'From Surah') + '</th>'
-    + '<th style="' + thStyle + '">' + (isAr ? 'إلى سورة'   : 'To Surah')  + '</th>'
-    + '<th style="' + thStyle + '">' + (isAr ? 'الأخطاء'    : 'Errors')    + '</th>'
-    + '<th style="' + thStyle + '">' + (isAr ? 'التقييم'    : 'Rating')    + '</th>'
-    + '<th style="' + thStyle + '">' + (isAr ? 'ملاحظات'    : 'Notes')     + '</th>'
-    + '</tr></thead><tbody>'
-    + (mRows || '<tr><td colspan="6" style="text-align:center;padding:16px;color:#6B7280;">' + (isAr ? 'لا توجد سجلات' : 'No records') + '</td></tr>')
-    + '</tbody></table>'
-    + '<div class="summary-box">'
-    + (!skipTahfidh ? '<div class="summary-item"><div class="val">' + totalTErrors + '</div><div class="lbl">' + (isAr ? 'أخطاء الحفظ' : 'Memorization Errors') + '</div></div>' : '')
-    + '<div class="summary-item"><div class="val">' + totalMErrors + '</div><div class="lbl">' + (isAr ? 'أخطاء المراجعة' : 'Revision Errors') + '</div></div>'
-    + '<div class="summary-item"><div class="val" style="color:' + overallColor + ';text-shadow:0 0 8px rgba(255,255,255,0.3);"><img src="icons/star icon.svg" style="width:28px;height:28px;vertical-align:middle;margin-bottom:4px;filter:drop-shadow(0 0 4px rgba(255,255,255,0.4));"><br>' + overallRating + '</div><div class="lbl">' + (isAr ? 'التقييم الإجمالي' : 'Overall Rating') + '</div></div>'
-    + '</div>'
+    + (isQuranTrack ? (
+        '<h2>' + (isAr ? 'تفاصيل المراجعة' : 'Revision Details') + '</h2>'
+        + '<table><thead><tr>'
+        + '<th style="' + thStyle + '">' + (isAr ? 'اليوم'      : 'Day')       + '</th>'
+        + '<th style="' + thStyle + '">' + (isAr ? 'التاريخ'    : 'Date')      + '</th>'
+        + '<th style="' + thStyle + '">' + (isAr ? 'من سورة'    : 'From Surah') + '</th>'
+        + '<th style="' + thStyle + '">' + (isAr ? 'إلى سورة'   : 'To Surah')  + '</th>'
+        + '<th style="' + thStyle + '">' + (isAr ? 'الأخطاء'    : 'Errors')    + '</th>'
+        + '<th style="' + thStyle + '">' + (isAr ? 'التقييم'    : 'Rating')    + '</th>'
+        + '<th style="' + thStyle + '">' + (isAr ? 'ملاحظات'    : 'Notes')     + '</th>'
+        + '</tr></thead><tbody>'
+        + (mRows || '<tr><td colspan="7" style="text-align:center;padding:16px;color:#6B7280;">' + (isAr ? 'لا توجد سجلات' : 'No records') + '</td></tr>')
+        + '</tbody></table>'
+      ) : extraCourseSection)
+    + (isQuranTrack ? (
+        '<div class="summary-box">'
+        + (!skipTahfidh ? '<div class="summary-item"><div class="val">' + totalTErrors + '</div><div class="lbl">' + (isAr ? 'أخطاء الحفظ' : 'Memorization Errors') + '</div></div>' : '')
+        + '<div class="summary-item"><div class="val">' + totalMErrors + '</div><div class="lbl">' + (isAr ? 'أخطاء المراجعة' : 'Revision Errors') + '</div></div>'
+        + '<div class="summary-item"><div class="val" style="color:' + overallColor + ';text-shadow:0 0 8px rgba(255,255,255,0.3);"><img src="icons/star icon.svg" style="width:28px;height:28px;vertical-align:middle;margin-bottom:4px;filter:drop-shadow(0 0 4px rgba(255,255,255,0.4));"><br>' + escapeHtml(overallRating) + '</div><div class="lbl">' + (isAr ? 'التقييم الإجمالي' : 'Overall Rating') + '</div></div>'
+        + '</div>'
+      ) : '')
     + '<div style="text-align:center;margin:24px 0;padding:16px;background:#F0FDF4;border-radius:12px;border:1px solid #BBF7D0;">'
     + '<div style="font-size:1.1rem;font-weight:700;color:#166534;">' + (isAr ? 'جزاكم الله خيرًا' : 'Barak Allahu feek') + '</div>'
     + '<div style="color:#6B7280;font-size:0.85rem;margin-top:4px;">' + (isAr ? 'نسأل الله التوفيق والسداد' : 'May Allah grant you success') + '</div>'
     + '</div>'
     + '<div style="text-align:center;color:#9CA3AF;font-size:0.78rem;padding:16px 0;border-top:1px solid #E5E7EB;margin-top:8px;">'
-    + (isAr ? 'صُنع بواسطة ' : 'Made by ') + appName
+    + (isAr ? 'صُنع بواسطة ' : 'Made by ') + escapeHtml(appName)
     + '</div>'
     + '</div>'
     + '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous"><\/script>'

@@ -1,7 +1,7 @@
 // js/home.js
 
 // Display Hijri and Gregorian dates
-(function initDates() {
+function initDates() {
   const now = new Date();
   const lang = getLang();
   const locale = lang === 'ar' ? 'ar-SA' : 'en-US';
@@ -18,7 +18,15 @@
   const gregEl  = document.getElementById('gregorianDate');
   if (hijriEl) hijriEl.textContent = hijri;
   if (gregEl)  gregEl.textContent  = gregorian;
-})();
+
+  const wm = document.getElementById('watermark');
+  if (wm) {
+    wm.textContent = lang === 'en'
+      ? '⚡ Powered by AL HUDAA Program'
+      : '⚡ برعاية برنامج الهدى';
+  }
+}
+initDates();
 
 function goToAddClass() {
   location.href = 'add-class.html';
@@ -28,7 +36,7 @@ function renderClasses() {
   const container = qs('classesContainer');
   if (!container) return;
   const data = dbLoad();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateStr();
 
   if (data.halaqah.length === 0) {
     container.innerHTML = `
@@ -56,34 +64,36 @@ function renderClasses() {
       : (t(h.classTime) !== h.classTime ? t(h.classTime) : '');
     const isTeacherFemale = h.teacherGender === 'female';
     const teacherBorder = isTeacherFemale ? '#FF5C77' : 'var(--border)';
-    const teacherImgHtml = h.teacherPhoto
-      ? `<img src="${h.teacherPhoto}" alt="" style="width:52px; height:52px; border-radius:50%; object-fit:cover; border:2px solid ${teacherBorder}; flex-shrink:0;">`
+    const validPhoto = safePhotoUrl(h.teacherPhoto);
+    const teacherImgHtml = validPhoto
+      ? `<img src="${validPhoto}" alt="" style="width:52px; height:52px; border-radius:50%; object-fit:cover; border:2px solid ${teacherBorder}; flex-shrink:0;">`
       : `<img src="icons/${genderIcon}.svg" alt="" style="width:52px; height:52px; border-radius:50%; border:2px solid ${teacherBorder}; padding:10px; background:var(--card-bg); flex-shrink:0;">`;
+    const safeId = escapeHtml(h.id);
 
     return `
-      <article class="card" style="cursor:pointer; position:relative; ${cardBgStyle}" onclick="location.href='class.html?classId=${h.id}'">
-        <button style="position:absolute;top:10px;inset-inline-end:10px;background:none;border:none;padding:5px;cursor:pointer;opacity:0.45;z-index:1;"
-          onclick="event.stopPropagation();location.href='add-class.html?classId=${h.id}'">
+      <article class="card" style="cursor:pointer; position:relative; ${cardBgStyle}" data-action="open-class" data-class-id="${safeId}">
+        <button type="button" style="position:absolute;top:10px;inset-inline-end:10px;background:none;border:none;padding:5px;cursor:pointer;opacity:0.45;z-index:1;"
+          data-action="edit-class" data-class-id="${safeId}">
           <img src="icons/edit icon.svg" style="width:18px;height:18px;" alt="">
         </button>
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
           ${teacherImgHtml}
           <div style="flex:1;">
-            <div style="font-size:1.1rem; font-weight:900;">${h.name}</div>
-            <div style="margin-top:4px; color:var(--text-muted); font-size:0.9rem;">${t('teacher')}: ${h.teacher || '—'}</div>
+            <div style="font-size:1.1rem; font-weight:900;">${escapeHtml(h.name)}</div>
+            <div style="margin-top:4px; color:var(--text-muted); font-size:0.9rem;">${escapeHtml(t('teacher'))}: ${escapeHtml(h.teacher || '—')}</div>
             <div style="display:flex; gap:8px; margin-top:6px; align-items:center;">
               <img src="icons/${timeIcon}.svg" style="width:18px; height:18px; opacity:0.7;" alt="">
-              ${salahLabel ? `<span style="font-size:0.8rem; color:var(--text-muted);">${salahLabel}</span>` : ''}
+              ${salahLabel ? `<span style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(salahLabel)}</span>` : ''}
             </div>
           </div>
           <div style="text-align:center; background:var(--bg); padding:8px 14px; border-radius:12px; min-width:54px;">
             <div style="font-size:1.3rem; font-weight:900; color:var(--primary);">${students.length}</div>
-            <div style="font-size:0.7rem; color:var(--text-muted);">${t('student')}</div>
+            <div style="font-size:0.7rem; color:var(--text-muted);">${escapeHtml(t('student'))}</div>
           </div>
         </div>
         <div style="margin-top:10px;">
           <div style="display:flex; justify-content:space-between; font-size:0.8rem; margin-bottom:4px;">
-            <span>${t('progressToday')}</span>
+            <span>${escapeHtml(t('progressToday'))}</span>
             <span style="font-weight:700;">${doneToday} / ${students.length}</span>
           </div>
           <div style="background:var(--border); border-radius:6px; height:6px;">
@@ -91,8 +101,8 @@ function renderClasses() {
           </div>
         </div>
         <div style="display:flex; gap:8px; margin-top:12px;">
-          <button class="btn" style="flex:1; padding:0.35rem 0.8rem; background:#FEE2E2; display:flex; align-items:center; justify-content:center; gap:6px;"
-            onclick="event.stopPropagation(); confirmDeleteClass('${h.id}', \`${h.name}\`)">
+          <button type="button" class="btn" style="flex:1; padding:0.35rem 0.8rem; background:#FEE2E2; display:flex; align-items:center; justify-content:center; gap:6px;"
+            data-action="delete-class" data-class-id="${safeId}">
             <img src="icons/delete icon.svg" style="width:18px; height:18px;" alt="">
           </button>
         </div>
@@ -101,10 +111,33 @@ function renderClasses() {
 }
 
 function confirmDeleteClass(id, name) {
-  if (confirm(t('confirmDeleteClass').replace('$1', name))) {
+  const h = getHalaqahById(id);
+  const label = name !== undefined ? name : (h ? h.name : '');
+  if (confirm(t('confirmDeleteClass').replace('$1', label))) {
     deleteClass(id);
     renderClasses();
   }
 }
+
+(function bindClassesDelegation() {
+  const container = qs('classesContainer');
+  if (!container) return;
+  container.addEventListener('click', function(e) {
+    const actionEl = e.target.closest('[data-action]');
+    if (!actionEl) return;
+    const action = actionEl.dataset.action;
+    const id = actionEl.dataset.classId;
+    if (!id) return;
+    if (action === 'edit-class') {
+      e.stopPropagation();
+      location.href = 'add-class.html?classId=' + encodeURIComponent(id);
+    } else if (action === 'delete-class') {
+      e.stopPropagation();
+      confirmDeleteClass(id);
+    } else if (action === 'open-class') {
+      location.href = 'class.html?classId=' + encodeURIComponent(id);
+    }
+  });
+})();
 
 renderClasses();

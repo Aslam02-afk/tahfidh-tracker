@@ -40,13 +40,16 @@
   window.handleStudentPhoto = function(input) {
     const file = input.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      studentPhotoBase64 = e.target.result;
-      qs('studentPhotoPreview').src = studentPhotoBase64;
-      qs('studentPhotoClearBtn').style.display = 'block';
-    };
-    reader.readAsDataURL(file);
+    compressImageFile(file, 256, 0.75)
+      .then(function(dataUrl) {
+        studentPhotoBase64 = dataUrl;
+        qs('studentPhotoPreview').src = studentPhotoBase64;
+        qs('studentPhotoClearBtn').style.display = 'block';
+      })
+      .catch(function() {
+        alert(getLang() === 'ar' ? 'تعذّر قراءة الصورة. يرجى اختيار صورة صالحة.' : 'Could not read image. Please choose a valid image file.');
+        input.value = '';
+      });
   };
 
   window.clearStudentPhoto = function() {
@@ -56,8 +59,11 @@
     qs('studentPhotoInput').value = '';
   };
 
+  const existingStudent = isEdit ? getStudentById(studentId) : null;
+  const effectiveClassId = classId || (existingStudent ? existingStudent.classId : '');
+
   // ── Show fee section if class has fees enabled ────────────────────────────
-  const halaqah = getHalaqahById(classId);
+  const halaqah = getHalaqahById(effectiveClassId);
   if (halaqah && halaqah.feesEnabled) {
     qs('studentFeeSection').style.display = 'block';
     // Show currency label
@@ -69,17 +75,16 @@
     if (halaqah.feePeriod) {
       qs('feeAmountLabel').textContent = `مبلغ الرسوم (${periodMap[halaqah.feePeriod] || halaqah.feePeriod})`;
     }
-    // Default start month to current month
+    // Default start month to current local month
     if (!isEdit) {
-      const now = new Date();
-      qs('feeStartMonth').value = now.toISOString().slice(0, 7);
+      qs('feeStartMonth').value = localMonthStr();
     }
   }
 
   qs("lastSurahWrap").innerHTML = surahSelect("lastSurah", "");
 
   if (isEdit) {
-    const s = getStudentById(studentId);
+    const s = existingStudent;
     if (s) {
       qs("pageTitle").textContent   = t('editStudentTitle');
       qs("studentName").value       = s.name;
@@ -92,9 +97,9 @@
       qs("examNotes").value         = s.examNotes   || "";
       qs("notes").value             = s.notes       || "";
       qs("btnDelete").style.display = "block";
-      if (s.studentPhoto) {
-        studentPhotoBase64 = s.studentPhoto;
-        qs('studentPhotoPreview').src = s.studentPhoto;
+      if (safePhotoUrl(s.studentPhoto)) {
+        studentPhotoBase64 = safePhotoUrl(s.studentPhoto);
+        qs('studentPhotoPreview').src = studentPhotoBase64;
         qs('studentPhotoClearBtn').style.display = 'block';
       } else {
         qs('studentPhotoPreview').src = genderIconSrc(s.gender || "ذكر");
@@ -114,13 +119,17 @@
     const examJuzVal     = qs("examJuz").value.trim();
     const examPercentVal = qs("examPercent").value.trim();
 
-    // Fee fields
-    const hasFees      = halaqah && halaqah.feesEnabled;
-    const feeStartMonth = hasFees ? (qs('feeStartMonth').value || '') : '';
+    // Fee fields (preserve existing values if editing without fee section visible)
+    const hasFees       = !!(halaqah && halaqah.feesEnabled);
+    const prevStudent   = isEdit ? (getStudentById(studentId) || {}) : {};
+    const feeStartMonth = hasFees ? (qs('feeStartMonth').value || '') : (prevStudent.feeStartMonth || '');
     const feeAmountVal  = hasFees ? qs('feeAmount').value.trim() : '';
+    const feeAmount     = hasFees
+      ? (feeAmountVal !== "" ? Number(feeAmountVal) : null)
+      : (prevStudent.feeAmount != null ? prevStudent.feeAmount : null);
 
     const student = isEdit
-      ? Object.assign(getStudentById(studentId) || {}, {
+      ? Object.assign(prevStudent, {
           name,
           gender:        qs("gender").value,
           course:        qs("course").value,
@@ -130,13 +139,13 @@
           examPercent:   examPercentVal !== "" ? Number(examPercentVal) : null,
           examNotes:     qs("examNotes").value.trim(),
           notes:         qs("notes").value.trim(),
-          studentPhoto:  studentPhotoBase64 || '',
+          studentPhoto:  safePhotoUrl(studentPhotoBase64) || '',
           feeStartMonth: feeStartMonth,
-          feeAmount:     feeAmountVal !== "" ? Number(feeAmountVal) : null,
+          feeAmount:     feeAmount,
         })
       : {
           id:            uid(),
-          classId,
+          classId:       effectiveClassId,
           name,
           gender:        qs("gender").value,
           course:        qs("course").value,
@@ -146,25 +155,26 @@
           examPercent:   examPercentVal !== "" ? Number(examPercentVal) : null,
           examNotes:     qs("examNotes").value.trim(),
           notes:         qs("notes").value.trim(),
-          studentPhoto:  studentPhotoBase64 || '',
+          studentPhoto:  safePhotoUrl(studentPhotoBase64) || '',
           absences:      0,
           late:          0,
           starred:       false,
           attendance:    {},
           feeStartMonth: feeStartMonth,
-          feeAmount:     feeAmountVal !== "" ? Number(feeAmountVal) : null,
+          feeAmount:     feeAmount,
           feePayments:   [],
         };
 
-    saveStudent(student);
-    location.href = `class.html?classId=${student.classId}`;
+    if (!saveStudent(student)) return;
+    location.href = `class.html?classId=${encodeURIComponent(student.classId)}`;
   };
 
   qs("btnDelete").onclick = () => {
     const s = getStudentById(studentId);
     if (confirm(t('confirmDeleteStudentFull').replace('$1', s ? s.name : ''))) {
       deleteStudent(studentId);
-      location.href = `class.html?classId=${classId}`;
+      const targetClassId = (s && s.classId) || effectiveClassId;
+      location.href = targetClassId ? `class.html?classId=${encodeURIComponent(targetClassId)}` : 'index.html';
     }
   };
 })();

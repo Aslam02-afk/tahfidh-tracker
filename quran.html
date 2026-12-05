@@ -727,8 +727,8 @@
     <div style="display:flex;gap:6px;">
       <button class="bk-header-btn" id="bkBtn" onclick="toggleBookmark()" title="إشارة مرجعية" style="display:inline-flex; align-items:center; justify-content:center;"><img src="icons/bookmark icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="Bookmark"></button>
       <button class="menu-btn" onclick="openSurahModal()" title="اختر سورة"><img src="icons/menu icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="Surahs"></button>
-      <button class="menu-btn" onclick="toggleDarkMode()">
-        <img src="icons/day time icon.svg" id="darkToggle"
+      <button id="darkToggle" class="menu-btn" onclick="toggleDarkMode()">
+        <img src="icons/day time icon.svg"
           style="width:18px;height:18px;filter:brightness(0) invert(1);" alt="">
       </button>
     </div>
@@ -795,9 +795,6 @@
   <script src="js/i18n.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/quran.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  </script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 

@@ -2,7 +2,7 @@
 (function () {
   var studentId = getQueryParam("studentId");
   var classId   = getQueryParam("classId");
-  var today     = new Date().toISOString().slice(0, 10);
+  var today     = localDateStr();
   var student   = getStudentById(studentId);
   var course    = student ? (student.course || 'hifdh') : 'hifdh';
 
@@ -236,6 +236,7 @@
       qs('mSurahFromWrap').innerHTML = surahSearchInput('mSurahFrom', '');
       qs('mSurahToWrap').innerHTML   = surahSearchInput('mSurahTo',   '');
     }
+    if (typeof applyLang === 'function') applyLang();
   }
 
   // --- Load record values into fields ---
@@ -245,11 +246,13 @@
 
     if (!rec) {
       setAtt('present');
+      if (qs('teacherComments')) qs('teacherComments').value = '';
       if (course === 'hifdh') {
         if (qs('tSurahFrom')) qs('tSurahFrom').value = '';
         if (qs('tSurahTo'))   qs('tSurahTo').value   = '';
         if (qs('tAyahFrom'))  qs('tAyahFrom').value  = '';
         if (qs('tAyahTo'))    qs('tAyahTo').value    = '';
+        if (qs('tNotes'))     qs('tNotes').value     = '';
         if (qs('tErrors'))    { qs('tErrors').textContent = '0'; updateGrade('tahfidh', 0); }
         var tb = qs('tahfidhToggleBtn');
         if (tb) { qs('tahfidhFields').style.display = ''; qs('tahfidhOffMsg').style.display = 'none'; tb.className = 'btn btn-primary'; tb.textContent = t('tahfidhToggle'); }
@@ -257,6 +260,7 @@
       if (course === 'hifdh' || course === 'murajaah') {
         if (qs('mSurahFrom')) qs('mSurahFrom').value = '';
         if (qs('mSurahTo'))   qs('mSurahTo').value   = '';
+        if (qs('mNotes'))     qs('mNotes').value     = '';
         if (qs('mErrors'))    { qs('mErrors').textContent = '0'; updateGrade('murajaah', 0); }
         var mb = qs('murajaahToggleBtn');
         if (mb) { qs('murajaahFields').style.display = ''; qs('murajaahOffMsg').style.display = 'none'; mb.className = 'btn btn-primary'; mb.textContent = t('murajaahToggle'); }
@@ -296,6 +300,8 @@
         var tErr = rec.tahfidh.errors || 0;
         if (qs('tErrors')) { qs('tErrors').textContent = tErr; updateGrade('tahfidh', tErr); }
         if (qs('tNotes'))  qs('tNotes').value = rec.tahfidh.notes || '';
+      } else {
+        if (qs('tNotes')) qs('tNotes').value = '';
       }
     }
 
@@ -314,6 +320,8 @@
         var mErr = rec.murajaah.errors || 0;
         if (qs('mErrors')) { qs('mErrors').textContent = mErr; updateGrade('murajaah', mErr); }
         if (qs('mNotes'))  qs('mNotes').value = rec.murajaah.notes || '';
+      } else {
+        if (qs('mNotes')) qs('mNotes').value = '';
       }
     }
 
@@ -343,12 +351,16 @@
 
   // --- Save ---
   qs('btnSave').onclick = function() {
-    var tErr = (course === 'hifdh' && tahfidhOn && qs('tErrors')) ? (parseInt(qs('tErrors').textContent) || 0) : 0;
-    var mErr = ((course === 'hifdh' || course === 'murajaah') && murajaahOn && qs('mErrors')) ? (parseInt(qs('mErrors').textContent) || 0) : 0;
+    var isAway            = (currentAtt === 'absent' || currentAtt === 'excused');
+    var effectiveTahfidh  = !isAway && course === 'hifdh' && tahfidhOn;
+    var effectiveMurajaah = !isAway && (course === 'hifdh' || course === 'murajaah') && murajaahOn;
 
-    // Only calculate grade when section is ON — save empty when OFF
-    var g_t = tahfidhOn  ? calcGrade(tErr) : { score: 0, rating: '' };
-    var g_m = murajaahOn ? calcGrade(mErr) : { score: 0, rating: '' };
+    var tErr = (effectiveTahfidh && qs('tErrors')) ? (parseInt(qs('tErrors').textContent) || 0) : 0;
+    var mErr = (effectiveMurajaah && qs('mErrors')) ? (parseInt(qs('mErrors').textContent) || 0) : 0;
+
+    // Only calculate grade when present/late and section is ON — save empty/null when absent, excused, or OFF
+    var g_t = effectiveTahfidh  ? calcGrade(tErr) : { score: null, rating: '' };
+    var g_m = effectiveMurajaah ? calcGrade(mErr) : { score: null, rating: '' };
 
     var record = {
       studentId:       studentId,
@@ -356,52 +368,52 @@
       date:            currentDate,
       attendance:      currentAtt,
       teacherComments: qs('teacherComments') ? qs('teacherComments').value : '',
-      noHifdh:         course === 'hifdh' ? !tahfidhOn : true,
-      tahfidhEnabled:  course === 'hifdh' ? tahfidhOn  : false,
-      murajaahEnabled: (course === 'hifdh' || course === 'murajaah') ? murajaahOn : false
+      noHifdh:         !effectiveTahfidh,
+      tahfidhEnabled:  effectiveTahfidh,
+      murajaahEnabled: effectiveMurajaah
     };
 
     if (course === 'hifdh') {
       record.tahfidh = {
-        surahFrom: tahfidhOn && qs('tSurahFrom') ? qs('tSurahFrom').value : '',
-        ayahFrom:  tahfidhOn && qs('tAyahFrom')  ? qs('tAyahFrom').value  : '',
-        surahTo:   tahfidhOn && qs('tSurahTo')   ? qs('tSurahTo').value   : '',
-        ayahTo:    tahfidhOn && qs('tAyahTo')    ? qs('tAyahTo').value    : '',
-        errors:    tErr,
+        surahFrom: effectiveTahfidh && qs('tSurahFrom') ? qs('tSurahFrom').value : '',
+        ayahFrom:  effectiveTahfidh && qs('tAyahFrom')  ? qs('tAyahFrom').value  : '',
+        surahTo:   effectiveTahfidh && qs('tSurahTo')   ? qs('tSurahTo').value   : '',
+        ayahTo:    effectiveTahfidh && qs('tAyahTo')    ? qs('tAyahTo').value    : '',
+        errors:    effectiveTahfidh ? tErr : 0,
         score:     g_t.score,
-        rating:    g_t.rating,   // '' when OFF — won't affect grade average
-        notes:     qs('tNotes') ? qs('tNotes').value : ''
+        rating:    g_t.rating,
+        notes:     effectiveTahfidh && qs('tNotes') ? qs('tNotes').value : ''
       };
     }
 
     if (course === 'hifdh' || course === 'murajaah') {
       record.murajaah = {
-        surahFrom: murajaahOn && qs('mSurahFrom') ? qs('mSurahFrom').value : '',
-        surahTo:   murajaahOn && qs('mSurahTo')   ? qs('mSurahTo').value   : '',
-        errors:    mErr,
+        surahFrom: effectiveMurajaah && qs('mSurahFrom') ? qs('mSurahFrom').value : '',
+        surahTo:   effectiveMurajaah && qs('mSurahTo')   ? qs('mSurahTo').value   : '',
+        errors:    effectiveMurajaah ? mErr : 0,
         score:     g_m.score,
-        rating:    g_m.rating,   // '' when OFF — won't affect grade average
-        notes:     qs('mNotes') ? qs('mNotes').value : ''
+        rating:    g_m.rating,
+        notes:     effectiveMurajaah && qs('mNotes') ? qs('mNotes').value : ''
       };
     }
 
     if (course === 'talqin') {
       record.talqin = {
-        startedFrom: qs('talqinFrom')  ? qs('talqinFrom').value  : '',
-        endedAt:     qs('talqinTo')    ? qs('talqinTo').value    : '',
-        notes:       qs('talqinNotes') ? qs('talqinNotes').value : ''
+        startedFrom: !isAway && qs('talqinFrom')  ? qs('talqinFrom').value  : '',
+        endedAt:     !isAway && qs('talqinTo')    ? qs('talqinTo').value    : '',
+        notes:       !isAway && qs('talqinNotes') ? qs('talqinNotes').value : ''
       };
     }
 
     if (course === 'qaida') {
       record.qaida = {
-        bookName: qs('qaidaBook')  ? qs('qaidaBook').value          : '',
-        fromPage: qs('qaidaFrom')  ? (Number(qs('qaidaFrom').value) || 0) : 0,
-        toPage:   qs('qaidaTo')    ? (Number(qs('qaidaTo').value)   || 0) : 0
+        bookName: !isAway && qs('qaidaBook')  ? qs('qaidaBook').value          : '',
+        fromPage: !isAway && qs('qaidaFrom')  ? (Number(qs('qaidaFrom').value) || 0) : 0,
+        toPage:   !isAway && qs('qaidaTo')    ? (Number(qs('qaidaTo').value)   || 0) : 0
       };
     }
 
-    upsertDailyRecord(record);
+    if (!upsertDailyRecord(record)) return;
     alert(t('savedAlert'));
     history.back();
   };

@@ -8,10 +8,11 @@
     const data    = dbLoad();
     const student = data.students.find(s => s.id === studentId);
     if (!student) return;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateStr();
     if (type === 'weekly')  student.lastWeeklyReport  = today;
     if (type === 'monthly') student.lastMonthlyReport = today;
     saveStudent(student);
+    renderDetail();
   };
 
   window.showTab = function(name) {
@@ -33,15 +34,14 @@
   }
 
   function getReportStatusBadge(student) {
-    const today     = new Date().toISOString().slice(0, 10);
+    const today     = localDateStr();
     const weekStart = (function() {
       const d   = new Date();
       const day = d.getDay();
       const diff = (day >= 6) ? 0 : day + 1;
       const s = new Date(d);
       s.setDate(d.getDate() - diff);
-      s.setHours(0, 0, 0, 0);
-      return s.toISOString().slice(0, 10);
+      return localDateStr(s);
     })();
 
     const weeklySent  = student.lastWeeklyReport  && student.lastWeeklyReport  >= weekStart;
@@ -96,25 +96,26 @@
 
     // --- Header card ---
     const studentIconSrc   = (student.gender === 'أنثى' || student.gender === 'Female') ? 'icons/female teacher icon.svg' : 'icons/male teacher icon.svg';
-    const headerPhotoSrc   = student.studentPhoto || studentIconSrc;
-    const headerPhotoStyle = student.studentPhoto
+    const validPhoto       = safePhotoUrl(student.studentPhoto);
+    const headerPhotoSrc   = validPhoto || studentIconSrc;
+    const headerPhotoStyle = validPhoto
       ? 'width:72px; height:72px; border-radius:50%; object-fit:cover; border:3px solid rgba(255,255,255,0.5); margin-bottom:10px;'
       : 'width:72px; height:72px; border-radius:50%; border:3px solid rgba(255,255,255,0.5); padding:14px; background:rgba(255,255,255,0.15); margin-bottom:10px;';
 
     let html = `
       <section class="card" style="background:linear-gradient(135deg,#0D2C54,#0F766E); color:#fff; border:none; text-align:center;">
         <img src="${headerPhotoSrc}" alt="" style="${headerPhotoStyle}">
-        <div style="font-size:1.4rem; font-weight:900;">${student.name}</div>
+        <div style="font-size:1.4rem; font-weight:900;">${escapeHtml(student.name)}</div>
         <div style="opacity:0.85; font-size:0.85rem; margin-top:4px;">
-          ${halaqah ? halaqah.name : ''} ${halaqah && halaqah.teacher ? '— ' + halaqah.teacher : ''}
+          ${halaqah ? escapeHtml(halaqah.name) : ''} ${halaqah && halaqah.teacher ? '— ' + escapeHtml(halaqah.teacher) : ''}
         </div>
         <div style="margin-top:6px;">
-          <span style="background:rgba(255,255,255,0.2); padding:3px 12px; border-radius:8px; font-size:0.8rem;">${t(courseKey)}</span>
+          <span style="background:rgba(255,255,255,0.2); padding:3px 12px; border-radius:8px; font-size:0.8rem;">${escapeHtml(t(courseKey))}</span>
         </div>
-        <button class="btn btn-success" style="margin-top:14px; padding:0.7rem 2rem; font-size:0.95rem; display:inline-flex; align-items:center; gap:8px;"
-          onclick="location.href='record.html?classId=${classId}&studentId=${studentId}'">
+        <button type="button" class="btn btn-success" style="margin-top:14px; padding:0.7rem 2rem; font-size:0.95rem; display:inline-flex; align-items:center; gap:8px;"
+          data-action="take-record">
           <img src="icons/file icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
-          ${t('takeRecord')}
+          ${escapeHtml(t('takeRecord'))}
         </button>
       </section>`;
 
@@ -124,17 +125,17 @@
         <button id="tabBtn-overview" onclick="showTab('overview')"
           style="flex:1; padding:0.75rem; border:none; background:none; font-weight:700; font-size:0.85rem; cursor:pointer; color:var(--primary); border-bottom:2px solid var(--primary); margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:6px;">
           <img src="icons/user icon.svg" style="width:16px; height:16px;" alt="">
-          <span>${t('tabOverview')}</span>
+          <span>${escapeHtml(t('tabOverview'))}</span>
         </button>
         <button id="tabBtn-records" onclick="showTab('records')"
           style="flex:1; padding:0.75rem; border:none; background:none; font-weight:700; font-size:0.85rem; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:6px;">
           <img src="icons/history icon.svg" style="width:16px; height:16px;" alt="">
-          <span>${t('tabRecords')}</span>
+          <span>${escapeHtml(t('tabRecords'))}</span>
         </button>
         <button id="tabBtn-progress" onclick="showTab('progress')"
           style="flex:1; padding:0.75rem; border:none; background:none; font-weight:700; font-size:0.85rem; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:6px;">
           <img src="icons/chart icon.svg" style="width:16px; height:16px;" alt="">
-          <span>${t('tabProgress')}</span>
+          <span>${escapeHtml(t('tabProgress'))}</span>
         </button>
       </div>`;
 
@@ -145,38 +146,41 @@
 
     ov += `
       <section class="card">
-        <h3 style="margin-bottom:10px; font-size:1rem;">${t('studentInfo')}</h3>
+        <h3 style="margin-bottom:10px; font-size:1rem;">${escapeHtml(t('studentInfo'))}</h3>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem;">
           <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
-            <div style="color:var(--text-muted); font-size:0.78rem;">${t('gender')}</div>
-            <div style="font-weight:700; margin-top:2px; ${(student.gender === 'أنثى' || student.gender === 'Female') ? 'color:#FF5C77;' : ''}">${student.gender || t('male')}</div>
+            <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('gender'))}</div>
+            <div style="font-weight:700; margin-top:2px; ${(student.gender === 'أنثى' || student.gender === 'Female') ? 'color:#FF5C77;' : ''}">${escapeHtml(student.gender || t('male'))}</div>
           </div>
           <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
-            <div style="color:var(--text-muted); font-size:0.78rem;">${t('phoneLabel')}</div>
-            <div style="font-weight:700; margin-top:2px;">${student.phone || t('noPhone')}</div>
+            <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('phoneLabel'))}</div>
+            <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.phone || t('noPhone'))}</div>
           </div>
           <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
-            <div style="color:var(--text-muted); font-size:0.78rem;">${t('lastSurahLabel')}</div>
-            <div style="font-weight:700; margin-top:2px;">${student.lastSurah || t('noLastSurah')}</div>
+            <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('lastSurahLabel'))}</div>
+            <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.lastSurah || t('noLastSurah'))}</div>
           </div>
           <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
-            <div style="color:var(--text-muted); font-size:0.78rem;">${t('notesLabel')}</div>
-            <div style="font-weight:700; margin-top:2px;">${student.notes || t('noNotes')}</div>
+            <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('notesLabel'))}</div>
+            <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.notes || t('noNotes'))}</div>
           </div>
         </div>
       </section>`;
 
+    const ovAbsentCount = allRecords.filter(r => r.attendance === 'absent').length;
+    const ovLateCount   = allRecords.filter(r => r.attendance === 'late').length;
+
     ov += `
       <section class="card">
-        <h3 style="margin-bottom:10px; font-size:1rem;">${t('attendanceSummary')}</h3>
+        <h3 style="margin-bottom:10px; font-size:1rem;">${escapeHtml(t('attendanceSummary'))}</h3>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem;">
           <div style="background:#FEE2E2; padding:12px; border-radius:10px; text-align:center;">
-            <div style="font-size:1.4rem; font-weight:900; color:#DC2626;">${student.absences || 0}</div>
-            <div style="color:#DC2626; font-size:0.78rem; margin-top:2px;">${t('totalAbsences')}</div>
+            <div style="font-size:1.4rem; font-weight:900; color:#DC2626;">${ovAbsentCount}</div>
+            <div style="color:#DC2626; font-size:0.78rem; margin-top:2px;">${escapeHtml(t('totalAbsences'))}</div>
           </div>
           <div style="background:#FEF3C7; padding:12px; border-radius:10px; text-align:center;">
-            <div style="font-size:1.4rem; font-weight:900; color:#D97706;">${student.late || 0}</div>
-            <div style="color:#D97706; font-size:0.78rem; margin-top:2px;">${t('totalLate')}</div>
+            <div style="font-size:1.4rem; font-weight:900; color:#D97706;">${ovLateCount}</div>
+            <div style="color:#D97706; font-size:0.78rem; margin-top:2px;">${escapeHtml(t('totalLate'))}</div>
           </div>
         </div>
       </section>`;
@@ -184,18 +188,18 @@
     if (student.examJuz || student.examPercent || student.examNotes) {
       ov += `
         <section class="card">
-          <h3 style="margin-bottom:10px; font-size:1rem;">${t('examInfo')}</h3>
+          <h3 style="margin-bottom:10px; font-size:1rem;">${escapeHtml(t('examInfo'))}</h3>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem;">
             <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
-              <div style="color:var(--text-muted); font-size:0.78rem;">${t('examJuz')}</div>
-              <div style="font-weight:700; margin-top:2px;">${student.examJuz || '—'}</div>
+              <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('examJuz'))}</div>
+              <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.examJuz || '—')}</div>
             </div>
             <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
-              <div style="color:var(--text-muted); font-size:0.78rem;">${t('examPercent')}</div>
-              <div style="font-weight:700; margin-top:2px;">${student.examPercent ? student.examPercent + '%' : '—'}</div>
+              <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('examPercent'))}</div>
+              <div style="font-weight:700; margin-top:2px;">${student.examPercent ? escapeHtml(student.examPercent) + '%' : '—'}</div>
             </div>
           </div>
-          ${student.examNotes ? `<div style="background:#F3F6FA; padding:10px; border-radius:10px; margin-top:8px; font-size:0.85rem;">${student.examNotes}</div>` : ''}
+          ${student.examNotes ? `<div style="background:#F3F6FA; padding:10px; border-radius:10px; margin-top:8px; font-size:0.85rem;">${escapeHtml(student.examNotes)}</div>` : ''}
         </section>`;
     }
 
@@ -205,24 +209,24 @@
     ov += `
       <section class="card">
         ${reportStatus}
-        <button class="btn btn-primary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
-          onclick="markReportSent('weekly'); showReportFormatModal('weekly', '${studentId}', '${classId}')">
+        <button type="button" class="btn btn-primary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
+          data-action="weekly-report">
           <img src="icons/share icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
-          ${t('sendWeeklyReport')}
+          ${escapeHtml(t('sendWeeklyReport'))}
         </button>
-        <button class="btn btn-secondary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
-          onclick="markReportSent('monthly'); showReportFormatModal('monthly', '${studentId}', '${classId}')">
+        <button type="button" class="btn btn-secondary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
+          data-action="monthly-report">
           <img src="icons/share icon.svg" style="width:20px; height:20px;" alt="">
-          ${t('sendMonthlyReport')}
+          ${escapeHtml(t('sendMonthlyReport'))}
         </button>
-        <button class="btn btn-secondary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
-          onclick="location.href='add-student.html?classId=${classId}&studentId=${studentId}'">
+        <button type="button" class="btn btn-secondary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
+          data-action="edit-student">
           <img src="icons/edit icon.svg" style="width:20px; height:20px;" alt="">
-          ${t('editStudent')}
+          ${escapeHtml(t('editStudent'))}
         </button>
         ${halaqah && halaqah.feesEnabled ? `
-        <button class="btn btn-secondary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
-          onclick="location.href='fees.html?classId=${classId}&studentId=${studentId}'">
+        <button type="button" class="btn btn-secondary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
+          data-action="open-fees">
           <img src="icons/fee icon.svg" style="width:20px; height:20px;" alt="">
           ${isAr ? 'سجل الرسوم' : 'Fees Record'}
         </button>` : ''}
@@ -234,32 +238,38 @@
     let rec = '';
 
     if (allRecords.length === 0) {
-      rec = `<section class="card"><div style="text-align:center; color:var(--text-muted); padding:2rem; font-size:0.88rem;">${t('noRecordsYet')}</div></section>`;
+      rec = `<section class="card"><div style="text-align:center; color:var(--text-muted); padding:2rem; font-size:0.88rem;">${escapeHtml(t('noRecordsYet'))}</div></section>`;
     } else {
       allRecords.forEach(r => {
         const dayName = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { weekday: 'long' });
         const dateStr = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+        const isAway  = (r.attendance === 'absent' || r.attendance === 'excused');
         let body = '';
 
-        if ((course === 'hifdh' || course === 'murajaah') && r.murajaah) {
-          if (course === 'hifdh' && r.tahfidh && !r.noHifdh && r.tahfidhEnabled !== false) {
-            const tScore = r.tahfidh.score != null ? `<b style="color:var(--primary);"> ${r.tahfidh.score}/100</b>` : (r.tahfidh.rating ? ` <span style="color:var(--primary);">${r.tahfidh.rating}</span>` : '');
-            body += `<div style="margin-bottom:5px;"><span style="color:var(--text-muted); font-size:0.78rem;">${t('tahfidh')}:</span> <b>${r.tahfidh.surahFrom || '—'}</b>${r.tahfidh.ayahFrom ? ` (${r.tahfidh.ayahFrom}–${r.tahfidh.ayahTo || ''})` : ''} → <b>${r.tahfidh.surahTo || '—'}</b>${tScore}</div>`;
+        if (!isAway) {
+          if (course === 'hifdh' || course === 'murajaah') {
+            if (course === 'hifdh' && r.tahfidh && !r.noHifdh && r.tahfidhEnabled !== false) {
+              const tScore = r.tahfidh.score != null ? `<b style="color:var(--primary);"> ${escapeHtml(r.tahfidh.score)}/100</b>` : (r.tahfidh.rating ? ` <span style="color:var(--primary);">${escapeHtml(r.tahfidh.rating)}</span>` : '');
+              body += `<div style="margin-bottom:5px;"><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('tahfidh'))}:</span> <b>${escapeHtml(r.tahfidh.surahFrom || '—')}</b>${r.tahfidh.ayahFrom ? ` (${escapeHtml(r.tahfidh.ayahFrom)}–${escapeHtml(r.tahfidh.ayahTo || '')})` : ''} → <b>${escapeHtml(r.tahfidh.surahTo || '—')}</b>${tScore}</div>`;
+            }
+            if (r.murajaah && r.murajaahEnabled !== false) {
+              const mScore = r.murajaah.score != null ? `<b style="color:var(--primary);"> ${escapeHtml(r.murajaah.score)}/100</b>` : (r.murajaah.rating ? ` <span style="color:var(--primary);">${escapeHtml(r.murajaah.rating)}</span>` : '');
+              body += `<div><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('murajaah'))}:</span> <b>${escapeHtml(r.murajaah.surahFrom || '—')}</b> → <b>${escapeHtml(r.murajaah.surahTo || '—')}</b>${mScore}</div>`;
+            }
+          } else if (course === 'talqin' && r.talqin) {
+            body += `<div><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('startedFrom'))}:</span> <b>${escapeHtml(r.talqin.startedFrom || '—')}</b> → <span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('endedAt'))}:</span> <b>${escapeHtml(r.talqin.endedAt || '—')}</b>${r.talqin.notes ? `<div style="margin-top:3px; font-size:0.78rem; color:var(--text-muted);">${escapeHtml(r.talqin.notes)}</div>` : ''}</div>`;
+          } else if (course === 'qaida' && r.qaida) {
+            body += `<div>${r.qaida.bookName ? `<b>${escapeHtml(r.qaida.bookName)}</b> — ` : ''}${escapeHtml(t('fromPage'))} <b>${escapeHtml(r.qaida.fromPage || '—')}</b> ${escapeHtml(t('toPage'))} <b>${escapeHtml(r.qaida.toPage || '—')}</b></div>`;
           }
-          if (r.murajaahEnabled !== false) {
-            const mScore = r.murajaah.score != null ? `<b style="color:var(--primary);"> ${r.murajaah.score}/100</b>` : (r.murajaah.rating ? ` <span style="color:var(--primary);">${r.murajaah.rating}</span>` : '');
-            body += `<div><span style="color:var(--text-muted); font-size:0.78rem;">${t('murajaah')}:</span> <b>${r.murajaah.surahFrom || '—'}</b> → <b>${r.murajaah.surahTo || '—'}</b>${mScore}</div>`;
-          }
-        } else if (course === 'talqin' && r.talqin) {
-          body += `<div><span style="color:var(--text-muted); font-size:0.78rem;">${t('startedFrom')}:</span> <b>${r.talqin.startedFrom || '—'}</b> → <span style="color:var(--text-muted); font-size:0.78rem;">${t('endedAt')}:</span> <b>${r.talqin.endedAt || '—'}</b>${r.talqin.notes ? `<div style="margin-top:3px; font-size:0.78rem; color:var(--text-muted);">${r.talqin.notes}</div>` : ''}</div>`;
-        } else if (course === 'qaida' && r.qaida) {
-          body += `<div>${r.qaida.bookName ? `<b>${r.qaida.bookName}</b> — ` : ''}${t('fromPage')} <b>${r.qaida.fromPage || '—'}</b> ${t('toPage')} <b>${r.qaida.toPage || '—'}</b></div>`;
+        }
+        if (r.teacherComments) {
+          body += `<div style="margin-top:4px; font-size:0.8rem; color:var(--text-muted);">📝 ${escapeHtml(r.teacherComments)}</div>`;
         }
 
         rec += `
           <section class="card" style="margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <div style="font-weight:700; font-size:0.88rem;">${dayName}<br><span style="font-weight:400; color:var(--text-muted); font-size:0.78rem;">${dateStr}</span></div>
+              <div style="font-weight:700; font-size:0.88rem;">${escapeHtml(dayName)}<br><span style="font-weight:400; color:var(--text-muted); font-size:0.78rem;">${escapeHtml(dateStr)}</span></div>
               ${attBadge(r.attendance)}
             </div>
             <div style="font-size:0.85rem; line-height:1.6;">${body || `<span style="color:var(--text-muted);">—</span>`}</div>
@@ -281,26 +291,26 @@
 
     prog += `
       <section class="card">
-        <h3 style="margin-bottom:10px; font-size:1rem;">${t('attendanceSummary')}</h3>
+        <h3 style="margin-bottom:10px; font-size:1rem;">${escapeHtml(t('attendanceSummary'))}</h3>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem; margin-bottom:10px;">
           <div style="background:#F0FDF4; padding:10px; border-radius:10px; text-align:center;">
             <div style="font-size:1.3rem; font-weight:900; color:#16A34A;">${presentCount}</div>
-            <div style="color:#16A34A; font-size:0.78rem;">${t('present')}</div>
+            <div style="color:#16A34A; font-size:0.78rem;">${escapeHtml(t('present'))}</div>
           </div>
           <div style="background:#FEE2E2; padding:10px; border-radius:10px; text-align:center;">
             <div style="font-size:1.3rem; font-weight:900; color:#FF0000;">${absentCount}</div>
-            <div style="color:#FF0000; font-size:0.78rem;">${t('absent')}</div>
+            <div style="color:#FF0000; font-size:0.78rem;">${escapeHtml(t('absent'))}</div>
           </div>
           <div style="background:#FEF3C7; padding:10px; border-radius:10px; text-align:center;">
             <div style="font-size:1.3rem; font-weight:900; color:#D97706;">${lateCount}</div>
-            <div style="color:#D97706; font-size:0.78rem;">${t('lateLabel')}</div>
+            <div style="color:#D97706; font-size:0.78rem;">${escapeHtml(t('lateLabel'))}</div>
           </div>
           <div style="background:#EFF6FF; padding:10px; border-radius:10px; text-align:center;">
             <div style="font-size:1.3rem; font-weight:900; color:#8018D6;">${excusedCount}</div>
-            <div style="color:#8018D6; font-size:0.78rem;">${t('excused')}</div>
+            <div style="color:#8018D6; font-size:0.78rem;">${escapeHtml(t('excused'))}</div>
           </div>
         </div>
-        <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:4px;">${t('present')} ${presentRate}% / ${totalDays} ${isAr ? 'يوم' : 'days'}</div>
+        <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:4px;">${escapeHtml(t('present'))} ${presentRate}% / ${totalDays} ${isAr ? 'يوم' : 'days'}</div>
         <div style="background:var(--border); border-radius:6px; height:6px;">
           <div style="background:var(--secondary); width:${presentRate}%; height:6px; border-radius:6px;"></div>
         </div>
@@ -312,22 +322,22 @@
         <h3 style="margin-bottom:10px; font-size:1rem;">${isAr ? 'تاريخ الحفظ والمراجعة' : 'Memorization & Revision History'}</h3>`;
 
       if (history.length === 0) {
-        prog += `<div style="text-align:center; color:var(--text-muted); padding:1rem;">${t('noRecordsYet')}</div>`;
+        prog += `<div style="text-align:center; color:var(--text-muted); padding:1rem;">${escapeHtml(t('noRecordsYet'))}</div>`;
       } else {
         history.forEach(r => {
           const ds = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { month: 'short', day: 'numeric' });
           let row = `<div style="display:flex; align-items:flex-start; gap:8px; padding:7px 0; border-bottom:1px solid var(--border);">
-            <div style="min-width:50px; font-size:0.75rem; color:var(--text-muted); padding-top:2px;">${ds}</div>
+            <div style="min-width:50px; font-size:0.75rem; color:var(--text-muted); padding-top:2px;">${escapeHtml(ds)}</div>
             <div style="flex:1; font-size:0.82rem; line-height:1.5;">`;
 
           if (course === 'hifdh' && r.tahfidh && !r.noHifdh && r.tahfidhEnabled !== false && r.tahfidh.surahFrom) {
-            row += `<div><span style="color:var(--text-muted);">${t('tahfidh')}:</span> <b>${r.tahfidh.surahFrom}</b> → <b>${r.tahfidh.surahTo || '—'}</b>`;
-            if (r.tahfidh.score != null) row += ` <b style="color:var(--primary);">${r.tahfidh.score}/100</b>`;
+            row += `<div><span style="color:var(--text-muted);">${escapeHtml(t('tahfidh'))}:</span> <b>${escapeHtml(r.tahfidh.surahFrom)}</b> → <b>${escapeHtml(r.tahfidh.surahTo || '—')}</b>`;
+            if (r.tahfidh.score != null) row += ` <b style="color:var(--primary);">${escapeHtml(r.tahfidh.score)}/100</b>`;
             row += `</div>`;
           }
           if (r.murajaah && r.murajaahEnabled !== false && r.murajaah.surahFrom) {
-            row += `<div><span style="color:var(--text-muted);">${t('murajaah')}:</span> <b>${r.murajaah.surahFrom}</b> → <b>${r.murajaah.surahTo || '—'}</b>`;
-            if (r.murajaah.score != null) row += ` <b style="color:var(--primary);">${r.murajaah.score}/100</b>`;
+            row += `<div><span style="color:var(--text-muted);">${escapeHtml(t('murajaah'))}:</span> <b>${escapeHtml(r.murajaah.surahFrom)}</b> → <b>${escapeHtml(r.murajaah.surahTo || '—')}</b>`;
+            if (r.murajaah.score != null) row += ` <b style="color:var(--primary);">${escapeHtml(r.murajaah.score)}/100</b>`;
             row += `</div>`;
           }
           row += `</div></div>`;
@@ -344,6 +354,28 @@
       <div id="tab-progress" style="display:none;">${prog}</div>`;
 
     container.innerHTML = html;
+  }
+
+  const detailContainer = qs('studentDetailContainer');
+  if (detailContainer) {
+    detailContainer.addEventListener('click', function(e) {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const encClassId = encodeURIComponent(classId || '');
+      const encStudentId = encodeURIComponent(studentId || '');
+      if (action === 'take-record') {
+        location.href = `record.html?classId=${encClassId}&studentId=${encStudentId}`;
+      } else if (action === 'weekly-report') {
+        showReportFormatModal('weekly', studentId, classId);
+      } else if (action === 'monthly-report') {
+        showReportFormatModal('monthly', studentId, classId);
+      } else if (action === 'edit-student') {
+        location.href = `add-student.html?classId=${encClassId}&studentId=${encStudentId}`;
+      } else if (action === 'open-fees') {
+        location.href = `fees.html?classId=${encClassId}&studentId=${encStudentId}`;
+      }
+    });
   }
 
   renderDetail();
