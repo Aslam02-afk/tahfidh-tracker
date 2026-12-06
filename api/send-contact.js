@@ -1,6 +1,6 @@
 const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX_REQS  = 15;
-const rateBuckets    = new Map();
+const RATE_MAX_REQS = 15;
+const rateBuckets = new Map();
 
 function isRateLimited(req) {
   const now = Date.now();
@@ -45,8 +45,8 @@ module.exports = async (req, res) => {
     return res.status(400).json({ ok: false, error: 'Valid email is required' });
   }
   if ((name !== undefined && name !== null && typeof name !== 'string') ||
-      (subject !== undefined && subject !== null && typeof subject !== 'string') ||
-      (timestamp !== undefined && timestamp !== null && typeof timestamp !== 'string')) {
+    (subject !== undefined && subject !== null && typeof subject !== 'string') ||
+    (timestamp !== undefined && timestamp !== null && typeof timestamp !== 'string')) {
     return res.status(400).json({ ok: false, error: 'Invalid input type' });
   }
 
@@ -62,15 +62,15 @@ module.exports = async (req, res) => {
   }
 
   const BOT_TOKEN = process.env.BOT_TOKEN;
-  const USER_ID   = process.env.USER_ID;
+  const USER_ID = process.env.USER_ID;
 
   if (!BOT_TOKEN || !USER_ID) {
     return res.status(500).json({ ok: false, error: 'Server not configured' });
   }
 
   const senderName = cleanStr(name, 120) || 'غير مذكور / Anonymous';
-  const topic      = cleanStr(subject, 120) || 'عام / General';
-  const time       = cleanStr(timestamp, 100) || new Date().toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' });
+  const topic = cleanStr(subject, 120) || 'عام / General';
+  const time = cleanStr(timestamp, 100) || new Date().toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' });
 
   const text = [
     '━━━━━━━━━━━━━━━━━━',
@@ -93,10 +93,10 @@ module.exports = async (req, res) => {
     const tgRes = await fetch(
       `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`,
       {
-        method:  'POST',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ chat_id: USER_ID, text }),
-        signal:  AbortSignal.timeout(8000),
+        body: JSON.stringify({ chat_id: USER_ID, text }),
+        signal: AbortSignal.timeout(8000),
       }
     );
     const data = await tgRes.json().catch(() => ({}));
