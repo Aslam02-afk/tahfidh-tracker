@@ -471,7 +471,10 @@
 
     // Close any open overlays/modals from the outgoing tab
     if (prevView) {
-      prevView.querySelectorAll('.tt-modal.show, .surah-modal.show, .bk-modal.show').forEach(m => m.classList.remove('show'));
+      prevView.querySelectorAll('.tt-modal.show, .surah-modal.show, .bk-modal.show, .quran-top-overlay.show, .quran-bottom-overlay.show, .quran-more-menu.show').forEach(m => m.classList.remove('show'));
+      if (prevTab === 'quran' && typeof stopQuranAudio === 'function') {
+        stopQuranAudio();
+      }
       clearEnterClasses(prevView);
       prevView.classList.remove('active');
     }

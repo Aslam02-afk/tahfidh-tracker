@@ -17,42 +17,78 @@
   <div id="appTabStage" class="app-tab-stage">
     <div id="tab-quran" class="app-tab-view active" data-tab="quran">
 
-      <!-- App Header -->
-      <header class="quran-app-header">
-        <button class="menu-btn" onclick="if(typeof navigateBackFromTab==='function'){navigateBackFromTab();}else{history.back();}" title="Back"><img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
-        <div style="text-align:center;">
-          <div class="app-title" data-i18n="quranTitle">القرآن الكريم</div>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button class="bk-header-btn" id="bkBtn" onclick="toggleBookmark()" title="إشارة مرجعية" style="display:inline-flex; align-items:center; justify-content:center;"><img src="icons/bookmark icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="Bookmark"></button>
-          <button class="menu-btn" onclick="openSurahModal()" title="اختر سورة"><img src="icons/menu icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="Surahs"></button>
-          <button data-dark-toggle data-icon-size="18" class="menu-btn" onclick="toggleDarkMode()">
-            <img src="icons/day time icon.svg"
-              style="width:18px;height:18px;filter:brightness(0) invert(1);" alt="">
+      <!-- ── Floating Top Overlay Bar (hidden by default, shown on single tap) ── -->
+      <header class="quran-top-overlay" id="quranTopOverlay" aria-hidden="true">
+        <button type="button" class="quran-ov-btn" id="quranBackBtn"
+          onclick="if(typeof navigateBackFromTab==='function'){navigateBackFromTab();}else{history.back();}"
+          data-i18n-title="back" title="رجوع" aria-label="Back">
+          <img src="icons/back icon.svg" class="icon-back" alt="">
+        </button>
+
+        <button type="button" class="quran-ov-title-btn" id="quranTitleJumpBtn" onclick="openJumpModal('surah')">
+          <span class="quran-ov-surah" id="ovSurahName">سورة الفاتحة</span>
+          <span class="quran-ov-meta" id="ovPageMeta">صفحة 1، الجزء 1</span>
+        </button>
+
+        <div class="quran-ov-actions">
+          <button type="button" class="quran-ov-btn" id="bkBtn" onclick="toggleBookmark()"
+            title="إشارة مرجعية" aria-label="Bookmark">
+            <img src="icons/bookmark icon.svg" alt="">
+          </button>
+          <button type="button" class="quran-ov-btn quran-ov-lang" data-lang-toggle
+            onclick="toggleLang()" title="Language" aria-label="Language">
+            <img src="icons/globe icon.svg" alt="">
+          </button>
+          <button type="button" class="quran-ov-btn" id="quranMoreBtn" onclick="toggleQuranMoreMenu(event)"
+            title="المزيد" aria-label="More options">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="5" r="2"></circle>
+              <circle cx="12" cy="12" r="2"></circle>
+              <circle cx="12" cy="19" r="2"></circle>
+            </svg>
           </button>
         </div>
       </header>
 
-      <!-- Page Navigator — RTL Arabic book: right button = next, left button = prev -->
-      <div class="page-nav">
-        <button class="page-nav-btn" id="btnNext" onclick="goPage(currentPage + 1)" title="Next"><img src="icons/chevron-left icon.svg" style="width:16px; height:16px; vertical-align:middle;" alt="Next"></button>
-        <div class="page-number-display" onclick="toggleGoto()">
-          صفحة <span id="pageNum">1</span> <span style="color:#888;font-size:0.75rem;">/ 604</span>
+      <!-- ── Floating More (⋮) Popover Menu ── -->
+      <div class="quran-more-menu" id="quranMoreMenu" role="menu" aria-hidden="true">
+        <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); openJumpModal('surah');">
+          <img src="icons/menu icon.svg" alt="">
+          <span data-i18n="quranIndex">الفهرس (سورة / جزء / صفحة)</span>
+        </button>
+        <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); openBkModal();">
+          <img src="icons/bookmark icon.svg" alt="">
+          <span data-i18n="quranBookmarks">الإشارات المرجعية</span>
+        </button>
+        <div class="quran-more-row">
+          <span class="quran-more-label" data-i18n="quranFontSize">حجم الخط</span>
+          <div class="quran-font-controls">
+            <button type="button" class="quran-font-btn" onclick="adjustQuranFont(-1)" aria-label="Decrease font size">A-</button>
+            <button type="button" class="quran-font-btn" onclick="adjustQuranFont(0)" aria-label="Reset font size" data-i18n="quranFontReset">عادي</button>
+            <button type="button" class="quran-font-btn" onclick="adjustQuranFont(1)" aria-label="Increase font size">A+</button>
+          </div>
         </div>
-        <button class="page-nav-btn" id="btnPrev" onclick="goPage(currentPage - 1)" title="Prev"><img src="icons/chevron-right icon.svg" style="width:16px; height:16px; vertical-align:middle;" alt="Prev"></button>
+        <button type="button" class="quran-more-item" onclick="toggleDarkMode(); closeQuranMoreMenu();">
+          <span data-dark-toggle data-icon-size="18" class="quran-more-dark-icon">
+            <img src="icons/day time icon.svg" alt="">
+          </span>
+          <span data-i18n="darkMode">الوضع الليلي</span>
+        </button>
+        <div class="quran-more-divider"></div>
+        <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); if(typeof navigateToTab==='function'){navigateToTab('home');}else{location.href='index.html';}">
+          <img src="icons/home icon.svg" alt="">
+          <span data-i18n="home">الرئيسية</span>
+        </button>
+        <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); if(typeof navigateToTab==='function'){navigateToTab('settings');}else{location.href='settings.html';}">
+          <img src="icons/setting icon.svg" alt="">
+          <span data-i18n="settings">الإعدادات</span>
+        </button>
       </div>
 
-      <!-- Go To Page Bar -->
-      <div class="goto-bar" id="gotoBar">
-        <input type="number" id="gotoInput" min="1" max="604" placeholder="رقم الصفحة (1-604)"
-          onkeydown="if(event.key==='Enter') doGoto()" />
-        <button onclick="doGoto()">اذهب</button>
-      </div>
-
-      <!-- Mushaf Scroll Area -->
+      <!-- ── Immersive Full-Screen Mushaf Reading Surface ── -->
       <div class="mushaf-scroll" id="mushafScroll">
         <div class="mushaf-loading" id="loadingState">
-          <div style="color:var(--ayah-marker);font-size:0.9rem;margin-bottom:8px;">جاري تحميل المصحف...</div>
+          <div class="mushaf-loading-text" data-i18n="loadingQuran">جاري تحميل المصحف...</div>
           <div>
             <span class="mushaf-loading-dot"></span>
             <span class="mushaf-loading-dot"></span>
@@ -60,31 +96,126 @@
           </div>
         </div>
         <div id="mushafPage" style="display:none;"></div>
-        <div class="swipe-hint">← اسحب للتنقل بين الصفحات →</div>
       </div>
 
-      <!-- Surah Selector Modal -->
-      <div class="surah-modal" id="surahModal" onclick="if(event.target===this) closeSurahModal()">
-        <div class="surah-modal-box">
-          <div class="surah-modal-header">
-            <span style="font-weight:800;">اختر سورة</span>
-            <button onclick="closeSurahModal()"
-              style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:8px;padding:4px 8px;cursor:pointer;display:inline-flex;align-items:center;"><img src="icons/close icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="Close"></button>
+      <!-- Subtle bottom scroll fade (only visible when more content exists below viewport) -->
+      <div class="mushaf-scroll-fade" id="mushafScrollFade" aria-hidden="true"></div>
+
+      <!-- ── Floating Bottom Audio Player Overlay (hidden by default, shown on single tap) ── -->
+      <div class="quran-bottom-overlay" id="quranBottomOverlay" aria-hidden="true">
+        <!-- Expandable Full Audio Controls Drawer -->
+        <div class="quran-audio-drawer" id="quranAudioDrawer" aria-hidden="true">
+          <div class="quran-audio-drawer-row">
+            <label class="quran-audio-label" for="quranReciterSelect" data-i18n="quranReciter">القارئ</label>
+            <select id="quranReciterSelect" class="quran-audio-select" onchange="setQuranReciter(this.value)">
+              <option value="Alafasy_128kbps">مشاري راشد العفاسي</option>
+              <option value="Husary_128kbps">محمود خليل الحصري</option>
+              <option value="Abdul_Basit_Murattal_192kbps">عبد الباسط عبد الصمد</option>
+              <option value="Ghamadi_40kbps">سعد الغامدي</option>
+            </select>
           </div>
-          <div class="surah-modal-search">
-            <input type="text" id="surahSearch" placeholder="ابحث عن سورة..." oninput="filterSurahs(this.value)" />
+
+          <div class="quran-audio-drawer-row">
+            <span class="quran-audio-label" data-i18n="quranSpeed">السرعة</span>
+            <div class="quran-speed-group" id="quranSpeedGroup">
+              <button type="button" class="quran-speed-btn" data-speed="0.75" onclick="setQuranSpeed(0.75)">0.75×</button>
+              <button type="button" class="quran-speed-btn active" data-speed="1" onclick="setQuranSpeed(1)">1×</button>
+              <button type="button" class="quran-speed-btn" data-speed="1.25" onclick="setQuranSpeed(1.25)">1.25×</button>
+              <button type="button" class="quran-speed-btn" data-speed="1.5" onclick="setQuranSpeed(1.5)">1.5×</button>
+            </div>
           </div>
-          <div class="surah-modal-list" id="surahList"></div>
+
+          <!-- RTL-correct page navigation: Right (>) = Previous page, Left (<) = Next page -->
+          <div class="quran-audio-page-row">
+            <button type="button" class="quran-pg-btn" id="btnPrev" onclick="goPage(currentPage - 1)">
+              <img src="icons/chevron-right icon.svg" class="quran-pg-arrow-prev" alt="">
+              <span data-i18n="quranPrevPage">السابقة</span>
+            </button>
+            <button type="button" class="quran-pg-indicator" onclick="openJumpModal('page')">
+              <span id="pageNum">1</span> / 604
+            </button>
+            <button type="button" class="quran-pg-btn" id="btnNext" onclick="goPage(currentPage + 1)">
+              <span data-i18n="quranNextPage">التالية</span>
+              <img src="icons/chevron-left icon.svg" class="quran-pg-arrow-next" alt="">
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact Floating Audio Bar -->
+        <div class="quran-audio-bar">
+          <button type="button" class="quran-play-btn" id="quranPlayBtn" onclick="toggleQuranAudio()" aria-label="Play or pause recitation">
+            <svg id="quranPlayIcon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.86-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z"></path>
+            </svg>
+          </button>
+
+          <div class="quran-audio-info" onclick="toggleQuranAudioDrawer()">
+            <div class="quran-audio-reciter" id="quranReciterLabel">مشاري راشد العفاسي</div>
+            <div class="quran-audio-status" id="quranAudioStatus" data-i18n="quranTapToPlay">اضغط للاستماع لتلاوة الصفحة</div>
+          </div>
+
+          <button type="button" class="quran-expand-btn" id="quranAudioExpandBtn" onclick="toggleQuranAudioDrawer()" aria-label="Toggle audio controls">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
         </div>
       </div>
 
-      <!-- Bookmarks Modal -->
+      <!-- ── Unified Quick-Jump Modal (Surah / Juz / Page) ── -->
+      <div class="surah-modal" id="surahModal" onclick="if(event.target===this) closeSurahModal()">
+        <div class="surah-modal-box">
+          <div class="surah-modal-header">
+            <span style="font-weight:800;" data-i18n="quranJumpTitle">الانتقال السريع</span>
+            <button type="button" onclick="closeSurahModal()"
+              style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:8px;padding:4px 8px;cursor:pointer;display:inline-flex;align-items:center;">
+              <img src="icons/close icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="Close">
+            </button>
+          </div>
+
+          <div class="quran-jump-tabs" role="tablist">
+            <button type="button" class="quran-jump-tab active" data-jump-tab="surah" onclick="switchJumpTab('surah')" data-i18n="quranTabSurah">السورة</button>
+            <button type="button" class="quran-jump-tab" data-jump-tab="juz" onclick="switchJumpTab('juz')" data-i18n="quranTabJuz">الجزء</button>
+            <button type="button" class="quran-jump-tab" data-jump-tab="page" onclick="switchJumpTab('page')" data-i18n="quranTabPage">الصفحة</button>
+          </div>
+
+          <!-- Surah pane -->
+          <div class="quran-jump-pane active" id="jumpPaneSurah">
+            <div class="surah-modal-search">
+              <input type="text" id="surahSearch" data-i18n-ph="quranSearchSurah" placeholder="ابحث عن سورة..." oninput="filterSurahs(this.value)" />
+            </div>
+            <div class="surah-modal-list" id="surahList"></div>
+          </div>
+
+          <!-- Juz pane -->
+          <div class="quran-jump-pane" id="jumpPaneJuz">
+            <div class="quran-juz-grid" id="juzList"></div>
+          </div>
+
+          <!-- Page pane -->
+          <div class="quran-jump-pane" id="jumpPanePage">
+            <div class="quran-page-jump-wrap">
+              <label class="quran-page-jump-label" for="gotoInput" data-i18n="quranEnterPage">أدخل رقم الصفحة (1 - 604)</label>
+              <div class="quran-page-jump-row">
+                <input type="number" id="gotoInput" min="1" max="604" inputmode="numeric"
+                  placeholder="1 - 604" onkeydown="if(event.key==='Enter') doGoto()" />
+                <button type="button" class="btn btn-primary" onclick="doGoto()" data-i18n="quranGo">انتقال</button>
+              </div>
+              <div class="quran-quick-pages" id="quranQuickPages"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Bookmarks Modal ── -->
       <div class="bk-modal" id="bkModal" onclick="if(event.target===this) closeBkModal()">
         <div class="bk-modal-box">
           <div class="bk-modal-header">
-            <span>🔖 الإشارات المرجعية | Bookmarks</span>
-            <button onclick="closeBkModal()"
-              style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:8px;padding:4px 8px;cursor:pointer;display:inline-flex;align-items:center;"><img src="icons/close icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="Close"></button>
+            <span data-i18n="quranBookmarks">الإشارات المرجعية</span>
+            <button type="button" onclick="closeBkModal()"
+              style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:8px;padding:4px 8px;cursor:pointer;display:inline-flex;align-items:center;">
+              <img src="icons/close icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="Close">
+            </button>
           </div>
           <div class="bk-list" id="bkList"></div>
         </div>
