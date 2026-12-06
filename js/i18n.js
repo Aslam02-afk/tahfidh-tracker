@@ -558,8 +558,12 @@ function toggleLang() {
   // Re-render dynamic content if functions exist
   if (typeof initDates === 'function') initDates();
   if (typeof renderClasses === 'function') renderClasses();
-  if (typeof renderPage === 'function') renderPage();
+  if (typeof syncRateUIText === 'function') syncRateUIText();
+  if (typeof syncThankYouText === 'function') syncThankYouText();
   if (typeof renderQuranPage === 'function') renderQuranPage();
+  if (typeof updateNavIndicator === 'function') {
+    requestAnimationFrame(() => updateNavIndicator(false));
+  }
 }
 
 function applyLang() {
@@ -584,11 +588,10 @@ function applyLang() {
     el.innerHTML = t(el.getAttribute('data-i18n-html'));
   });
 
-  // Update lang toggle button while keeping globe icon
-  const btn = document.getElementById('langToggle');
-  if (btn) {
+  // Update all lang toggle buttons across mounted tabs while keeping globe icon
+  document.querySelectorAll('[data-lang-toggle], #langToggle').forEach(btn => {
     btn.innerHTML = `<img src="icons/globe icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1); margin-inline-end:4px;" alt=""><span>${lang === 'ar' ? 'EN' : 'ع'}</span>`;
-  }
+  });
 }
 
 // Auto-apply on load

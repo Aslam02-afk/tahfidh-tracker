@@ -121,7 +121,8 @@ function confirmDeleteClass(id, name) {
 
 (function bindClassesDelegation() {
   const container = qs('classesContainer');
-  if (!container) return;
+  if (!container || container._delegated) return;
+  container._delegated = true;
   container.addEventListener('click', function(e) {
     const actionEl = e.target.closest('[data-action]');
     if (!actionEl) return;
@@ -140,4 +141,17 @@ function confirmDeleteClass(id, name) {
   });
 })();
 
+window.onHomeTabActive = function() {
+  initDates();
+  renderClasses();
+};
+
 renderClasses();
+
+// Run home-only prompts once when Home initializes
+(function initHomePromptsOnce() {
+  if (window._homePromptsRan) return;
+  window._homePromptsRan = true;
+  if (typeof checkBackupReminder === 'function') checkBackupReminder();
+  if (typeof checkRatePrompt === 'function') checkRatePrompt();
+})();

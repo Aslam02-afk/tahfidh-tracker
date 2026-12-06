@@ -12,6 +12,7 @@
   <link rel="preload" href="js/db.js" as="script" />
   <link rel="preload" href="js/home.js" as="script" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/quran.css" />
   <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
   <link rel="apple-touch-icon" href="assets_icons/appicon-192.png" />
@@ -42,76 +43,98 @@
   </div>
 
   <!-- ══════════════════════════════════════
-       MAIN APP
+       MAIN APP (Unified Persistent Tab Shell)
   ══════════════════════════════════════ -->
-  <header class="app-header">
-    <button id="langToggle" class="lang-switcher" onclick="toggleLang(); if(typeof renderClasses==='function') renderClasses();" title="Language">
-      <img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language">
-    </button>
-    <div style="text-align:center;">
-      <div class="app-title" data-i18n="appTitle">متتبع التحفيظ</div>
-      <div style="font-size:0.75rem; opacity:0.85;" data-i18n="appSub">نظام إدارة التحفيظ</div>
-    </div>
-    <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()">
-      <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
-    </button>
-  </header>
-
-  <main class="main-content">
-    <div class="card" style="display:flex; justify-content:space-between; align-items:center; padding:0.8rem 1rem; margin-bottom:0.5rem;">
-      <div style="text-align:center; flex:1;">
-        <div style="font-size:0.72rem; color:var(--text-muted); display:flex; align-items:center; justify-content:center; gap:4px;">
-          <img src="icons/crescent icon.svg" style="width:14px; height:14px;" alt="">
-          <span data-i18n="hijriDate">التاريخ الهجري</span>
+  <div id="appTabStage" class="app-tab-stage">
+    <div id="tab-home" class="app-tab-view active" data-tab="home">
+      <header class="app-header">
+        <button id="langToggle" data-lang-toggle class="lang-switcher" onclick="toggleLang()" title="Language">
+          <img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language">
+        </button>
+        <div style="text-align:center;">
+          <div class="app-title" data-i18n="appTitle">متتبع التحفيظ</div>
+          <div style="font-size:0.75rem; opacity:0.85;" data-i18n="appSub">نظام إدارة التحفيظ</div>
         </div>
-        <div id="hijriDate" style="font-size:0.9rem; font-weight:700; margin-top:2px;"></div>
-      </div>
-      <div style="width:1px; height:30px; background:var(--border);"></div>
-      <div style="text-align:center; flex:1;">
-        <div style="font-size:0.72rem; color:var(--text-muted); display:flex; align-items:center; justify-content:center; gap:4px;">
-          <img src="icons/calendar icon.svg" style="width:14px; height:14px; opacity:0.7;" alt="">
-          <span data-i18n="gregorianDate">التاريخ الميلادي</span>
+        <button id="darkToggle" data-dark-toggle data-icon-size="20" class="lang-switcher" onclick="toggleDarkMode()">
+          <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+        </button>
+      </header>
+
+      <main class="main-content">
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; padding:0.8rem 1rem; margin-bottom:0.5rem;">
+          <div style="text-align:center; flex:1;">
+            <div style="font-size:0.72rem; color:var(--text-muted); display:flex; align-items:center; justify-content:center; gap:4px;">
+              <img src="icons/crescent icon.svg" style="width:14px; height:14px;" alt="">
+              <span data-i18n="hijriDate">التاريخ الهجري</span>
+            </div>
+            <div id="hijriDate" style="font-size:0.9rem; font-weight:700; margin-top:2px;"></div>
+          </div>
+          <div style="width:1px; height:30px; background:var(--border);"></div>
+          <div style="text-align:center; flex:1;">
+            <div style="font-size:0.72rem; color:var(--text-muted); display:flex; align-items:center; justify-content:center; gap:4px;">
+              <img src="icons/calendar icon.svg" style="width:14px; height:14px; opacity:0.7;" alt="">
+              <span data-i18n="gregorianDate">التاريخ الميلادي</span>
+            </div>
+            <div id="gregorianDate" style="font-size:0.9rem; font-weight:700; margin-top:2px;"></div>
+          </div>
         </div>
-        <div id="gregorianDate" style="font-size:0.9rem; font-weight:700; margin-top:2px;"></div>
+
+        <h2 style="margin-bottom:16px; font-size:1rem; color:var(--text-muted);" data-i18n="classes">الحلقات</h2>
+        <div id="classesContainer"></div>
+        <button class="btn btn-success btn-full" onclick="goToAddClass()" style="margin-top:4px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;">
+          <img src="icons/add icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+          <span data-i18n="addNewClass">إضافة حلقة جديدة</span>
+        </button>
+      </main>
+
+      <footer class="branding-footer">
+        <div id="watermark" style="
+          font-size: 0.72rem;
+          color: var(--text-muted);
+          opacity: 0.7;
+          letter-spacing: 0.5px;
+          padding: 0.5rem 0 1rem;
+        "></div>
+      </footer>
+
+      <!-- Rate Prompt Modal -->
+      <div class="tt-modal" id="ratePromptModal" onclick="if(event.target===this) document.getElementById('ratePromptModal').classList.remove('show')">
+        <div class="tt-modal-box" style="text-align:center; max-width:360px;">
+          <div style="margin-bottom:8px;">
+            <img src="icons/star-gold icon.svg" style="width:52px; height:52px;" alt="Star">
+          </div>
+          <div style="font-size:1.1rem; font-weight:900; color:var(--primary); margin-bottom:6px;">
+            هل أعجبك التطبيق؟
+          </div>
+          <div style="font-size:0.85rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">
+            Enjoying Tahfidh Tracker?
+          </div>
+          <div style="font-size:0.82rem; color:var(--text-muted); line-height:1.6; margin:10px 0 18px;">
+            يسعدنا معرفة رأيك — تقييمك يساعدنا على التحسين المستمر<br>
+            <span style="font-size:0.78rem;">Your feedback helps us improve the app</span>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button class="btn btn-secondary" style="flex:1;"
+              onclick="document.getElementById('ratePromptModal').classList.remove('show')">
+              لاحقاً / Later
+            </button>
+            <button class="btn btn-primary" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;"
+              onclick="document.getElementById('ratePromptModal').classList.remove('show'); if(typeof navigateToTab==='function'){navigateToTab('settings','#rate');}else{location.href='settings.html#rate';}">
+              <img src="icons/star-gold icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
+              <span>تقييم / Rate</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
-
-    <h2 style="margin-bottom:16px; font-size:1rem; color:var(--text-muted);" data-i18n="classes">الحلقات</h2>
-    <div id="classesContainer"></div>
-    <button class="btn btn-success btn-full" onclick="goToAddClass()" style="margin-top:4px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;">
-      <img src="icons/add icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
-      <span data-i18n="addNewClass">إضافة حلقة جديدة</span>
-    </button>
-  </main>
-
-  <footer class="branding-footer">
-    <div id="watermark" style="
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      opacity: 0.7;
-      letter-spacing: 0.5px;
-      padding: 0.5rem 0 1rem;
-    "></div>
-  </footer>
+  </div>
 
   <script src="js/db.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/nav.js"></script>
   <script src="js/home.js"></script>
   <script>
-    // ── Backup reminder on home load ──────────────────────────────────────
-    document.addEventListener('DOMContentLoaded', function() {
-      checkBackupReminder();
-      checkRatePrompt();
-      // Dynamic watermark based on language
-      const wm = document.getElementById('watermark');
-      if (wm) {
-        wm.textContent = getLang() === 'en'
-          ? '⚡ Powered by AL HUDAA Program'
-          : '⚡ برعاية برنامج الهدى';
-      }
-    });
-
     // ── Splash screen — seamless handoff from Android (show once per session) ──
     (function () {
       const splash = document.getElementById('splashScreen');
@@ -119,8 +142,6 @@
 
       sessionStorage.setItem('splashShown', '1');
 
-      // Typing starts at 300ms, completes in 1200ms (1500ms total)
-      // + 700ms comfortable reading pause = 2200ms total before smooth fade
       const SPLASH_DURATION = 2200;
       const FADE_DURATION   = 500;
 
@@ -132,35 +153,6 @@
       }, SPLASH_DURATION);
     })();
   </script>
-  <!-- Rate Prompt Modal -->
-  <div class="tt-modal" id="ratePromptModal" onclick="if(event.target===this) document.getElementById('ratePromptModal').classList.remove('show')">
-    <div class="tt-modal-box" style="text-align:center; max-width:360px;">
-      <div style="margin-bottom:8px;">
-        <img src="icons/star-gold icon.svg" style="width:52px; height:52px;" alt="Star">
-      </div>
-      <div style="font-size:1.1rem; font-weight:900; color:var(--primary); margin-bottom:6px;">
-        هل أعجبك التطبيق؟
-      </div>
-      <div style="font-size:0.85rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">
-        Enjoying Tahfidh Tracker?
-      </div>
-      <div style="font-size:0.82rem; color:var(--text-muted); line-height:1.6; margin:10px 0 18px;">
-        يسعدنا معرفة رأيك — تقييمك يساعدنا على التحسين المستمر<br>
-        <span style="font-size:0.78rem;">Your feedback helps us improve the app</span>
-      </div>
-      <div style="display:flex; gap:10px;">
-        <button class="btn btn-secondary" style="flex:1;"
-          onclick="document.getElementById('ratePromptModal').classList.remove('show')">
-          لاحقاً / Later
-        </button>
-        <button class="btn btn-primary" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;"
-          onclick="document.getElementById('ratePromptModal').classList.remove('show'); location.href='settings.html#rate'">
-          <img src="icons/star-gold icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
-          <span>تقييم / Rate</span>
-        </button>
-      </div>
-    </div>
-  </div>
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

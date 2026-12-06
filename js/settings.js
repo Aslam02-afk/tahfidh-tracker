@@ -249,3 +249,25 @@ async function submitRating() {
     if (e.target === qs("thankYouModal")) closeThankYouModal();
   });
 })();
+
+function handleSettingsHash(hash) {
+  const h = hash || window.location.hash;
+  if (h === '#rate') {
+    setTimeout(function() {
+      const el = document.getElementById('rate');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(openRateModal, 500);
+    }, 220);
+  }
+}
+
+window.handleSettingsHash = handleSettingsHash;
+window.onSettingsTabActive = function(hash) {
+  if (typeof initTheme === 'function') initTheme();
+  syncRateUIText();
+  syncThankYouText();
+  if (hash) handleSettingsHash(hash);
+};
+
+// Handle direct navigation to settings.html#rate
+handleSettingsHash(window.location.hash);

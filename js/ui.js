@@ -78,10 +78,13 @@ function toggleDarkMode() {
 }
 
 function updateDarkIcon() {
-  const btn = qs('darkToggle');
-  if (!btn) return;
+  const btns = document.querySelectorAll('[data-dark-toggle], #darkToggle');
+  if (!btns.length) return;
   const isDark = document.documentElement.classList.contains('dark');
-  btn.innerHTML = `<img src="icons/${isDark ? 'night time icon' : 'day time icon'}.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">`;
+  btns.forEach(btn => {
+    const size = btn.dataset.iconSize || '20';
+    btn.innerHTML = `<img src="icons/${isDark ? 'night time icon' : 'day time icon'}.svg" style="width:${size}px; height:${size}px; filter:brightness(0) invert(1);" alt="">`;
+  });
 }
 
 initDarkMode();
@@ -130,184 +133,7 @@ function setTheme(theme) {
 
 initTheme();
 
-// ===== Bottom Nav — YouTube-Style Auto-Hiding Navigation =====
-function setupAutoHidingNav(nav) {
-  if (!nav || nav._hasAutoHiding) return;
-  nav._hasAutoHiding = true;
-
-  const SCROLL_THRESHOLD = 8;  // px — ignore tiny scroll jitter
-  const PAUSE_DELAY      = 400; // ms — YouTube-style reappear after pause
-
-  let lastScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
-  let ticking     = false;
-  let pauseTimer  = null;
-  let isNavHidden = false;
-
-  function showNav() {
-    if (isNavHidden) {
-      isNavHidden = false;
-      nav.classList.remove('nav-hidden');
-      nav.style.transform = '';
-    }
-  }
-
-  function hideNav() {
-    if (!isNavHidden) {
-      isNavHidden = true;
-      nav.classList.add('nav-hidden');
-    }
-  }
-
-  function onScrollStop() {
-    // YouTube behavior: if scrolling stops for ~400ms, bring nav back
-    showNav();
-    lastScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
-  }
-
-  function handleScroll(currentY) {
-    if (pauseTimer) {
-      clearTimeout(pauseTimer);
-    }
-    pauseTimer = setTimeout(onScrollStop, PAUSE_DELAY);
-
-    // At the top of the page — always show
-    if (currentY <= 15) {
-      showNav();
-      lastScrollY = currentY;
-      return;
-    }
-
-    const delta = currentY - lastScrollY;
-
-    // Scrolling DOWN past threshold → smoothly hide
-    if (delta > SCROLL_THRESHOLD) {
-      if (!isNavHidden) {
-        hideNav();
-      }
-      lastScrollY = currentY;
-    }
-    // Scrolling UP past threshold → immediately show
-    else if (delta < -SCROLL_THRESHOLD) {
-      if (isNavHidden) {
-        showNav();
-      }
-      lastScrollY = currentY;
-    }
-  }
-
-  // Window / Document scroll listener — direct and instant (no stale frames)
-  function onPageScroll() {
-    const currentY = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
-    handleScroll(currentY);
-  }
-
-  window.addEventListener('scroll', onPageScroll, { passive: true });
-
-  // Handle nested scrollable containers (e.g. .mushaf-scroll in Quran reader)
-  document.addEventListener('scroll', function(e) {
-    const target = e.target;
-    if (!target || target === document || target === window || target === document.documentElement || target === document.body) {
-      return;
-    }
-    if (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.tagName === 'SELECT') return;
-    if (typeof target.scrollTop !== 'number') return;
-    if (target.scrollHeight <= target.clientHeight) return;
-    // Don't hide nav when scrolling inside modals/popups
-    if (target.closest && (target.closest('.surah-modal') || target.closest('.bk-modal') || target.closest('.tt-modal'))) return;
-
-    const currentY = target.scrollTop;
-    const lastY = target._lastScrollTop !== undefined ? target._lastScrollTop : currentY;
-    const delta = currentY - lastY;
-
-    if (pauseTimer) {
-      clearTimeout(pauseTimer);
-    }
-    pauseTimer = setTimeout(function() {
-      onScrollStop();
-      target._lastScrollTop = target.scrollTop;
-    }, PAUSE_DELAY);
-
-    if (currentY <= 15) {
-      showNav();
-      target._lastScrollTop = currentY;
-      return;
-    }
-
-    if (delta > SCROLL_THRESHOLD) {
-      if (!isNavHidden) hideNav();
-      target._lastScrollTop = currentY;
-    } else if (delta < -SCROLL_THRESHOLD) {
-      if (isNavHidden) showNav();
-      target._lastScrollTop = currentY;
-    }
-  }, { passive: true, capture: true });
-
-  // Ensure nav is visible when switching tabs, pageshow, or tab visibility change
-  window.addEventListener('pageshow', showNav);
-  document.addEventListener('visibilitychange', function() {
-    if (document.visibilityState === 'visible') {
-      showNav();
-    }
-  });
-
-  nav.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.addEventListener('click', function() {
-      showNav();
-    });
-  });
-}
-
-function initBottomNav() {
-  let nav = document.querySelector('.bottom-nav');
-  const rawPage = window.location.pathname.split('/').pop() || 'index.html';
-  const page = rawPage.replace(/\.html$/, '');
-  const isHome     = page === 'index' || page === '';
-  const isQuran    = page === 'quran';
-  const isSettings = page === 'settings';
-
-  if (!nav) {
-    nav = document.createElement('nav');
-    nav.className = 'bottom-nav';
-    nav.innerHTML = `
-    <button class="nav-btn ${isHome ? 'active' : ''}" onclick="location.href='index.html'">
-      <div class="nav-icon"><img src="icons/home icon.svg" alt=""></div>
-      <div class="nav-text" data-i18n="home">الرئيسية</div>
-    </button>
-    <button class="nav-btn ${isQuran ? 'active' : ''}" onclick="location.href='quran.html'">
-      <div class="nav-icon"><img src="icons/Quran icon.svg" alt=""></div>
-      <div class="nav-text" data-i18n="quran">القرآن</div>
-    </button>
-    <button class="nav-btn ${isSettings ? 'active' : ''}" onclick="location.href='settings.html'">
-      <div class="nav-icon"><img src="icons/setting icon.svg" alt=""></div>
-      <div class="nav-text" data-i18n="settings">الإعدادات</div>
-    </button>
-  `;
-    document.body.appendChild(nav);
-
-    if (typeof applyLang === 'function') {
-      applyLang();
-    }
-  } else {
-    // If nav already exists in HTML, synchronize active class
-    const btns = nav.querySelectorAll('.nav-btn');
-    if (btns.length >= 3) {
-      btns[0].classList.toggle('active', isHome);
-      btns[1].classList.toggle('active', isQuran);
-      btns[2].classList.toggle('active', isSettings);
-    }
-    if (typeof applyLang === 'function') {
-      applyLang();
-    }
-  }
-
-  setupAutoHidingNav(nav);
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initBottomNav);
-} else {
-  initBottomNav();
-}
+// Bottom navigation is now managed by the unified js/nav.js component.
 
 // ===== Surah List =====
 const SURAHS = [

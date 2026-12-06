@@ -143,7 +143,11 @@ function checkBackupReminder() {
       'Go to Settings now?';
 
     if (confirm(msg)) {
-      window.location.href = 'settings.html';
+      if (typeof navigateToTab === 'function') {
+        navigateToTab('settings');
+      } else {
+        window.location.href = 'settings.html';
+      }
     }
   } catch {}
 }
@@ -337,9 +341,10 @@ const RATE_PROMPT_KEY  = 'tahfidh_rate_prompted_v';
 
 function checkRatePrompt() {
   try {
-    // Only show on index.html (home page)
+    // Only show on home tab / index.html
+    const activeTab = document.body && document.body.dataset ? document.body.dataset.activeTab : '';
     const page = location.pathname.split('/').pop() || 'index.html';
-    if (page !== 'index.html' && page !== '') return;
+    if (activeTab ? activeTab !== 'home' : (page !== 'index.html' && page !== '')) return;
 
     // Already prompted for this version
     if (localStorage.getItem(RATE_PROMPT_KEY + APP_VERSION)) return;

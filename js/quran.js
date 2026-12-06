@@ -204,7 +204,9 @@ function getSurahName(num) {
 
 // ── Render a page ─────────────────────────────────────────────────────────
 function renderPage(pageNum) {
-  pageNum = Math.max(1, Math.min(604, pageNum));
+  if (!quranData) return;
+  const parsed = Number(pageNum);
+  pageNum = Number.isFinite(parsed) ? Math.max(1, Math.min(604, parsed)) : currentPage;
   currentPage = pageNum;
   localStorage.setItem('quranPage', pageNum);
 
@@ -322,8 +324,10 @@ function renderPage(pageNum) {
   updateBookmarkBtn();
   updatePageOverlay();
 
-  // Scroll to top
-  document.getElementById('mushafScroll').scrollTo({ top: 0, behavior: 'smooth' });
+  // Scroll to top smoothly
+  const mushafScrollEl = document.getElementById('mushafScroll');
+  if (mushafScrollEl) mushafScrollEl.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // ── Navigation ────────────────────────────────────────────────────────────
@@ -387,6 +391,7 @@ function goSurah(page) {
 }
 
 function _isOverlayOrInputActive(target) {
+  if (document.body && document.body.dataset.activeTab && document.body.dataset.activeTab !== 'quran') return true;
   if (document.getElementById('surahModal')?.classList.contains('show')) return true;
   if (document.getElementById('bkModal')?.classList.contains('show')) return true;
   const active = target || document.activeElement;
