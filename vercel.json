@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "app.js": {
+      "includeFiles": "{*.html,manifest.json,sw.js,css/**,js/**,icons/**,assets_icons/**,themes/**,screenshots/**,kfgqpc_hafs_smart_data/**,kfgqpc_hafs_smart_font/**}"
+    }
+  },
   "headers": [
     {
       "source": "/sw.js",
