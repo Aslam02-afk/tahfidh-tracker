@@ -303,6 +303,249 @@ function localMonthStr(date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+// ===== Class Schedule, Holidays & Auto-Absent Helpers =====
+const SCHEDULE_DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+function getNowInTimezone(tz) {
+  const now = new Date();
+  try {
+    if (tz) {
+      const fmt = new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      });
+      const parts = {};
+      fmt.formatToParts(now).forEach(p => { parts[p.type] = p.value; });
+      const hh = parts.hour === '24' ? '00' : parts.hour;
+      return {
+        dateStr: `${parts.year}-${parts.month}-${parts.day}`,
+        timeStr: `${hh}:${parts.minute}`
+      };
+    }
+  } catch (_) {}
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return { dateStr: localDateStr(now), timeStr: `${hh}:${mm}` };
+}
+
+function parseYmd(dateStr) {
+  const parts = String(dateStr || '').split('-').map(Number);
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+function addDaysYmd(dateStr, deltaDays) {
+  const d = parseYmd(dateStr);
+  if (!d) return dateStr;
+  d.setDate(d.getDate() + deltaDays);
+  return localDateStr(d);
+}
+
+function getDayKeyForYmd(dateStr) {
+  const d = parseYmd(dateStr);
+  return d ? SCHEDULE_DAY_KEYS[d.getDay()] : null;
+}
+
+function getClassWeekendDays(halaqah) {
+  if (!halaqah) return [];
+  if (Array.isArray(halaqah.weekendDays)) {
+    return halaqah.weekendDays.filter(d => SCHEDULE_DAY_KEYS.includes(d));
+  }
+  if (Array.isArray(halaqah.classDays) && halaqah.classDays.length) {
+    return SCHEDULE_DAY_KEYS.filter(d => !halaqah.classDays.includes(d));
+  }
+  return [];
+}
+
+function getClassHolidays(halaqah) {
+  if (!halaqah || !Array.isArray(halaqah.holidays)) return [];
+  return halaqah.holidays
+    .filter(h => h && h.startDate && h.endDate && h.startDate <= h.endDate)
+    .slice()
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
+function getHolidayForDate(halaqah, dateStr) {
+  if (!halaqah || !dateStr) return null;
+  const holidays = getClassHolidays(halaqah);
+  for (let i = 0; i < holidays.length; i++) {
+    const h = holidays[i];
+    if (dateStr >= h.startDate && dateStr <= h.endDate) return h;
+  }
+  return null;
+}
+
+function isWeekendDate(halaqah, dateStr) {
+  const weekends = getClassWeekendDays(halaqah);
+  if (!weekends.length) return false;
+  const key = getDayKeyForYmd(dateStr);
+  return !!(key && weekends.includes(key));
+}
+
+function getOffDayInfo(halaqah, dateStr) {
+  const holiday = getHolidayForDate(halaqah, dateStr);
+  if (holiday) return { isOff: true, type: 'holiday', holiday };
+  if (isWeekendDate(halaqah, dateStr)) return { isOff: true, type: 'weekend', holiday: null };
+  return { isOff: false, type: null, holiday: null };
+}
+
+function getNextClassDate(halaqah, fromDateStr) {
+  if (!fromDateStr) return null;
+  let cursor = addDaysYmd(fromDateStr, 1);
+  for (let i = 0; i < 366; i++) {
+    if (!getOffDayInfo(halaqah, cursor).isOff) return cursor;
+    cursor = addDaysYmd(cursor, 1);
+  }
+  return null;
+}
+
+function getHolidayRangesInPeriod(halaqah, fromDate, toDate) {
+  if (!halaqah || !fromDate || !toDate || fromDate > toDate) return [];
+  const holidays = getClassHolidays(halaqah);
+  const clipped = [];
+  holidays.forEach(h => {
+    if (h.endDate < fromDate || h.startDate > toDate) return;
+    const s = h.startDate < fromDate ? fromDate : h.startDate;
+    const e = h.endDate   > toDate   ? toDate   : h.endDate;
+    clipped.push({ startDate: s, endDate: e, label: h.label || '' });
+  });
+  if (!clipped.length) return [];
+
+  // Sort & merge overlapping or directly adjacent clipped holiday ranges
+  clipped.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const merged = [];
+  clipped.forEach(cur => {
+    const prev = merged[merged.length - 1];
+    if (prev && addDaysYmd(prev.endDate, 1) >= cur.startDate) {
+      if (cur.endDate > prev.endDate) prev.endDate = cur.endDate;
+      if (!prev.label && cur.label) prev.label = cur.label;
+    } else {
+      merged.push(Object.assign({}, cur));
+    }
+  });
+
+  // Split across month boundaries so every range stays cleanly within its calendar month
+  const byMonth = [];
+  merged.forEach(r => {
+    let curStart = r.startDate;
+    while (curStart <= r.endDate) {
+      const ym = curStart.slice(0, 7);
+      const parts = ym.split('-').map(Number);
+      const lastDayOfMonth = localDateStr(new Date(parts[0], parts[1], 0));
+      const curEnd = r.endDate <= lastDayOfMonth ? r.endDate : lastDayOfMonth;
+      byMonth.push({
+        startDate: curStart,
+        endDate:   curEnd,
+        startDay:  Number(curStart.slice(8, 10)),
+        endDay:    Number(curEnd.slice(8, 10)),
+        month:     ym,
+        label:     r.label || ''
+      });
+      curStart = addDaysYmd(curEnd, 1);
+    }
+  });
+  return byMonth;
+}
+
+function getStudentEffectiveCreatedDate(student, allRecords, fallbackDate) {
+  if (student && student.createdAt && /^\d{4}-\d{2}-\d{2}$/.test(student.createdAt)) {
+    return student.createdAt;
+  }
+  const studentRecs = (allRecords || []).filter(r => r.studentId === student.id && r.date);
+  if (studentRecs.length) {
+    let earliest = studentRecs[0].date;
+    studentRecs.forEach(r => { if (r.date < earliest) earliest = r.date; });
+    return earliest;
+  }
+  return fallbackDate || localDateStr();
+}
+
+// Auto-mark active students as absent on ended past regular class days
+// Safeguards: NEVER marks weekends, holidays, future dates, or dates before student.createdAt.
+function finalizeAutoAbsences(classId, rangeStart, rangeEnd) {
+  const data = dbLoad();
+  const halaqah = data.halaqah.find(h => h.id === classId);
+  if (!halaqah) return false;
+
+  const students = data.students.filter(s => s.classId === classId);
+  if (!students.length) return false;
+
+  const tzNow = getNowInTimezone(halaqah.timezone);
+  const todayStr = tzNow.dateStr;
+  const cutoff = (halaqah.autoAbsentCutoff && /^\d{2}:\d{2}$/.test(halaqah.autoAbsentCutoff))
+    ? halaqah.autoAbsentCutoff
+    : '23:59';
+
+  // Today is only finalized once the end-of-day cutoff has passed
+  const latestFinalizable = tzNow.timeStr >= cutoff ? todayStr : addDaysYmd(todayStr, -1);
+  const effectiveEnd = (rangeEnd && rangeEnd < latestFinalizable) ? rangeEnd : latestFinalizable;
+  const defaultLookbackStart = addDaysYmd(todayStr, -60);
+
+  const existingKeys = new Set(data.records.map(r => `${r.studentId}_${r.date}`));
+  let changed = false;
+
+  students.forEach(s => {
+    const createdDate = getStudentEffectiveCreatedDate(s, data.records, todayStr);
+    // Persist inferred createdAt on legacy students so future runs stay deterministic
+    if (!s.createdAt) {
+      s.createdAt = createdDate;
+      changed = true;
+    }
+
+    let start = rangeStart || defaultLookbackStart;
+    if (start < createdDate) start = createdDate;
+    if (start > effectiveEnd) return;
+
+    let cursor = start;
+    let guard = 0;
+    while (cursor <= effectiveEnd && guard < 366) {
+      guard++;
+      // Never future, never weekend, never holiday
+      if (cursor <= todayStr && !getOffDayInfo(halaqah, cursor).isOff) {
+        const key = `${s.id}_${cursor}`;
+        if (!existingKeys.has(key)) {
+          data.records.unshift({
+            studentId:       s.id,
+            classId:         classId,
+            date:            cursor,
+            attendance:      'absent',
+            autoAbsent:      true,
+            teacherComments: '',
+            noHifdh:         true,
+            tahfidhEnabled:  false,
+            murajaahEnabled: false
+          });
+          existingKeys.add(key);
+          if (!s.attendance) s.attendance = {};
+          s.attendance[cursor] = 'absent';
+          changed = true;
+        }
+      }
+      cursor = addDaysYmd(cursor, 1);
+    }
+
+    if (changed) {
+      const sRecs = data.records.filter(r => r.studentId === s.id);
+      s.absences = sRecs.filter(r => r.attendance === 'absent').length;
+      s.late     = sRecs.filter(r => r.attendance === 'late').length;
+    }
+  });
+
+  if (changed) {
+    dbSave(data);
+  }
+  return changed;
+}
+
+// Convert Western digits to Arabic-Indic digits when in Arabic locale
+function toLocaleDigits(val, isAr) {
+  const s = String(val == null ? '' : val);
+  if (!isAr) return s;
+  const map = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+  return s.replace(/\d/g, d => map[Number(d)]);
+}
+
 // ===== Backup / Restore =====
 function exportDB() {
   const data = dbLoad();

@@ -19,11 +19,69 @@
     return student.lastWeeklyReport >= getWeekStart();
   }
 
+  // Make class header navigate to Class Settings & Holiday Manager
+  const headerBtn = qs('classHeaderBtn');
+  if (headerBtn && classId) {
+    headerBtn.onclick = () => {
+      location.href = 'class-settings.html?classId=' + encodeURIComponent(classId);
+    };
+  }
+
+  function renderHolidayBanner(halaqah, todayStr) {
+    const banner = qs('classHolidayBanner');
+    if (!banner) return;
+    if (!halaqah) { banner.innerHTML = ''; return; }
+
+    const off = getOffDayInfo(halaqah, todayStr);
+    const isAr = getLang() === 'ar';
+    const locale = isAr ? 'ar-SA' : 'en-US';
+
+    if (off.isOff && off.type === 'holiday' && off.holiday) {
+      const h = off.holiday;
+      const startFmt = new Date(h.startDate + 'T00:00:00').toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+      const endFmt   = new Date(h.endDate   + 'T00:00:00').toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+      const resumeYmd = getNextClassDate(halaqah, h.endDate);
+      const resumeFmt = resumeYmd
+        ? new Date(resumeYmd + 'T00:00:00').toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })
+        : '';
+      const rangeStr = h.startDate === h.endDate ? startFmt : `${startFmt} – ${endFmt}`;
+
+      banner.innerHTML = `
+        <section class="card" style="background:linear-gradient(135deg, rgba(14,116,144,0.12), rgba(201,162,77,0.14)); border:1.5px solid rgba(15,118,110,0.32); margin-bottom:1rem;">
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
+            <div style="flex:1;">
+              <div style="font-weight:900; font-size:0.95rem; color:var(--secondary); display:flex; align-items:center; gap:6px;">
+                <span>🌙</span>
+                <span>${escapeHtml(isAr ? 'إجازة نشطة' : 'Holiday Active')}${h.label ? ' — ' + escapeHtml(h.label) : ''}</span>
+              </div>
+              <div style="font-size:0.82rem; color:var(--text-main); margin-top:4px; font-weight:600;">
+                ${escapeHtml(rangeStr)}
+              </div>
+              ${resumeFmt ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">${escapeHtml(isAr ? 'تستأنف الحلقة يوم ' + resumeFmt : 'Classes resume on ' + resumeFmt)}</div>` : ''}
+            </div>
+            <button type="button" class="btn btn-secondary" style="font-size:0.74rem; padding:0.35rem 0.65rem; flex-shrink:0;"
+              onclick="location.href='class-settings.html?classId=${encodeURIComponent(classId || '')}'">
+              ${escapeHtml(isAr ? 'إدارة' : 'Manage')}
+            </button>
+          </div>
+        </section>`;
+    } else {
+      banner.innerHTML = '';
+    }
+  }
+
   function renderPage() {
+    if (classId && typeof finalizeAutoAbsences === 'function') {
+      finalizeAutoAbsences(classId);
+    }
     const data    = dbLoad();
     const halaqah = data.halaqah.find(h => h.id === classId);
     const students = data.students.filter(s => s.classId === classId);
     const query    = (qs('searchInput') ? qs('searchInput').value : '').trim().toLowerCase();
+    const tzToday  = halaqah ? getNowInTimezone(halaqah.timezone).dateStr : today;
+    const todayOff = halaqah ? getOffDayInfo(halaqah, tzToday) : { isOff: false };
+
+    renderHolidayBanner(halaqah, tzToday);
 
     if (qs('className'))    qs('className').textContent    = halaqah ? halaqah.name : '';
     if (qs('teacherName'))  qs('teacherName').textContent  = halaqah ? (halaqah.teacher || '—') : '';
@@ -43,7 +101,8 @@
     }
 
     container.innerHTML = filtered.map(s => {
-      const hasRecord   = data.records.some(r => r.studentId === s.id && r.date === today);
+      const todayRec    = data.records.find(r => r.studentId === s.id && r.date === tzToday);
+      const hasRecord   = Boolean(todayRec);
       const reportSent  = reportSentThisWeek(s);
 
       const courseKey = s.course === 'talqin' ? 'courseTalqin' : s.course === 'murajaah' ? 'courseMurajaah' : s.course === 'qaida' ? 'courseQaida' : 'courseHifdh';
@@ -93,6 +152,17 @@
           </button>`;
       }
 
+      // Pause/hide "not recorded today" warning nudges during holidays and weekends
+      const dailyStatusHtml = todayOff.isOff
+        ? `<div style="margin-top:4px; font-size:0.8rem; color:var(--secondary); font-weight:700;">
+             ${escapeHtml(todayOff.type === 'holiday'
+               ? (getLang() === 'ar' ? 'إجازة' : 'Holiday')
+               : (getLang() === 'ar' ? 'عطلة أسبوعية' : 'Weekend'))}
+           </div>`
+        : `<div style="margin-top:4px; font-size:0.82rem; color:${hasRecord ? '#16A34A' : 'var(--text-muted)'}; font-weight:700;">
+             ${escapeHtml(hasRecord ? t('recordedToday') : t('notRecorded'))}
+           </div>`;
+
       return `
         <article class="card" style="cursor:pointer; position:relative;" data-action="open-student" data-student-id="${safeStudentId}">
           <div style="display:flex; align-items:center; gap:12px;">
@@ -102,9 +172,7 @@
                 ${escapeHtml(s.name)}
                 <span style="font-size:0.7rem; background:${courseBg}; color:${courseClr}; padding:2px 8px; border-radius:6px; font-weight:700;">${escapeHtml(t(courseKey))}</span>
               </div>
-              <div style="margin-top:4px; font-size:0.82rem; color:${hasRecord ? '#16A34A' : 'var(--text-muted)'}; font-weight:700;">
-                ${escapeHtml(hasRecord ? t('recordedToday') : t('notRecorded'))}
-              </div>
+              ${dailyStatusHtml}
               ${reportBadge}
             </div>
             <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">

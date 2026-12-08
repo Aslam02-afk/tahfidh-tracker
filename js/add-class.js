@@ -172,7 +172,7 @@
     const feesEnabled = qs('feesEnabled').checked;
 
     const existingClass = isEdit ? getHalaqahById(classId) : null;
-    const halaqah = {
+    const halaqah = Object.assign({}, existingClass || {}, {
       id:              isEdit ? classId : uid(),
       name:            name,
       teacher:         qs("teacherName").value.trim(),
@@ -189,7 +189,7 @@
       feeBankName:     feesEnabled ? qs("feeBankName").value.trim() : '',
       feeBankAccount:  feesEnabled ? qs("feeBankAccount").value.trim() : '',
       feeStcNumber:    feesEnabled ? qs("feeStcNumber").value.trim() : '',
-    };
+    });
 
     if (!saveClass(halaqah)) return;
     location.href = isEdit ? 'class.html?classId=' + encodeURIComponent(halaqah.id) : 'index.html';

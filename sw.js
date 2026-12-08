@@ -1,10 +1,11 @@
-// Service Worker – Tahfidh Tracker v82
-const CACHE = 'tahfidh-v82';
+// Service Worker – Tahfidh Tracker v83
+const CACHE = 'tahfidh-v83';
 
 // ── ESSENTIAL files only — must exist on server ───────────────────────────
 const PRECACHE = [
   'index.html',
   'class.html',
+  'class-settings.html',
   'record.html',
   'add-class.html',
   'add-student.html',
@@ -21,6 +22,7 @@ const PRECACHE = [
   'js/nav.js',
   'js/home.js',
   'js/class.js',
+  'js/class-settings.js',
   'js/add-class.js',
   'js/add-student.js',
   'js/student-detail.js',
@@ -208,6 +210,57 @@ self.addEventListener('fetch', e => {
         }
         return res;
       }).catch(() => offlineFallback(e.request));
+    })
+  );
+});
+
+// ── WEB PUSH (Merged into existing PWA Service Worker) ─────────────────────
+self.addEventListener('push', e => {
+  let payload = {
+    title: 'Tahfidh Tracker',
+    body:  'حان وقت الحلقة',
+    url:   'index.html',
+    tag:   'tahfidh-class-reminder'
+  };
+  if (e.data) {
+    try {
+      const parsed = e.data.json();
+      payload = Object.assign(payload, parsed);
+    } catch {
+      payload.body = e.data.text() || payload.body;
+    }
+  }
+
+  e.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body:     payload.body,
+      icon:     'assets_icons/appicon-192.png',
+      badge:    'assets_icons/appicon-64.png',
+      tag:      payload.tag,
+      renotify: true,
+      data:     { url: payload.url || 'index.html' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const targetRel = (e.notification.data && e.notification.data.url) || 'index.html';
+  const targetUrl = new URL(targetRel, self.location.origin).href;
+
+  e.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
+      for (const client of windowClients) {
+        if (client.url === targetUrl && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (windowClients.length && 'navigate' in windowClients[0]) {
+        return windowClients[0].navigate(targetUrl).then(c => c && c.focus ? c.focus() : undefined);
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
     })
   );
 });

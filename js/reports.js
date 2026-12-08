@@ -326,27 +326,52 @@ function submitReportFormat(format) {
   }
 }
 
-// ── Get records between two dates ──────────────────────────────────────────
+// ── Get records & collapsed holiday ranges between two dates ───────────────
 // Map JS getDay() number to our day string keys
 const DAY_MAP = ['sun','mon','tue','wed','thu','fri','sat'];
 
+function formatHolidayRangeText(range, isAr) {
+  const sDay = toLocaleDigits(range.startDay, isAr);
+  const eDay = toLocaleDigits(range.endDay, isAr);
+  const span = range.startDay === range.endDay ? sDay : `${sDay}–${eDay}`;
+  const base = isAr ? `${span} إجازة` : `${span} Holiday`;
+  return range.label ? `${base} (${range.label})` : base;
+}
+
+function formatHolidayDateCol(range, isAr) {
+  const sDay = toLocaleDigits(range.startDay, isAr);
+  const eDay = toLocaleDigits(range.endDay, isAr);
+  return range.startDay === range.endDay ? sDay : `${sDay}–${eDay}`;
+}
+
 function _getRecords(studentId, fromDate, toDate, classId) {
-  const data      = dbLoad();
-  const halaqah   = classId ? data.halaqah.find(h => h.id === classId) : null;
-  const classDays = halaqah && halaqah.classDays && halaqah.classDays.length
-    ? halaqah.classDays   // e.g. ['sat','mon','wed']
-    : null;               // null = all days, no restriction
+  if (classId && typeof finalizeAutoAbsences === 'function') {
+    finalizeAutoAbsences(classId, fromDate, toDate);
+  }
+  const data     = dbLoad();
+  const halaqah  = classId ? data.halaqah.find(h => h.id === classId) : null;
+  const weekends = halaqah ? getClassWeekendDays(halaqah) : [];
 
   return data.records.filter(function(r) {
     if (r.studentId !== studentId) return false;
     if (r.date < fromDate || r.date > toDate) return false;
-    // Skip off days if class has specific days configured
-    if (classDays) {
+    // Never include weekend days or dates inside an active holiday range
+    if (weekends.length) {
       const dayStr = DAY_MAP[new Date(r.date + 'T00:00:00').getDay()];
-      if (!classDays.includes(dayStr)) return false;
+      if (weekends.includes(dayStr)) return false;
     }
+    if (halaqah && getHolidayForDate(halaqah, r.date)) return false;
     return true;
   }).sort(function(a, b) { return a.date.localeCompare(b.date); });
+}
+
+function _buildReportTimeline(records, halaqah, fromDate, toDate) {
+  const holidayRanges = halaqah ? getHolidayRangesInPeriod(halaqah, fromDate, toDate) : [];
+  const items = [];
+  records.forEach(r => items.push({ kind: 'record', date: r.date, record: r }));
+  holidayRanges.forEach(range => items.push({ kind: 'holiday', date: range.startDate, range }));
+  items.sort((a, b) => a.date.localeCompare(b.date));
+  return { items, holidayRanges };
 }
 
 // ====================================================
@@ -362,6 +387,7 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
   const course      = student.course || 'hifdh';
   const skipTahfidh = course !== 'hifdh';
   const records     = _getRecords(studentId, fromDate, toDate, classId);
+  const timeline    = _buildReportTimeline(records, halaqah, fromDate, toDate).items;
   const isAr        = getLang() === 'ar';
   const locale      = isAr ? 'ar-SA' : 'en-US';
   const fromLabel   = new Date(fromDate + 'T00:00:00').toLocaleDateString(locale);
@@ -392,10 +418,16 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     text += t('rptIntro') + '\n\n';
     text += 'الطالب: ' + student.name + '\n';
     text += 'الفترة: ' + fromLabel + ' – ' + toLabel + '\n\n';
-    if (!records.length) {
+    if (!timeline.length) {
       text += t('rptNoRecords') + '\n\n';
     } else {
-      records.forEach(r => { text += renderRecordBlock(r, course, true); });
+      timeline.forEach(item => {
+        if (item.kind === 'holiday') {
+          text += '🏖️ ' + formatHolidayRangeText(item.range, true) + '\n\n';
+        } else {
+          text += renderRecordBlock(item.record, course, true);
+        }
+      });
       if (course === 'hifdh' && tScores.length) {
         text += 'إجمالي أخطاء الحفظ: ' + totalTErr + '\n';
         text += t('rptWeeklyRating') + ' ' + weekRating + '\n\n';
@@ -413,10 +445,16 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     text += t('rptIntro') + '\n\n';
     text += 'Student: ' + student.name + '\n';
     text += 'Period: ' + fromLabel + ' – ' + toLabel + '\n\n';
-    if (!records.length) {
+    if (!timeline.length) {
       text += t('rptNoRecords') + '\n\n';
     } else {
-      records.forEach(r => { text += renderRecordBlock(r, course, false); });
+      timeline.forEach(item => {
+        if (item.kind === 'holiday') {
+          text += '🏖️ ' + formatHolidayRangeText(item.range, false) + '\n\n';
+        } else {
+          text += renderRecordBlock(item.record, course, false);
+        }
+      });
       if (course === 'hifdh' && tScores.length) {
         text += 'Total Memorization Errors: ' + totalTErr + '\n';
         text += t('rptWeeklyRating') + ' ' + weekRating + '\n\n';
@@ -455,7 +493,7 @@ function _generateDocReport(studentId, classId, fromDate, toDate, format) {
   const periodLabel = fromLabel + ' – ' + toLabel;
   const title       = isAr ? 'تقرير الحفظ' : 'Tahfidh Report';
 
-  const html = buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, title, periodLabel, format);
+  const html = buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, title, periodLabel, format, fromDate, toDate);
   const win  = window.open('', '_blank');
   if (!win) { alert(isAr ? 'يرجى السماح بالنوافذ المنبثقة' : 'Please allow popups'); return; }
   win.document.write(html);
@@ -470,7 +508,7 @@ function generateReportDocument(type, studentId, classId, format) {
 // ====================================================
 // HTML Report Builder
 // ====================================================
-function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, title, periodLabel, format) {
+function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, title, periodLabel, format, fromDate, toDate) {
   const dir         = isAr ? 'rtl' : 'ltr';
   const course      = student.course || 'hifdh';
   const isQuranTrack = (course === 'hifdh' || course === 'murajaah');
@@ -485,6 +523,18 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   const absentLbl   = isAr ? 'غائب'    : 'Absent';
   const excusedLbl  = isAr ? 'معذور'   : 'Excused';
   const noRecLbl    = isAr ? 'لا يوجد سجل' : 'No record';
+  const timeline    = _buildReportTimeline(records, halaqah, fromDate, toDate).items;
+
+  function renderHolidayRow(range, spanCols) {
+    const holidayLabel = formatHolidayRangeText(range, isAr);
+    const dayCol = isAr ? 'إجازة' : 'Holiday';
+    const dateCol = formatHolidayDateCol(range, isAr);
+    return '<tr>'
+      + '<td style="background:#E0F2FE;color:#0369A1;font-weight:700;">' + escapeHtml(dayCol) + '</td>'
+      + '<td style="background:#E0F2FE;color:#0369A1;font-weight:700;">' + escapeHtml(dateCol) + '</td>'
+      + '<td colspan="' + spanCols + '" style="background:#E0F2FE;text-align:center;color:#0369A1;font-weight:800;">🏖️ ' + escapeHtml(holidayLabel) + '</td>'
+      + '</tr>';
+  }
 
   // ── Summary calculations (active records only, null-safe) ───────────────
   const hifdhActive    = records.filter(r => !isAbsent(r) && !isExcused(r) && !tahfidhOff(r) && !skipTahfidh && r.tahfidh);
@@ -518,9 +568,15 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   // ── Tahfidh rows ──────────────────────────────────────────────────────────
   var hifdhRows = '';
   if (!skipTahfidh) {
-    records.forEach(function(r) {
-      const safeComments = r.teacherComments
-        ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
+    timeline.forEach(function(item) {
+      if (item.kind === 'holiday') {
+        hifdhRows += renderHolidayRow(item.range, 5);
+        return;
+      }
+      const r = item.record;
+      const noteText = (r.tahfidh && r.tahfidh.notes) || r.teacherComments || '';
+      const safeComments = noteText
+        ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(noteText)
         : '';
       if (isAbsent(r)) {
         // Red row — absent
@@ -578,9 +634,15 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   // ── Murajaah rows (for hifdh / murajaah tracks) ───────────────────────────
   var mRows = '';
   if (isQuranTrack) {
-    records.forEach(function(r) {
-      const safeComments = r.teacherComments
-        ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
+    timeline.forEach(function(item) {
+      if (item.kind === 'holiday') {
+        mRows += renderHolidayRow(item.range, 5);
+        return;
+      }
+      const r = item.record;
+      const noteText = (r.murajaah && r.murajaah.notes) || r.teacherComments || '';
+      const safeComments = noteText
+        ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(noteText)
         : '';
       if (isAbsent(r)) {
         mRows += '<tr>'
@@ -635,7 +697,12 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   var extraCourseSection = '';
   if (course === 'talqin') {
     var tqRows = '';
-    records.forEach(function(r) {
+    timeline.forEach(function(item) {
+      if (item.kind === 'holiday') {
+        tqRows += renderHolidayRow(item.range, 4);
+        return;
+      }
+      const r = item.record;
       const safeComments = r.teacherComments
         ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
         : '';
@@ -669,7 +736,12 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
       + '</tbody></table>';
   } else if (course === 'qaida') {
     var qdRows = '';
-    records.forEach(function(r) {
+    timeline.forEach(function(item) {
+      if (item.kind === 'holiday') {
+        qdRows += renderHolidayRow(item.range, 4);
+        return;
+      }
+      const r = item.record;
       const safeComments = r.teacherComments
         ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
         : '';
@@ -719,6 +791,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEE2E2;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'غائب' : 'Absent') + '</span>'
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#F3E8FF;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'معذور' : 'Excused') + '</span>'
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEFCE8;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'لم يؤدِ / لا سجل' : 'Not taken / No record') + '</span>'
+    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#E0F2FE;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'إجازة' : 'Holiday') + '</span>'
     + '</div>';
 
   return '<!DOCTYPE html><html dir="' + dir + '" lang="' + (isAr ? 'ar' : 'en') + '"><head>'

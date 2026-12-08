@@ -19,8 +19,8 @@ app.use((req, res, next) => {
   if (!origin || ALLOWED_ORIGINS.includes('*') || ALLOWED_ORIGINS.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin || '*');
   }
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
   next();
 });
@@ -190,6 +190,16 @@ app.post('/api/send-contact', checkRateLimit, async (req, res) => {
   }
 });
 
+// ── Web Push API routes (delegated to shared handlers) ─────────────────────
+const pushConfigHandler    = require('./api/push-config');
+const pushSubscribeHandler = require('./api/push-subscribe');
+const pushCronHandler      = require('./api/push-cron');
+
+app.get('/api/push-config', pushConfigHandler);
+app.post('/api/push-subscribe', checkRateLimit, pushSubscribeHandler);
+app.delete('/api/push-subscribe', checkRateLimit, pushSubscribeHandler);
+app.all('/api/push-cron', pushCronHandler);
+
 // ── Serve static PWA assets (explicit allowlist only — never serve root/server files) ──
 const PUBLIC_ASSET_DIRS = [
   'css',
@@ -220,6 +230,7 @@ app.get('/sw.js', (req, res) => {
 const ALLOWED_HTML_PAGES = new Set([
   'index.html',
   'class.html',
+  'class-settings.html',
   'add-class.html',
   'add-student.html',
   'student-detail.html',

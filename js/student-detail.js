@@ -79,6 +79,9 @@
   }
 
   function renderDetail() {
+    if (classId && typeof finalizeAutoAbsences === 'function') {
+      finalizeAutoAbsences(classId);
+    }
     const data      = dbLoad();
     const student   = data.students.find(s => s.id === studentId);
     const halaqah   = data.halaqah.find(h => h.id === classId);

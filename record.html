@@ -8,6 +8,54 @@
   <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
   <link rel="manifest" href="manifest.json" />
+  <style>
+    .last-read-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border-radius: 12px;
+      background: rgba(15, 118, 110, 0.08);
+      border: 1px solid rgba(15, 118, 110, 0.22);
+      font-size: 0.8rem;
+    }
+    html.dark .last-read-banner {
+      background: rgba(45, 212, 191, 0.1);
+      border-color: rgba(45, 212, 191, 0.25);
+    }
+    .last-read-btn {
+      background: var(--secondary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.14s ease, opacity 0.15s ease;
+    }
+    .last-read-btn:active { transform: scale(0.95); }
+    .auto-absent-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      color: #92400E;
+      margin-inline-start: 6px;
+      vertical-align: middle;
+    }
+    html.dark .auto-absent-tag {
+      background: rgba(245, 158, 11, 0.2);
+      color: #FCD34D;
+    }
+  </style>
 </head>
 <body>
 
@@ -18,22 +66,28 @@
     <div id="studentNameDisplay" style="font-size:0.85rem; opacity:0.9;"></div>
   </div>
   <div style="display:flex; gap:4px;">
-    <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
-    <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()"><img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
+    <button data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
+    <button data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()"><img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
   </div>
 </header>
 
 <main class="main-content">
 
-  <!-- Date picker -->
+  <!-- Date picker — always accessible even on holidays/weekends -->
   <section class="card">
     <label class="form-label" style="display:block; font-weight:800; margin-bottom:8px;" data-i18n="selectDate">اختر التاريخ</label>
     <input type="date" id="recordDate" class="form-input" />
   </section>
 
+  <!-- Holiday / Weekend Off-Day State (replaces form when selected date is off) -->
+  <section class="card" id="offDayCard" style="display:none; text-align:center; padding:2rem 1.25rem;"></section>
+
   <!-- Attendance -->
-  <section class="card">
-    <div style="font-weight:800; margin-bottom:10px;" data-i18n="attendance">الحضور</div>
+  <section class="card" id="attendanceCard">
+    <div style="font-weight:800; margin-bottom:10px; display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+      <span data-i18n="attendance">الحضور</span>
+      <span id="autoAbsentTag" class="auto-absent-tag" style="display:none;"></span>
+    </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
       <button id="attPresent" class="btn btn-secondary" style="flex:1; min-width:calc(50% - 8px); display:flex; align-items:center; justify-content:center; gap:6px;" onclick="setAtt('present')"><img src="icons/check-circle icon.svg" style="width:18px; height:18px;" alt=""><span data-i18n="present">حاضر</span></button>
       <button id="attAbsent"  class="btn btn-secondary" style="flex:1; min-width:calc(50% - 8px); display:flex; align-items:center; justify-content:center; gap:6px;" onclick="setAtt('absent')"><img src="icons/x-circle icon.svg" style="width:18px; height:18px;" alt=""><span data-i18n="absent">غائب</span></button>
@@ -42,20 +96,11 @@
     </div>
   </section>
 
-  <!-- Course-specific section (rendered by records.js) -->
+  <!-- Course-specific section (rendered by records.js; includes Hifdh & Murajaah section notes) -->
   <div id="courseSection"></div>
 
-  <!-- Teacher Comments — always visible regardless of attendance -->
-  <section class="card" style="border:2px solid var(--primary);">
-    <div style="font-size:1.05rem; font-weight:900; margin-bottom:10px; color:var(--primary);">
-      <img src="icons/comments icon.svg" style="width:20px;height:20px;vertical-align:middle;margin-left:4px;margin-right:4px;"> <span data-i18n="teacherNotes">ملاحظات المعلم</span>
-    </div>
-    <textarea id="teacherComments" class="form-input" rows="3"
-      placeholder="اكتب ملاحظاتك هنا..."></textarea>
-  </section>
-
   <!-- Save -->
-  <section class="card">
+  <section class="card" id="saveCard">
     <button id="btnSave" class="btn btn-success btn-full" style="font-size:1.1rem; padding:0.9rem; display:flex; align-items:center; justify-content:center; gap:8px;"><img src="icons/save icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""><span data-i18n="saveRecord">حفظ سجل اليوم</span></button>
   </section>
 

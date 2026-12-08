@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover" />
+  <title>إعدادات الحلقة والجدول – Tahfidh Tracker</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    .cs-day-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .cs-day-btn {
+      padding: 0.5rem 0.35rem;
+      font-size: 0.82rem;
+      border-radius: 12px;
+      text-align: center;
+    }
+    .cs-holiday-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .cs-holiday-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-inline-start: 6px;
+    }
+    .cs-badge-active   { background: #DCFCE7; color: #15803D; }
+    .cs-badge-upcoming { background: #E0F2FE; color: #0369A1; }
+    .cs-badge-past     { background: var(--border); color: var(--text-muted); }
+    html.dark .cs-badge-active   { background: rgba(22,163,74,0.2); color: #4ADE80; }
+    html.dark .cs-badge-upcoming { background: rgba(14,165,233,0.2); color: #38BDF8; }
+    .cs-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .cs-switch {
+      position: relative;
+      display: inline-block;
+      width: 50px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+    .cs-switch input { opacity: 0; width: 0; height: 0; }
+    .cs-slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: #CBD5E1;
+      border-radius: 999px;
+      transition: background 0.2s;
+    }
+    .cs-slider::before {
+      content: '';
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      transition: transform 0.2s;
+    }
+    .cs-switch input:checked + .cs-slider { background: var(--secondary); }
+    .cs-switch input:checked + .cs-slider::before { transform: translateX(22px); }
+    .cs-ios-hint {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(13, 45, 83, 0.06);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+    html.dark .cs-ios-hint { background: rgba(96, 165, 250, 0.08); }
+    .cs-status-pill {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 10px;
+      display: none;
+    }
+    .cs-status-pill.show { display: block; }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <button class="menu-btn" id="backToClassBtn" title="Back">
+    <img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back">
+  </button>
+  <div style="text-align:center;">
+    <div class="app-title" data-i18n="classSettingsTitle">إعدادات الحلقة والجدول</div>
+    <div id="csClassSub" style="font-size:0.8rem; opacity:0.88;"></div>
+  </div>
+  <div style="display:flex; gap:4px;">
+    <button data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language">
+      <img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language">
+    </button>
+    <button data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()">
+      <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+    </button>
+  </div>
+</header>
+
+<main class="main-content">
+
+  <!-- ══ 1. Holiday Manager ═══════════════════════════════════════════════ -->
+  <section class="card">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+      <img src="icons/calendar icon.svg" style="width:20px; height:20px;" alt="">
+      <div style="font-weight:900; font-size:1.02rem;" data-i18n="holidayManagerTitle">إدارة الإجازات</div>
+    </div>
+    <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px; line-height:1.6;" data-i18n="holidayManagerDesc">
+      أضف فترات الإجازة لإيقاف التنبيهات والغياب التلقائي وإظهارها كإجازة في التقارير الشهرية.
+    </p>
+
+    <input type="hidden" id="editingHolidayId" value="" />
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label" for="holidayStart" data-i18n="holidayStartDate">تاريخ البداية</label>
+        <input id="holidayStart" type="date" class="form-input" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="holidayEnd" data-i18n="holidayEndDate">تاريخ النهاية</label>
+        <input id="holidayEnd" type="date" class="form-input" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="holidayLabel" data-i18n="holidayLabelOpt">اسم الإجازة (اختياري)</label>
+      <input id="holidayLabel" type="text" class="form-input" data-i18n-ph="holidayLabelPh" placeholder="مثال: إجازة منتصف الفصل / Winter Break" />
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" id="saveHolidayBtn" class="btn btn-primary" style="flex:1;" data-i18n="addHolidayBtn">إضافة إجازة</button>
+      <button type="button" id="cancelHolidayEditBtn" class="btn btn-secondary" style="display:none;" data-i18n="cancel">إلغاء</button>
+    </div>
+
+    <div id="holidaysList" style="margin-top:14px;"></div>
+  </section>
+
+  <!-- ══ 2. Class Schedule & Smart Notifications ══════════════════════════ -->
+  <section class="card">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+      <img src="icons/bell icon.svg" style="width:20px; height:20px;" alt="">
+      <div style="font-weight:900; font-size:1.02rem;" data-i18n="scheduleNotifTitle">جدول الحلقة والتنبيهات الذكية</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label" for="reminderTime" data-i18n="classReminderTime">وقت الحلقة (للتنبيه)</label>
+        <input id="reminderTime" type="time" class="form-input" value="16:00" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="classTimezone" data-i18n="classTimezone">المنطقة الزمنية</label>
+        <input id="classTimezone" type="text" class="form-input" dir="ltr" placeholder="Asia/Riyadh" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" data-i18n="weekendDaysLabel">أيام العطلة الأسبوعية (لا تنبيه ولا غياب تلقائي)</label>
+      <div class="cs-day-grid" id="weekendDaysGrid"></div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="autoAbsentCutoff" data-i18n="autoAbsentCutoffLabel">وقت اعتماد الغياب التلقائي للطلاب غير المسجلين</label>
+      <input id="autoAbsentCutoff" type="time" class="form-input" value="23:59" />
+      <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;" data-i18n="autoAbsentCutoffHint">
+        يُعتمد الغياب تلقائياً بعد هذا الوقت في أيام الدراسة العادية فقط (لا يُطبّق في الإجازات أو العطلة الأسبوعية).
+      </div>
+    </div>
+
+    <button type="button" id="saveScheduleBtn" class="btn btn-success btn-full" style="margin-bottom:14px;" data-i18n="saveScheduleBtn">حفظ الجدول</button>
+
+    <div class="cs-toggle-row">
+      <div style="flex:1;">
+        <div style="font-weight:800; font-size:0.92rem;" data-i18n="enableRemindersTitle">تفعيل تنبيهات وقت الحلقة</div>
+        <div style="font-size:0.76rem; color:var(--text-muted); margin-top:2px;" data-i18n="enableRemindersDesc">
+          إشعار يومي في وقت الحلقة (يتوقف تلقائياً في الإجازات والعطلة الأسبوعية)
+        </div>
+      </div>
+      <label class="cs-switch" aria-label="Enable Class Reminders">
+        <input type="checkbox" id="remindersToggle" />
+        <span class="cs-slider"></span>
+      </label>
+    </div>
+
+    <div id="pushStatusPill" class="cs-status-pill"></div>
+
+    <div class="cs-ios-hint" data-i18n="iosPushHint">
+      📱 لمستخدمي iPhone / iPad (Safari): لتفعيل إشعارات الويب، اضغط زر المشاركة (Share) ثم اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen) وافتح التطبيق من الشاشة الرئيسية.
+    </div>
+  </section>
+
+  <!-- ══ 3. Edit Class Info Shortcut ══════════════════════════════════════ -->
+  <section class="card">
+    <button type="button" id="editClassInfoBtn" class="btn btn-secondary btn-full" style="display:flex; align-items:center; justify-content:center; gap:8px;">
+      <img src="icons/edit icon.svg" style="width:18px; height:18px;" alt="">
+      <span data-i18n="editClassDetails">تعديل بيانات الحلقة والرسوم</span>
+    </button>
+  </section>
+
+</main>
+
+<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+
+<script src="js/db.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/class-settings.js"></script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

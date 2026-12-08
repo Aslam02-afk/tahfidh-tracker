@@ -146,6 +146,7 @@
       : {
           id:            uid(),
           classId:       effectiveClassId,
+          createdAt:     localDateStr(),
           name,
           gender:        qs("gender").value,
           course:        qs("course").value,

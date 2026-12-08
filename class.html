@@ -12,10 +12,17 @@
 
 <header class="app-header">
   <button class="menu-btn" onclick="location.href='index.html'" title="Back"><img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
-  <div style="text-align:center;">
-    <div id="className" class="app-title"></div>
-    <div style="font-size:0.82rem; opacity:0.9;"><span data-i18n="teacherLabel">المعلم:</span> <span id="teacherName"></span></div>
-  </div>
+  <button type="button" id="classHeaderBtn" class="class-header-trigger"
+    style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.16); color:#fff; border-radius:14px; padding:5px 12px; cursor:pointer; text-align:center; display:inline-flex; flex-direction:column; align-items:center; gap:1px; max-width:58%; transition:background 0.18s, transform 0.14s;"
+    title="Class Settings & Holidays">
+    <div style="display:flex; align-items:center; gap:5px; max-width:100%;">
+      <span id="className" class="app-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></span>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.85; flex-shrink:0;" aria-hidden="true">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    </div>
+    <div style="font-size:0.78rem; opacity:0.88; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;"><span data-i18n="teacherLabel">المعلم:</span> <span id="teacherName"></span></div>
+  </button>
   <div style="display:flex; gap:4px;">
     <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
     <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()"><img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
@@ -23,6 +30,7 @@
 </header>
 
 <main class="main-content">
+  <div id="classHolidayBanner"></div>
   <section class="card" style="background:linear-gradient(135deg,#0D2C54,#0F766E); color:#fff; border:none;">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
       <div>
