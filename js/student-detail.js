@@ -28,9 +28,10 @@
   };
 
   function attBadge(att) {
-    var bg   = att === 'absent'  ? '#FEE2E2' : att === 'late' ? '#FEF3C7' : att === 'excused' ? '#EFF6FF' : att === 'present' ? '#F0FDF4' : '#F3F6FA';
-    var text = att === 'absent'  ? t('absent') : att === 'late' ? t('lateLabel') : att === 'excused' ? t('excused') : att === 'present' ? t('present') : '—';
-    return `<span style="background:${bg}; padding:3px 10px; border-radius:6px; font-size:0.78rem; font-weight:700;">${text}</span>`;
+    var bg    = att === 'absent'  ? '#FEE2E2' : att === 'late' ? '#FEF3C7' : att === 'excused' ? '#EFF6FF' : att === 'present' ? '#F0FDF4' : 'var(--bg)';
+    var color = att === 'absent'  ? '#B91C1C' : att === 'late' ? '#B45309' : att === 'excused' ? '#1D4ED8' : att === 'present' ? '#15803D' : 'var(--text)';
+    var text  = att === 'absent'  ? t('absent') : att === 'late' ? t('lateLabel') : att === 'excused' ? t('excused') : att === 'present' ? t('present') : '—';
+    return `<span style="background:${bg}; color:${color}; padding:3px 10px; border-radius:6px; font-size:0.78rem; font-weight:700;">${text}</span>`;
   }
 
   function getReportStatusBadge(student) {
@@ -106,7 +107,7 @@
       : 'width:72px; height:72px; border-radius:50%; border:3px solid rgba(255,255,255,0.5); padding:14px; background:rgba(255,255,255,0.15); margin-bottom:10px;';
 
     let html = `
-      <section class="card" style="background:linear-gradient(135deg,#0D2C54,#0F766E); color:#fff; border:none; text-align:center;">
+      <section class="card" style="background:var(--grad-navy-primary); color:#fff; border:1px solid rgba(183,144,46,0.35); text-align:center;">
         <img src="${headerPhotoSrc}" alt="" style="${headerPhotoStyle}">
         <div style="font-size:1.4rem; font-weight:900;">${escapeHtml(student.name)}</div>
         <div style="opacity:0.85; font-size:0.85rem; margin-top:4px;">
@@ -151,19 +152,19 @@
       <section class="card">
         <h3 style="margin-bottom:10px; font-size:1rem;">${escapeHtml(t('studentInfo'))}</h3>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem;">
-          <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
+          <div style="background:var(--bg); padding:10px; border-radius:10px;">
             <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('gender'))}</div>
             <div style="font-weight:700; margin-top:2px; ${(student.gender === 'أنثى' || student.gender === 'Female') ? 'color:#FF5C77;' : ''}">${escapeHtml(student.gender || t('male'))}</div>
           </div>
-          <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
+          <div style="background:var(--bg); padding:10px; border-radius:10px;">
             <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('phoneLabel'))}</div>
             <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.phone || t('noPhone'))}</div>
           </div>
-          <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
+          <div style="background:var(--bg); padding:10px; border-radius:10px;">
             <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('lastSurahLabel'))}</div>
             <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.lastSurah || t('noLastSurah'))}</div>
           </div>
-          <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
+          <div style="background:var(--bg); padding:10px; border-radius:10px;">
             <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('notesLabel'))}</div>
             <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.notes || t('noNotes'))}</div>
           </div>
@@ -193,16 +194,16 @@
         <section class="card">
           <h3 style="margin-bottom:10px; font-size:1rem;">${escapeHtml(t('examInfo'))}</h3>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem;">
-            <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
+            <div style="background:var(--bg); padding:10px; border-radius:10px;">
               <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('examJuz'))}</div>
               <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.examJuz || '—')}</div>
             </div>
-            <div style="background:#F3F6FA; padding:10px; border-radius:10px;">
+            <div style="background:var(--bg); padding:10px; border-radius:10px;">
               <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('examPercent'))}</div>
               <div style="font-weight:700; margin-top:2px;">${student.examPercent ? escapeHtml(student.examPercent) + '%' : '—'}</div>
             </div>
           </div>
-          ${student.examNotes ? `<div style="background:#F3F6FA; padding:10px; border-radius:10px; margin-top:8px; font-size:0.85rem;">${escapeHtml(student.examNotes)}</div>` : ''}
+          ${student.examNotes ? `<div style="background:var(--bg); padding:10px; border-radius:10px; margin-top:8px; font-size:0.85rem;">${escapeHtml(student.examNotes)}</div>` : ''}
         </section>`;
     }
 
@@ -315,7 +316,7 @@
         </div>
         <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:4px;">${escapeHtml(t('present'))} ${presentRate}% / ${totalDays} ${isAr ? 'يوم' : 'days'}</div>
         <div style="background:var(--border); border-radius:6px; height:6px;">
-          <div style="background:var(--secondary); width:${presentRate}%; height:6px; border-radius:6px;"></div>
+          <div class="progress-fill" style="width:${presentRate}%;"></div>
         </div>
       </section>`;
 

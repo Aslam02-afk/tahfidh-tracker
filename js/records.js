@@ -414,7 +414,7 @@
       }
 
       var resumeHtml = nextFmt
-        ? '<div style="margin-top:14px; display:inline-block; background:rgba(15,118,110,0.1); color:var(--secondary); font-weight:800; font-size:0.86rem; padding:8px 14px; border-radius:12px;">'
+        ? '<div style="margin-top:14px; display:inline-block; background:rgba(183,144,46,0.16); border:1px solid rgba(183,144,46,0.35); color:var(--text-main); font-weight:800; font-size:0.86rem; padding:8px 14px; border-radius:12px;">'
             + escapeHtml(isAr ? 'تستأنف الحلقة يوم ' + nextFmt : 'Classes resume on ' + nextFmt)
           + '</div>'
         : '';

@@ -40,11 +40,11 @@
       border-radius: 999px;
       margin-inline-start: 6px;
     }
-    .cs-badge-active   { background: #DCFCE7; color: #15803D; }
-    .cs-badge-upcoming { background: #E0F2FE; color: #0369A1; }
+    .cs-badge-active   { background: rgba(183, 144, 46, 0.16); color: var(--color-primary); }
+    .cs-badge-upcoming { background: rgba(12, 45, 84, 0.1); color: var(--color-primary); }
     .cs-badge-past     { background: var(--border); color: var(--text-muted); }
-    html.dark .cs-badge-active   { background: rgba(22,163,74,0.2); color: #4ADE80; }
-    html.dark .cs-badge-upcoming { background: rgba(14,165,233,0.2); color: #38BDF8; }
+    html.dark .cs-badge-active   { background: rgba(183, 144, 46, 0.26); color: #F7F0E7; }
+    html.dark .cs-badge-upcoming { background: rgba(22, 72, 117, 0.45); color: #F7F0E7; }
     .cs-toggle-row {
       display: flex;
       align-items: center;
@@ -83,19 +83,20 @@
       box-shadow: 0 2px 5px rgba(0,0,0,0.2);
       transition: transform 0.2s;
     }
-    .cs-switch input:checked + .cs-slider { background: var(--secondary); }
+    .cs-switch input:checked + .cs-slider { background: var(--color-primary); }
+    html.dark .cs-switch input:checked + .cs-slider { background: var(--color-secondary); }
     .cs-switch input:checked + .cs-slider::before { transform: translateX(22px); }
     .cs-ios-hint {
       margin-top: 10px;
       padding: 10px 12px;
       border-radius: 12px;
-      background: rgba(13, 45, 83, 0.06);
-      border: 1px solid var(--border);
+      background: rgba(12, 45, 84, 0.05);
+      border: 1px solid rgba(183, 144, 46, 0.3);
       font-size: 0.78rem;
       color: var(--text-muted);
       line-height: 1.6;
     }
-    html.dark .cs-ios-hint { background: rgba(96, 165, 250, 0.08); }
+    html.dark .cs-ios-hint { background: rgba(22, 72, 117, 0.28); }
     .cs-status-pill {
       margin-top: 8px;
       font-size: 0.78rem;

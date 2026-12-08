@@ -1052,7 +1052,7 @@ function showToast(msg) {
     toast.id = 'quranToast';
     toast.style.cssText = `
       position:fixed; bottom:84px; left:50%; transform:translateX(-50%);
-      background:rgba(13,44,84,0.94); color:#fff; padding:8px 18px;
+      background:rgba(12,45,84,0.95); color:#F7F0E7; border:1px solid rgba(183,144,46,0.4); padding:8px 18px;
       border-radius:20px; font-size:0.82rem; font-weight:700;
       z-index:9999; pointer-events:none; transition:opacity 0.25s;
       white-space:nowrap; backdrop-filter:blur(6px);

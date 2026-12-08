@@ -47,10 +47,10 @@
       const rangeStr = h.startDate === h.endDate ? startFmt : `${startFmt} – ${endFmt}`;
 
       banner.innerHTML = `
-        <section class="card" style="background:linear-gradient(135deg, rgba(14,116,144,0.12), rgba(201,162,77,0.14)); border:1.5px solid rgba(15,118,110,0.32); margin-bottom:1rem;">
+        <section class="card" style="background:linear-gradient(135deg, rgba(12,45,84,0.06), rgba(183,144,46,0.14)); border:1.5px solid rgba(183,144,46,0.42); margin-bottom:1rem;">
           <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
             <div style="flex:1;">
-              <div style="font-weight:900; font-size:0.95rem; color:var(--secondary); display:flex; align-items:center; gap:6px;">
+              <div style="font-weight:900; font-size:0.95rem; color:var(--color-primary); display:flex; align-items:center; gap:6px;">
                 <span>🌙</span>
                 <span>${escapeHtml(isAr ? 'إجازة نشطة' : 'Holiday Active')}${h.label ? ' — ' + escapeHtml(h.label) : ''}</span>
               </div>
@@ -106,8 +106,7 @@
       const reportSent  = reportSentThisWeek(s);
 
       const courseKey = s.course === 'talqin' ? 'courseTalqin' : s.course === 'murajaah' ? 'courseMurajaah' : s.course === 'qaida' ? 'courseQaida' : 'courseHifdh';
-      const courseBg  = s.course === 'murajaah' ? '#E0F2FE' : s.course === 'talqin' ? '#F3E8FF' : s.course === 'qaida' ? '#FEF9C3' : '#DCFCE7';
-      const courseClr = s.course === 'murajaah' ? '#0369A1' : s.course === 'talqin' ? '#7C3AED' : s.course === 'qaida' ? '#92400E' : '#166534';
+      const courseCls = s.course === 'talqin' ? 'course-badge-talqin' : s.course === 'murajaah' ? 'course-badge-murajaah' : s.course === 'qaida' ? 'course-badge-qaida' : 'course-badge-hifdh';
       const isFemale = (s.gender === 'أنثى' || s.gender === 'Female');
       const studentIconSrc = isFemale
         ? 'icons/female teacher icon.svg' : 'icons/male teacher icon.svg';
@@ -121,13 +120,13 @@
       const encClassId = encodeURIComponent(classId || '');
       const encStudentId = encodeURIComponent(s.id || '');
 
-      // Report badge
+      // Report badge — Burnt Orange (#C66A1C) for pending/unsubmitted status
       const reportBadge = reportSent
         ? `<div style="margin-top:6px; display:flex; align-items:center; gap:5px; font-size:0.78rem; color:#16A34A; font-weight:700;">
             <img src="icons/check-circle icon.svg" style="width:14px; height:14px;" alt="">
             <span>${getLang() === 'ar' ? 'تم إرسال التقرير الأسبوعي' : 'Weekly report sent'}</span>
            </div>`
-        : `<div style="margin-top:6px; display:flex; align-items:center; gap:5px; font-size:0.78rem; color:#D97706; font-weight:700;">
+        : `<div style="margin-top:6px; display:flex; align-items:center; gap:5px; font-size:0.78rem; color:var(--color-accent); font-weight:700;">
             <img src="icons/clock icon.svg" style="width:14px; height:14px;" alt="">
             <span>${getLang() === 'ar' ? 'لم يُرسل التقرير بعد' : 'Report not sent yet'}</span>
            </div>`;
@@ -154,7 +153,7 @@
 
       // Pause/hide "not recorded today" warning nudges during holidays and weekends
       const dailyStatusHtml = todayOff.isOff
-        ? `<div style="margin-top:4px; font-size:0.8rem; color:var(--secondary); font-weight:700;">
+        ? `<div style="margin-top:4px; font-size:0.8rem; color:var(--color-primary-mid); font-weight:700;">
              ${escapeHtml(todayOff.type === 'holiday'
                ? (getLang() === 'ar' ? 'إجازة' : 'Holiday')
                : (getLang() === 'ar' ? 'عطلة أسبوعية' : 'Weekend'))}
@@ -170,7 +169,7 @@
             <div style="flex:1;">
               <div style="font-size:1.05rem; font-weight:900; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 ${escapeHtml(s.name)}
-                <span style="font-size:0.7rem; background:${courseBg}; color:${courseClr}; padding:2px 8px; border-radius:6px; font-weight:700;">${escapeHtml(t(courseKey))}</span>
+                <span class="course-badge ${courseCls}">${escapeHtml(t(courseKey))}</span>
               </div>
               ${dailyStatusHtml}
               ${reportBadge}
@@ -193,7 +192,7 @@
               <img src="icons/file icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="">
               <span>${escapeHtml(t('takeRecord'))}</span>
             </button>
-            <button type="button" class="btn" style="background:#FEE2E2; display:flex; align-items:center; justify-content:center; padding:0.5rem 0.75rem;"
+            <button type="button" class="btn btn-danger-soft" style="display:flex; align-items:center; justify-content:center; padding:0.5rem 0.75rem;"
               data-action="delete-student" data-student-id="${safeStudentId}"><img src="icons/delete icon.svg" style="width:18px; height:18px;" alt=""></button>
           </div>
         </article>`;

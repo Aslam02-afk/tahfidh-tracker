@@ -109,8 +109,8 @@
     /* ── Clean Light Student Count & Reports Summary Card ── */
     .class-summary-card {
       background: #FFFFFF;
-      border: 1px solid rgba(15, 23, 42, 0.08);
-      box-shadow: 0 6px 20px rgba(13, 45, 83, 0.06);
+      border: 1px solid rgba(12, 45, 84, 0.08);
+      box-shadow: 0 6px 20px rgba(12, 45, 84, 0.06);
       padding: 1rem 1.05rem 0.9rem;
     }
 
@@ -137,19 +137,20 @@
       font-size: 2rem;
       font-weight: 900;
       line-height: 1.15;
-      color: #064E35;
+      color: var(--color-primary);
       margin-top: 2px;
     }
 
     html.dark .summary-count-value {
-      color: #34D399;
+      color: #F7F0E7;
     }
 
     .summary-icon-badge {
       width: 46px;
       height: 46px;
       border-radius: 14px;
-      background: rgba(6, 78, 53, 0.08);
+      background: rgba(183, 144, 46, 0.14);
+      border: 1px solid rgba(183, 144, 46, 0.28);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -157,26 +158,28 @@
     }
 
     html.dark .summary-icon-badge {
-      background: rgba(52, 211, 153, 0.14);
+      background: rgba(183, 144, 46, 0.18);
+      border-color: rgba(183, 144, 46, 0.35);
     }
 
     .summary-icon-badge img {
       width: 22px;
       height: 22px;
-      filter: brightness(0) saturate(100%) invert(21%) sepia(42%) saturate(1235%) hue-rotate(116deg) brightness(93%) contrast(96%);
+      /* Antique Gold (#B7902E) icon tint */
+      filter: brightness(0) saturate(100%) invert(56%) sepia(56%) saturate(560%) hue-rotate(8deg) brightness(95%) contrast(90%);
     }
 
     html.dark .summary-icon-badge img {
-      filter: brightness(0) saturate(100%) invert(76%) sepia(43%) saturate(568%) hue-rotate(103deg) brightness(94%) contrast(91%);
+      filter: brightness(0) saturate(100%) invert(66%) sepia(52%) saturate(560%) hue-rotate(6deg) brightness(98%) contrast(92%);
     }
 
     .summary-actions-row {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       margin-top: 12px;
       padding-top: 12px;
-      border-top: 1px solid rgba(15, 23, 42, 0.07);
+      border-top: 1px solid rgba(12, 45, 84, 0.08);
     }
 
     html.dark .summary-actions-row {
@@ -188,15 +191,15 @@
       min-width: 0;
       min-height: 38px;
       border-radius: 11px;
-      padding: 6px 6px;
+      padding: 6px 4px;
       font-family: inherit;
-      font-size: 0.76rem;
+      font-size: 0.72rem;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -209,57 +212,68 @@
     }
 
     .summary-pill-btn img {
-      width: 15px;
-      height: 15px;
+      width: 14px;
+      height: 14px;
       flex-shrink: 0;
     }
 
+    html[lang="en"] .summary-pill-btn {
+      font-size: 0.68rem;
+      gap: 3px;
+      padding: 6px 3px;
+    }
+
+    html[lang="en"] .summary-pill-btn img {
+      width: 13px;
+      height: 13px;
+    }
+
     .summary-pill-weekly {
-      background: rgba(245, 158, 11, 0.11);
-      color: #B45309;
-      border: 1px solid rgba(245, 158, 11, 0.24);
+      background: rgba(198, 106, 28, 0.1);
+      color: var(--color-accent);
+      border: 1px solid rgba(198, 106, 28, 0.28);
     }
 
     .summary-pill-weekly:hover {
-      background: rgba(245, 158, 11, 0.18);
+      background: rgba(198, 106, 28, 0.16);
     }
 
     html.dark .summary-pill-weekly {
-      background: rgba(245, 158, 11, 0.16);
-      color: #FCD34D;
-      border-color: rgba(245, 158, 11, 0.3);
+      background: rgba(198, 106, 28, 0.2);
+      color: #FDBA74;
+      border-color: rgba(198, 106, 28, 0.38);
     }
 
     .summary-pill-monthly {
-      background: rgba(6, 78, 53, 0.08);
-      color: #064E35;
-      border: 1px solid rgba(6, 78, 53, 0.18);
+      background: rgba(12, 45, 84, 0.08);
+      color: var(--color-primary);
+      border: 1px solid rgba(12, 45, 84, 0.2);
     }
 
     .summary-pill-monthly:hover {
-      background: rgba(6, 78, 53, 0.14);
+      background: rgba(12, 45, 84, 0.14);
     }
 
     html.dark .summary-pill-monthly {
-      background: rgba(52, 211, 153, 0.14);
-      color: #6EE7B7;
-      border-color: rgba(52, 211, 153, 0.28);
+      background: rgba(22, 72, 117, 0.42);
+      color: #F7F0E7;
+      border-color: rgba(183, 144, 46, 0.35);
     }
 
     .summary-pill-excel {
-      background: #F3F6FA;
-      color: #1F2937;
-      border: 1px solid #E2E8F0;
+      background: #FAF5EC;
+      color: var(--color-primary);
+      border: 1px solid rgba(183, 144, 46, 0.34);
     }
 
     .summary-pill-excel:hover {
-      background: #E8EEF5;
+      background: #F2E8D8;
     }
 
     html.dark .summary-pill-excel {
-      background: rgba(148, 163, 184, 0.12);
-      color: #E2E8F0;
-      border-color: rgba(148, 163, 184, 0.24);
+      background: rgba(183, 144, 46, 0.14);
+      color: #F7F0E7;
+      border-color: rgba(183, 144, 46, 0.34);
     }
 
     html.dark .summary-pill-btn img {

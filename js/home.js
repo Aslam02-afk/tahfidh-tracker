@@ -87,7 +87,7 @@ function renderClasses() {
             </div>
           </div>
           <div style="text-align:center; background:var(--bg); padding:8px 14px; border-radius:12px; min-width:54px;">
-            <div style="font-size:1.3rem; font-weight:900; color:var(--primary);">${students.length}</div>
+            <div class="class-count-num">${students.length}</div>
             <div style="font-size:0.7rem; color:var(--text-muted);">${escapeHtml(t('student'))}</div>
           </div>
         </div>
@@ -96,12 +96,12 @@ function renderClasses() {
             <span>${escapeHtml(t('progressToday'))}</span>
             <span style="font-weight:700;">${doneToday} / ${students.length}</span>
           </div>
-          <div style="background:var(--border); border-radius:6px; height:6px;">
-            <div style="background:var(--secondary); width:${pct}%; height:6px; border-radius:6px;"></div>
+          <div style="background:var(--border); border-radius:6px; height:6px; overflow:hidden;">
+            <div class="progress-fill" style="width:${pct}%;"></div>
           </div>
         </div>
         <div style="display:flex; gap:8px; margin-top:12px;">
-          <button type="button" class="btn" style="flex:1; padding:0.35rem 0.8rem; background:#FEE2E2; display:flex; align-items:center; justify-content:center; gap:6px;"
+          <button type="button" class="btn btn-danger-soft" style="flex:1; padding:0.35rem 0.8rem; display:flex; align-items:center; justify-content:center; gap:6px;"
             data-action="delete-class" data-class-id="${safeId}">
             <img src="icons/delete icon.svg" style="width:18px; height:18px;" alt="">
           </button>
