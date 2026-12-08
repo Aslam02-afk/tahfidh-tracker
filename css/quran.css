@@ -13,8 +13,9 @@
   --mushaf-frame: #B7902E;
   --ayah-marker: #B7902E;
   --basmalah-color: #0C2D54;
-  --mushaf-font-size: clamp(1.24rem, 4.85vw, 1.48rem);
-  --mushaf-line-height: 1.72;
+  --mushaf-font-base: clamp(1.3125rem, 5.4vw, 1.48rem);
+  --mushaf-font-size: var(--mushaf-font-base);
+  --mushaf-line-height: 1.74;
 }
 
 html.dark {
@@ -608,7 +609,7 @@ html.dark .quran-pg-indicator {
 .mushaf-scroll {
   min-height: 100vh;
   min-height: 100dvh;
-  padding: calc(58px + env(safe-area-inset-top, 0px)) 10px max(18px, calc(12px + env(safe-area-inset-bottom, 0px)));
+  padding: calc(58px + env(safe-area-inset-top, 0px)) 12px max(18px, calc(12px + env(safe-area-inset-bottom, 0px)));
   background: var(--mushaf-bg);
   display: flex;
   flex-direction: column;
@@ -639,7 +640,7 @@ html.dark .quran-pg-indicator {
 
 .mushaf-page {
   background: var(--mushaf-bg);
-  max-width: 520px;
+  max-width: 540px;
   width: 100%;
   margin: 0 auto;
   position: relative;
@@ -791,6 +792,7 @@ html.dark .basmalah {
   font-size: var(--mushaf-font-size);
   line-height: var(--mushaf-line-height);
   color: var(--mushaf-text);
+  direction: rtl;
   text-align: justify;
   text-align-last: center;
   text-justify: inter-word;
@@ -798,13 +800,29 @@ html.dark .basmalah {
   display: block;
   margin: 0;
   padding: 0;
-  word-spacing: -0.09em;
+  word-spacing: -0.06em;
   font-feature-settings: "kern" 1, "liga" 1;
+}
+
+.mushaf-line.full-justify {
+  text-align: justify;
+  text-align-last: justify;
+}
+
+.mushaf-line.measure-natural {
+  text-align: right !important;
+  text-align-last: right !important;
 }
 
 .mushaf-line.center {
   text-align: center;
   text-align-last: center;
+}
+
+/* Keep final word + Ayah end-symbol locked together so markers never orphan */
+.ayah-end-lock {
+  white-space: nowrap;
+  display: inline;
 }
 
 /* Tight inline Ayah medallion */

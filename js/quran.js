@@ -193,23 +193,42 @@ function formatPageJuzSubtitle(pageNum, juz) {
   return _isEn() ? `Page ${pageNum}, Juz ${juz}` : `صفحة ${pageNum}، الجزء ${juz}`;
 }
 
-// ── Font Size Controls ────────────────────────────────────────────────────
+// ── Font Size Controls (Enlarged default in both Day & Night modes) ───────
+const FONT_DEFAULT_MIGRATED_KEY = 'quran_font_default_v2';
+
+function _migrateQuranFontStepIfNeeded() {
+  try {
+    if (!localStorage.getItem(FONT_DEFAULT_MIGRATED_KEY)) {
+      const existing = localStorage.getItem(FONT_STEP_KEY);
+      if (existing === null || existing === '' || existing === '0') {
+        localStorage.setItem(FONT_STEP_KEY, '0');
+      }
+      localStorage.setItem(FONT_DEFAULT_MIGRATED_KEY, '1');
+    }
+  } catch (_) {}
+}
+
 function applyQuranFontStep() {
-  const step = Math.max(-2, Math.min(3, parseInt(localStorage.getItem(FONT_STEP_KEY) || '0', 10) || 0));
-  const scale = 1 + step * 0.08;
+  _migrateQuranFontStepIfNeeded();
+  const step = Math.max(-3, Math.min(3, parseInt(localStorage.getItem(FONT_STEP_KEY) || '0', 10) || 0));
+  const scale = 1 + step * 0.07;
   const tabEl = document.getElementById('tab-quran');
   if (!tabEl) return;
   if (step === 0) {
     tabEl.style.removeProperty('--mushaf-font-size');
   } else {
-    tabEl.style.setProperty('--mushaf-font-size', `calc(clamp(1.24rem, 4.85vw, 1.48rem) * ${scale.toFixed(2)})`);
+    tabEl.style.setProperty('--mushaf-font-size', `calc(var(--mushaf-font-base, clamp(1.3125rem, 5.4vw, 1.48rem)) * ${scale.toFixed(2)})`);
   }
-  requestAnimationFrame(updateScrollFadeState);
+  requestAnimationFrame(() => {
+    fitMushafLines();
+    updateScrollFadeState();
+  });
 }
 
 function adjustQuranFont(delta) {
+  _migrateQuranFontStepIfNeeded();
   let step = parseInt(localStorage.getItem(FONT_STEP_KEY) || '0', 10) || 0;
-  step = delta === 0 ? 0 : Math.max(-2, Math.min(3, step + delta));
+  step = delta === 0 ? 0 : Math.max(-3, Math.min(3, step + delta));
   localStorage.setItem(FONT_STEP_KEY, String(step));
   applyQuranFontStep();
 }
@@ -323,6 +342,28 @@ function renderPage(pageNum, direction) {
   `;
 
   let lineBuffer = '';
+  let blockStartLine = null;
+  let blockEndLine = null;
+  let blockLastSurah = null;
+  let blockLastAyah = null;
+
+  function flushBlock(forceSurahEnd) {
+    if (!lineBuffer) return;
+    const meta = blockLastSurah ? getSurahMeta(blockLastSurah) : null;
+    const endsAtFinalAyah = Boolean(forceSurahEnd || (meta && Number(blockLastAyah) >= Number(meta[3])));
+    const expectedLines = (blockStartLine != null && blockEndLine != null && blockEndLine >= blockStartLine)
+      ? (blockEndLine - blockStartLine + 1)
+      : 0;
+    const cls = isCenteredShortPage
+      ? 'mushaf-line center'
+      : (endsAtFinalAyah ? 'mushaf-line' : 'mushaf-line full-justify');
+    html += `<span class="${cls}" data-expected-lines="${expectedLines}" data-surah-end="${endsAtFinalAyah ? '1' : '0'}">${lineBuffer.trimEnd()}</span>`;
+    lineBuffer = '';
+    blockStartLine = null;
+    blockEndLine = null;
+    blockLastSurah = null;
+    blockLastAyah = null;
+  }
 
   for (const v of verses) {
     const surahNum = v[FIELDS.surahField];
@@ -330,10 +371,7 @@ function renderPage(pageNum, direction) {
     const text     = v[FIELDS.textField] || '';
 
     if (Number(ayahNum) === 1) {
-      if (lineBuffer) {
-        html += `<span class="mushaf-line${isCenteredShortPage ? ' center' : ''}">${lineBuffer.trimEnd()}</span>`;
-        lineBuffer = '';
-      }
+      flushBlock(true);
 
       const surahSvgNum = String(surahNum).padStart(3, '0');
       const surahNameAr = v[FIELDS.surahArField] || (getSurahMeta(surahNum)?.[1] || '');
@@ -350,17 +388,23 @@ function renderPage(pageNum, direction) {
       }
     }
 
-    // Tighten ayah medallion: strip extra literal spaces immediately before the PUA end marker
-    const formattedText = text
+    if (blockStartLine === null && v.line_start != null) blockStartLine = Number(v.line_start);
+    if (v.line_end != null) blockEndLine = Number(v.line_end);
+    blockLastSurah = surahNum;
+    blockLastAyah = ayahNum;
+
+    // Lock the final word of each Ayah together with its Ayah end-symbol so markers never orphan
+    let formattedText = text
       .trim()
-      .replace(/[\s\u200F]*([\uE95A-\uEA77])/g, '<span class="ayah-marker">\u200F$1</span>');
+      .replace(/(\S+)[\s\u200F]*([\uE95A-\uEA77]+)/g, '<span class="ayah-end-lock">$1<span class="ayah-marker">\u200F$2</span></span>');
+    if (formattedText.indexOf('ayah-marker') === -1) {
+      formattedText = formattedText.replace(/[\s\u200F]*([\uE95A-\uEA77]+)/g, '<span class="ayah-marker">\u200F$1</span>');
+    }
 
     lineBuffer += `<span class="ayah-span" data-surah="${surahNum}" data-ayah="${ayahNum}">${formattedText}</span> `;
   }
 
-  if (lineBuffer) {
-    html += `<span class="mushaf-line${isCenteredShortPage ? ' center' : ''}">${lineBuffer.trimEnd()}</span>`;
-  }
+  flushBlock(false);
 
   html += `
         </div>
@@ -387,7 +431,186 @@ function renderPage(pageNum, direction) {
   if (scrollEl) scrollEl.scrollTop = 0;
   window.scrollTo({ top: 0, behavior: 'instant' });
 
-  requestAnimationFrame(updateScrollFadeState);
+  requestAnimationFrame(() => {
+    fitMushafLines();
+    updateScrollFadeState();
+  });
+
+  // Re-run once the custom KFGQPC Hafs font is guaranteed loaded so metrics use exact Hafs glyphs
+  if (document.fonts && typeof document.fonts.load === 'function') {
+    document.fonts.load('1em "KFGQPC Hafs"').then(() => {
+      requestAnimationFrame(() => {
+        fitMushafLines();
+        updateScrollFadeState();
+      });
+    }).catch(() => {});
+  }
+}
+
+// ── Strict Mushaf Line-Fitting (Eliminate Partial Ayah Wraps) ─────────────
+function _measureBlockLines(el) {
+  const containerRect = el.getBoundingClientRect();
+  const containerW = containerRect.width;
+  if (!containerW || containerW < 40) return null;
+
+  const prevJustify = el.classList.contains('full-justify');
+  el.classList.remove('full-justify');
+  el.classList.add('measure-natural');
+
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const rects = Array.from(range.getClientRects()).filter(r => r.width > 0.5 && r.height > 4);
+
+  el.classList.remove('measure-natural');
+  if (prevJustify) el.classList.add('full-justify');
+
+  if (!rects.length) return null;
+
+  // Group inline client rects into visual lines by vertical center
+  const rows = [];
+  for (const r of rects) {
+    const cy = r.top + r.height / 2;
+    let row = rows.find(rowObj => Math.abs(rowObj.cy - cy) < Math.max(8, r.height * 0.45));
+    if (!row) {
+      row = { cy, left: r.left, right: r.right, top: r.top };
+      rows.push(row);
+    } else {
+      if (r.left < row.left) row.left = r.left;
+      if (r.right > row.right) row.right = r.right;
+    }
+  }
+  rows.sort((a, b) => a.top - b.top);
+  const lastRow = rows[rows.length - 1];
+  const lastLineWidth = Math.max(0, lastRow.right - lastRow.left);
+  return {
+    lineCount: rows.length,
+    lastLineFill: Math.min(1, lastLineWidth / containerW)
+  };
+}
+
+function fitMushafLines() {
+  const container = document.getElementById('mushafPage');
+  if (!container) return;
+  if (document.body.dataset.activeTab && document.body.dataset.activeTab !== 'quran') return;
+
+  const blocks = container.querySelectorAll('.mushaf-line:not(.center)');
+  blocks.forEach(el => {
+    el.style.fontSize = '';
+    el.style.wordSpacing = '';
+
+    const expectedLines = parseInt(el.dataset.expectedLines || '0', 10) || 0;
+    const isSurahEnd = el.dataset.surahEnd === '1';
+    const basePx = parseFloat(getComputedStyle(el).fontSize);
+    if (!basePx || isNaN(basePx)) return;
+
+    const initial = _measureBlockLines(el);
+    if (!initial) return;
+
+    // Naturally short Surah-ending blocks (e.g. above a new Surah banner or Juz Amma short Surahs):
+    // preserve the uniform enlarged default font size and center their final line cleanly
+    // (only justify the last line if it already fills >= 84% of the line width naturally).
+    if (isSurahEnd) {
+      if (initial.lineCount >= 2 && initial.lastLineFill >= 0.84) {
+        el.classList.add('full-justify');
+      } else {
+        el.classList.remove('full-justify');
+      }
+      return;
+    }
+
+    let bestMetrics = initial;
+    let bestScale = 1;
+    let bestWordSpacing = null;
+
+    // For full Mushaf page blocks, eliminate any short dangling partial-Ayah fragment on the last line
+    // (or excess lines beyond the Madani Mushaf target) by micro-fitting within a tight visual band.
+    const needsFit = initial.lineCount >= 2 && (
+      initial.lastLineFill < 0.78 ||
+      (expectedLines > 0 && initial.lineCount > expectedLines)
+    );
+
+    if (needsFit) {
+      const candidates = [
+        { s: 0.985, ws: '-0.07em' },
+        { s: 1.015, ws: '-0.05em' },
+        { s: 0.97,  ws: '-0.08em' },
+        { s: 1.03,  ws: '-0.04em' },
+        { s: 0.955, ws: '-0.09em' },
+        { s: 1.045, ws: '-0.04em' },
+        { s: 0.94,  ws: '-0.10em' },
+        { s: 1.06,  ws: '-0.03em' },
+        { s: 0.925, ws: '-0.10em' },
+        { s: 0.91,  ws: '-0.11em' },
+        { s: 1.075, ws: '-0.03em' },
+        { s: 0.895, ws: '-0.11em' }
+      ];
+
+      const scoreOf = (m, s) => {
+        let score = m.lastLineFill * 120;
+        if (m.lastLineFill >= 0.80) score += 60;
+        else if (m.lastLineFill >= 0.72) score += 25;
+        else if (m.lastLineFill < 0.62) score -= 50;
+        if (expectedLines > 0) {
+          if (m.lineCount <= expectedLines) score += 30;
+          else score -= (m.lineCount - expectedLines) * 22;
+        }
+        score -= Math.abs(1 - s) * 160;
+        return score;
+      };
+
+      let bestScore = scoreOf(initial, 1);
+
+      for (const c of candidates) {
+        el.style.fontSize = (basePx * c.s).toFixed(2) + 'px';
+        el.style.wordSpacing = c.ws;
+        const m = _measureBlockLines(el);
+        if (!m) continue;
+        const sc = scoreOf(m, c.s);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestMetrics = m;
+          bestScale = c.s;
+          bestWordSpacing = c.ws;
+        }
+        if (m.lastLineFill >= 0.82 && Math.abs(1 - c.s) <= 0.045 && (!expectedLines || m.lineCount <= expectedLines)) {
+          break;
+        }
+      }
+
+      if (bestScale === 1) {
+        el.style.fontSize = '';
+        el.style.wordSpacing = '';
+      } else {
+        el.style.fontSize = (basePx * bestScale).toFixed(2) + 'px';
+        if (bestWordSpacing) el.style.wordSpacing = bestWordSpacing;
+      }
+    }
+
+    // Edge-to-edge justification on full Mushaf lines whenever the final line is richly filled
+    if (bestMetrics.lineCount >= 2 && bestMetrics.lastLineFill >= 0.70) {
+      el.classList.add('full-justify');
+    } else {
+      el.classList.remove('full-justify');
+    }
+  });
+}
+
+let _mushafResizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(_mushafResizeTimer);
+  _mushafResizeTimer = setTimeout(() => {
+    fitMushafLines();
+    updateScrollFadeState();
+  }, 120);
+});
+
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => {
+    requestAnimationFrame(() => {
+      fitMushafLines();
+      updateScrollFadeState();
+    });
+  }).catch(() => {});
 }
 
 // Re-render current page when app language changes
@@ -986,7 +1209,10 @@ window.addEventListener('beforeunload', () => { releaseQuranWakeLock(); });
 window.onQuranTabActive = function() {
   setQuranOverlays(false);
   requestQuranWakeLock();
-  requestAnimationFrame(updateScrollFadeState);
+  requestAnimationFrame(() => {
+    fitMushafLines();
+    updateScrollFadeState();
+  });
 };
 
 window.onQuranTabInactive = function() {
