@@ -152,19 +152,19 @@
       <section class="card">
         <h3 style="margin-bottom:10px; font-size:1rem;">${escapeHtml(t('studentInfo'))}</h3>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem;">
-          <div style="background:var(--bg); padding:10px; border-radius:10px;">
+          <div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px;">
             <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('gender'))}</div>
             <div style="font-weight:700; margin-top:2px; ${(student.gender === 'أنثى' || student.gender === 'Female') ? 'color:#FF5C77;' : ''}">${escapeHtml(student.gender || t('male'))}</div>
           </div>
-          <div style="background:var(--bg); padding:10px; border-radius:10px;">
+          <div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px;">
             <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('phoneLabel'))}</div>
             <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.phone || t('noPhone'))}</div>
           </div>
-          <div style="background:var(--bg); padding:10px; border-radius:10px;">
+          <div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px;">
             <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('lastSurahLabel'))}</div>
             <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.lastSurah || t('noLastSurah'))}</div>
           </div>
-          <div style="background:var(--bg); padding:10px; border-radius:10px;">
+          <div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px;">
             <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('notesLabel'))}</div>
             <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.notes || t('noNotes'))}</div>
           </div>
@@ -194,16 +194,16 @@
         <section class="card">
           <h3 style="margin-bottom:10px; font-size:1rem;">${escapeHtml(t('examInfo'))}</h3>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem;">
-            <div style="background:var(--bg); padding:10px; border-radius:10px;">
+            <div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px;">
               <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('examJuz'))}</div>
               <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.examJuz || '—')}</div>
             </div>
-            <div style="background:var(--bg); padding:10px; border-radius:10px;">
+            <div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px;">
               <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('examPercent'))}</div>
               <div style="font-weight:700; margin-top:2px;">${student.examPercent ? escapeHtml(student.examPercent) + '%' : '—'}</div>
             </div>
           </div>
-          ${student.examNotes ? `<div style="background:var(--bg); padding:10px; border-radius:10px; margin-top:8px; font-size:0.85rem;">${escapeHtml(student.examNotes)}</div>` : ''}
+          ${student.examNotes ? `<div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px; margin-top:8px; font-size:0.85rem;">${escapeHtml(student.examNotes)}</div>` : ''}
         </section>`;
     }
 

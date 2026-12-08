@@ -530,9 +530,9 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     const dayCol = isAr ? 'إجازة' : 'Holiday';
     const dateCol = formatHolidayDateCol(range, isAr);
     return '<tr>'
-      + '<td style="background:#F3ECE0;color:#0C2D54;font-weight:700;">' + escapeHtml(dayCol) + '</td>'
-      + '<td style="background:#F3ECE0;color:#0C2D54;font-weight:700;">' + escapeHtml(dateCol) + '</td>'
-      + '<td colspan="' + spanCols + '" style="background:#F3ECE0;text-align:center;color:#0C2D54;font-weight:800;">🏖️ ' + escapeHtml(holidayLabel) + '</td>'
+      + '<td style="background:#F8FAFC;color:#0C2D54;font-weight:700;">' + escapeHtml(dayCol) + '</td>'
+      + '<td style="background:#F8FAFC;color:#0C2D54;font-weight:700;">' + escapeHtml(dateCol) + '</td>'
+      + '<td colspan="' + spanCols + '" style="background:rgba(183,144,46,0.12);text-align:center;color:#0C2D54;font-weight:800;">🏖️ ' + escapeHtml(holidayLabel) + '</td>'
       + '</tr>';
   }
 
@@ -791,20 +791,20 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEE2E2;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'غائب' : 'Absent') + '</span>'
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#F3E8FF;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'معذور' : 'Excused') + '</span>'
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEFCE8;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'لم يؤدِ / لا سجل' : 'Not taken / No record') + '</span>'
-    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#F3ECE0;border:1px solid #B7902E;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'إجازة' : 'Holiday') + '</span>'
+    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:rgba(183,144,46,0.14);border:1px solid #B7902E;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'إجازة' : 'Holiday') + '</span>'
     + '</div>';
 
   return '<!DOCTYPE html><html dir="' + dir + '" lang="' + (isAr ? 'ar' : 'en') + '"><head>'
     + '<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<title>' + escapeHtml(title) + ' – ' + escapeHtml(student.name) + '</title>'
     + '<style>'
-    + 'body{margin:0;padding:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#F7F0E7;color:#0C2D54;direction:' + dir + ';}'
+    + 'body{margin:0;padding:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#FFFFFF;color:#0C2D54;direction:' + dir + ';}'
     + '@page{margin:1.5cm;size:A4;}'
     + '@media print{.no-print{display:none!important;}body{background:#fff;}tr{page-break-inside:avoid;}}'
     + '.page{max-width:800px;margin:0 auto;padding:20px;background:#FFFFFF;}'
     + 'table{width:100%;border-collapse:collapse;margin-bottom:20px;}'
-    + 'tr:nth-child(even) td{background:#FAF6EF;}'
-    + 'td{padding:9px 8px;font-size:0.82rem;border-bottom:1px solid #E5DCCB;}'
+    + 'tr:nth-child(even) td{background:#F8FAFC;}'
+    + 'td{padding:9px 8px;font-size:0.82rem;border-bottom:1px solid #E2E8F0;}'
     + '.summary-box{background:linear-gradient(135deg,#0C2D54 0%,#164875 50%,#0C2D54 100%);color:#fff;border-radius:14px;padding:20px;margin:20px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center;border:1px solid #B7902E;print-color-adjust:exact;-webkit-print-color-adjust:exact;}'
     + '.summary-item .val{font-size:1.6rem;font-weight:900;}'
     + '.summary-item .lbl{font-size:0.75rem;opacity:0.88;margin-top:4px;}'
@@ -812,7 +812,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '.action-bar{position:sticky;top:0;background:rgba(255,255,255,0.96);backdrop-filter:blur(4px);padding:10px 20px;display:flex;gap:10px;justify-content:center;box-shadow:0 2px 8px rgba(12,45,84,0.1);z-index:100;}'
     + '.action-bar button{padding:8px 22px;border:none;border-radius:8px;font-size:0.9rem;cursor:pointer;font-family:inherit;font-weight:700;}'
     + '.btn-print{background:linear-gradient(135deg,#0C2D54 0%,#17466F 100%);color:#fff;}'
-    + '.btn-close{background:#F3ECE0;color:#0C2D54;}'
+    + '.btn-close{background:#F8FAFC;color:#0C2D54;border:1px solid #E2E8F0;}'
     + '</style></head><body>'
     + '<div class="action-bar no-print">'
     + '<button id="shareBtn" class="btn-print" onclick="shareReport()">' + shareLabel + '</button>'
@@ -826,10 +826,10 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + (teacherName ? '<div style="color:#5A6B7F;font-size:0.88rem;margin-top:2px;">' + (isAr ? 'المعلم: ' : 'Teacher: ') + escapeHtml(teacherName) + '</div>' : '')
     + '</div>'
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;">'
-    + '<div style="background:#FAF6EF;border:1px solid #E5DCCB;padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'اسم الطالب' : 'Student Name') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;color:#0C2D54;">' + escapeHtml(student.name) + '</div></div>'
-    + '<div style="background:#FAF6EF;border:1px solid #E5DCCB;padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'الفترة' : 'Period') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;color:#0C2D54;">' + escapeHtml(periodLabel) + '</div></div>'
-    + '<div style="background:#FAF6EF;border:1px solid #E5DCCB;padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'أيام التسجيل' : 'Days Recorded') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;color:#0C2D54;">' + records.length + '</div></div>'
-    + '<div style="background:#FAF6EF;border:1px solid #E5DCCB;padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'الغياب / التأخر / العذر' : 'Absent / Late / Excused') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;color:#0C2D54;">' + absentCount + ' / ' + lateCount + ' / ' + excusedCount + '</div></div>'
+    + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'اسم الطالب' : 'Student Name') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;color:#0C2D54;">' + escapeHtml(student.name) + '</div></div>'
+    + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'الفترة' : 'Period') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;color:#0C2D54;">' + escapeHtml(periodLabel) + '</div></div>'
+    + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'أيام التسجيل' : 'Days Recorded') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;color:#0C2D54;">' + records.length + '</div></div>'
+    + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'الغياب / التأخر / العذر' : 'Absent / Late / Excused') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;color:#0C2D54;">' + absentCount + ' / ' + lateCount + ' / ' + excusedCount + '</div></div>'
     + '</div>'
     + legendHtml
     + (!skipTahfidh ? (
@@ -867,7 +867,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         + '<div class="summary-item"><div class="val" style="color:' + overallColor + ';text-shadow:0 0 8px rgba(255,255,255,0.3);"><img src="icons/star icon.svg" style="width:28px;height:28px;vertical-align:middle;margin-bottom:4px;filter:drop-shadow(0 0 4px rgba(255,255,255,0.4));"><br>' + escapeHtml(overallRating) + '</div><div class="lbl">' + (isAr ? 'التقييم الإجمالي' : 'Overall Rating') + '</div></div>'
         + '</div>'
       ) : '')
-    + '<div style="text-align:center;margin:24px 0;padding:16px;background:#FAF6EF;border-radius:12px;border:1px solid #B7902E;">'
+    + '<div style="text-align:center;margin:24px 0;padding:16px;background:#FFFFFF;border-radius:12px;border:1px solid #B7902E;box-shadow:0 2px 8px rgba(12,45,84,0.06);">'
     + '<div style="font-size:1.1rem;font-weight:700;color:#0C2D54;">' + (isAr ? 'جزاكم الله خيرًا' : 'Barak Allahu feek') + '</div>'
     + '<div style="color:#5A6B7F;font-size:0.85rem;margin-top:4px;">' + (isAr ? 'نسأل الله التوفيق والسداد' : 'May Allah grant you success') + '</div>'
     + '</div>'

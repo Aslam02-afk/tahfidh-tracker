@@ -15,13 +15,15 @@
 /* -------- Official Colour Palette & Design Tokens -------- */
 :root {
   /* Core Brand Palette */
-  --color-primary:      #0C2D54;
-  --color-primary-mid:  #164875;
-  --color-primary-soft: #17466F;
-  --color-secondary:    #B7902E;
-  --color-bg-main:      #F7F0E7;
-  --color-surface:      #FFFFFF;
-  --color-accent:       #C66A1C;
+  --color-primary:       #0C2D54;
+  --color-primary-mid:   #164875;
+  --color-primary-soft:  #17466F;
+  --color-secondary:     #B7902E;
+  --color-bg-main:       #FFFFFF;
+  --color-bg-quran:      #F7F0E7;
+  --color-surface:       #FFFFFF;
+  --color-border-subtle: #E2E8F0;
+  --color-accent:        #C66A1C;
 
   /* Official Navy Gradients */
   --grad-navy-primary:    linear-gradient(135deg, #0C2D54 0%, #164875 50%, #0C2D54 100%);
@@ -29,17 +31,18 @@
   --grad-navy-horizontal: linear-gradient(90deg, #0C2D54 0%, #164875 100%);
 
   /* Semantic Aliases */
-  --primary:     var(--color-primary);
-  --primary-mid: var(--color-primary-mid);
-  --primary-soft:var(--color-primary-soft);
-  --secondary:   var(--color-secondary);
-  --accent:      var(--color-accent);
-  --bg:          var(--color-bg-main);
-  --card-bg:     var(--color-surface);
-  --text-main:   #0C2D54;
-  --text-muted:  #5A6B7F;
-  --border:      #E5DCCB;
-  --border-gold: rgba(183, 144, 46, 0.35);
+  --primary:        var(--color-primary);
+  --primary-mid:    var(--color-primary-mid);
+  --primary-soft:   var(--color-primary-soft);
+  --secondary:      var(--color-secondary);
+  --accent:         var(--color-accent);
+  --bg:             var(--color-bg-main);
+  --card-bg:        var(--color-surface);
+  --surface-subtle: #F8FAFC;
+  --text-main:      #0C2D54;
+  --text-muted:     #5A6B7F;
+  --border:         var(--color-border-subtle);
+  --border-gold:    rgba(183, 144, 46, 0.35);
 
   /* Functional Status Colors */
   --female:      #FF5C77;
@@ -69,7 +72,7 @@ body {
   color: var(--text-main);
   min-height: 100vh;
   direction: rtl;
-  /* Clean Warm Ivory background */
+  /* Clean Pure White background for non-Quran screens */
 }
 
 html[lang="en"] body,
@@ -199,14 +202,14 @@ html[dir="rtl"] .icon-back {
 
 /* -------- Cards -------- */
 .card {
-  background: var(--card-bg);
+  background: var(--color-surface);
   border-radius: var(--radius);
   padding: 1.1rem;
   margin-bottom: 1rem;
-  box-shadow: var(--shadow-md);
-  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--color-border-subtle);
   position: relative;
-  /* No dot pattern — clean background */
+  /* Pure White surface separated by subtle border & soft shadow */
 }
 
 /* -------- Forms -------- */
@@ -312,22 +315,22 @@ textarea.form-input {
 }
 
 .btn-secondary {
-  background: #F3ECE0;
+  background: var(--surface-subtle);
   color: var(--color-primary);
-  border: 1px solid #DFD4C0;
+  border: 1px solid var(--color-border-subtle);
   box-shadow: none;
 }
 
 .btn-secondary:hover:not(:active) {
-  background: #EAE0CF;
+  background: #F1F5F9;
   color: var(--color-primary);
   border-color: var(--color-secondary);
 }
 
 .btn-secondary:active {
-  background: #F3ECE0;
+  background: var(--surface-subtle);
   color: var(--color-primary);
-  border-color: #DFD4C0;
+  border-color: var(--color-border-subtle);
 }
 
 .btn-primary img:not([src*="theme"]) {
@@ -715,17 +718,20 @@ body:has(.bottom-nav) .branding-footer {
 
 /* -------- Dark Mode (Deep Midnight Navy + Antique Gold) -------- */
 html.dark {
-  --color-bg-main: #071A33;
-  --color-surface: #0F294A;
-  --bg:        #071A33;
-  --card-bg:   #0F294A;
-  --text-main: #F7F0E7;
-  --text-muted:#A8B9CF;
-  --border:    #1A3A63;
-  --border-gold: rgba(183, 144, 46, 0.42);
-  --shadow-sm: 0 2px 8px rgba(0,0,0,0.35);
-  --shadow-md: 0 8px 24px rgba(0,0,0,0.45);
-  --shadow-lg: 0 16px 40px rgba(0,0,0,0.55);
+  --color-bg-main:       #071A33;
+  --color-bg-quran:      #071A33;
+  --color-surface:       #0F294A;
+  --color-border-subtle: #1A3A63;
+  --bg:                  #071A33;
+  --card-bg:             #0F294A;
+  --surface-subtle:      #071A33;
+  --text-main:           #F7F0E7;
+  --text-muted:          #A8B9CF;
+  --border:              #1A3A63;
+  --border-gold:         rgba(183, 144, 46, 0.42);
+  --shadow-sm:           0 2px 8px rgba(0,0,0,0.35);
+  --shadow-md:           0 8px 24px rgba(0,0,0,0.45);
+  --shadow-lg:           0 16px 40px rgba(0,0,0,0.55);
 }
 
 html.dark body {

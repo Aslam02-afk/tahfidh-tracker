@@ -650,6 +650,8 @@ function applyLang() {
   const lang = getLang();
   document.documentElement.lang = lang;
   document.documentElement.dir  = lang === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.setAttribute('translate', 'no');
+  document.documentElement.classList.add('notranslate');
   document.body.style.direction = lang === 'ar' ? 'rtl' : 'ltr';
 
   // Update all data-i18n elements

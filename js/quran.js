@@ -319,7 +319,7 @@ function renderPage(pageNum, direction) {
             <span class="mushaf-header-juz">${escapeHtml(juzLabel)}</span>
           </span>
         </div>
-        <div class="mushaf-lines">
+        <div class="mushaf-lines notranslate" translate="no" lang="ar">
   `;
 
   let lineBuffer = '';
@@ -346,7 +346,7 @@ function renderPage(pageNum, direction) {
       `;
 
       if (!NO_BASMALAH.includes(surahNum)) {
-        html += `<div class="basmalah">${BASMALAH_TEXT}</div>`;
+        html += `<div class="basmalah notranslate" translate="no" lang="ar">${BASMALAH_TEXT}</div>`;
       }
     }
 
@@ -931,10 +931,66 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && overlaysVisible) setQuranOverlays(false);
 });
 
-// ── Tab Activation Lifecycle Hook ─────────────────────────────────────────
+// ── Screen Wake Lock API (Keep Screen Awake in Quran Mode) ────────────────
+let quranWakeLock = null;
+
+function isQuranScreenActive() {
+  if (document.body && document.body.dataset && document.body.dataset.activeTab) {
+    return document.body.dataset.activeTab === 'quran';
+  }
+  const tabEl = document.getElementById('tab-quran');
+  return Boolean(tabEl && tabEl.classList.contains('active'));
+}
+
+async function requestQuranWakeLock() {
+  if (!isQuranScreenActive()) return;
+  if (document.visibilityState !== 'visible') return;
+  if (!('wakeLock' in navigator) || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') return;
+  if (quranWakeLock && !quranWakeLock.released) return;
+  try {
+    const sentinel = await navigator.wakeLock.request('screen');
+    if (!isQuranScreenActive()) {
+      try { await sentinel.release(); } catch (_) {}
+      return;
+    }
+    quranWakeLock = sentinel;
+    sentinel.addEventListener('release', () => {
+      if (quranWakeLock === sentinel) quranWakeLock = null;
+    });
+  } catch (_) {
+    // Silently ignore in Low Power / Battery Saver mode or unsupported environments
+  }
+}
+
+async function releaseQuranWakeLock() {
+  if (!quranWakeLock) return;
+  const sentinel = quranWakeLock;
+  quranWakeLock = null;
+  try {
+    await sentinel.release();
+  } catch (_) {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && isQuranScreenActive()) {
+    requestQuranWakeLock();
+  } else if (document.visibilityState === 'hidden') {
+    releaseQuranWakeLock();
+  }
+});
+
+window.addEventListener('pagehide', () => { releaseQuranWakeLock(); });
+window.addEventListener('beforeunload', () => { releaseQuranWakeLock(); });
+
+// ── Tab Activation Lifecycle Hooks ────────────────────────────────────────
 window.onQuranTabActive = function() {
   setQuranOverlays(false);
+  requestQuranWakeLock();
   requestAnimationFrame(updateScrollFadeState);
+};
+
+window.onQuranTabInactive = function() {
+  releaseQuranWakeLock();
 };
 
 // ── Bookmarks ─────────────────────────────────────────────────────────────
@@ -1067,3 +1123,6 @@ function showToast(msg) {
 
 // ── Init ──────────────────────────────────────────────────────────────────
 loadQuranData();
+if (isQuranScreenActive()) {
+  requestQuranWakeLock();
+}

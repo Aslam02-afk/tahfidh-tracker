@@ -86,7 +86,7 @@ function renderClasses() {
               ${salahLabel ? `<span style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(salahLabel)}</span>` : ''}
             </div>
           </div>
-          <div style="text-align:center; background:var(--bg); padding:8px 14px; border-radius:12px; min-width:54px;">
+          <div style="text-align:center; background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:8px 14px; border-radius:12px; min-width:54px;">
             <div class="class-count-num">${students.length}</div>
             <div style="font-size:0.7rem; color:var(--text-muted);">${escapeHtml(t('student'))}</div>
           </div>

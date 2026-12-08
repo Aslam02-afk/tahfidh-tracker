@@ -127,7 +127,7 @@
       _unpaidPeriods.forEach(p => {
         const label = getPeriodLabel(p, _halaqah.feePeriod, isAr);
         html += `
-          <label style="display:flex; align-items:center; gap:10px; padding:8px; background:var(--bg); border-radius:8px; cursor:pointer;">
+          <label style="display:flex; align-items:center; gap:10px; padding:8px; background:var(--surface-subtle); border:1px solid var(--color-border-subtle); border-radius:8px; cursor:pointer;">
             <input type="checkbox" value="${escapeHtml(p)}" style="width:18px; height:18px; cursor:pointer;" />
             <span style="font-size:0.88rem;">${escapeHtml(label)}</span>
             <span style="margin-right:auto; font-size:0.82rem; color:var(--text-muted); font-weight:700;">${escapeHtml(_student.feeAmount || 0)} ${escapeHtml(_halaqah.feeCurrency || '')}</span>

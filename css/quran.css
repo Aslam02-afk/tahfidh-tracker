@@ -4,7 +4,7 @@
 ═══════════════════════════════════════════════════════════════ */
 
 :root {
-  --mushaf-bg: #F7F0E7;
+  --mushaf-bg: var(--color-bg-quran, #F7F0E7);
   --mushaf-surface: rgba(255, 255, 255, 0.96);
   --mushaf-border: #DFD2BE;
   --mushaf-text: #0C2D54;
@@ -18,7 +18,7 @@
 }
 
 html.dark {
-  --mushaf-bg: #071A33;
+  --mushaf-bg: var(--color-bg-quran, #071A33);
   --mushaf-surface: rgba(15, 41, 74, 0.96);
   --mushaf-border: #1A3A63;
   --mushaf-text: #F7F0E7;
@@ -101,12 +101,12 @@ body[data-active-tab="quran"] .bottom-nav {
 }
 
 .quran-ov-btn {
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  border: none;
   color: #fff;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -117,27 +117,36 @@ body[data-active-tab="quran"] .bottom-nav {
   transition: background-color 0.18s ease, transform 0.14s ease;
 }
 
+.quran-ov-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .quran-ov-btn:active {
   transform: scale(0.92);
-  background: rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .quran-ov-btn img {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   filter: brightness(0) invert(1);
 }
 
 .quran-ov-btn.active {
-  background: var(--color-secondary);
-  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(183, 144, 46, 0.24);
+  color: #F3D98B;
+}
+
+.quran-ov-btn.active img {
+  filter: brightness(0) saturate(100%) invert(82%) sepia(34%) saturate(780%) hue-rotate(356deg) brightness(102%) contrast(96%);
 }
 
 .quran-ov-lang {
   width: auto;
-  min-width: 44px;
+  min-width: 40px;
+  height: 40px;
   padding: 0 8px;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 800;
   gap: 2px;
 }
@@ -145,11 +154,11 @@ body[data-active-tab="quran"] .bottom-nav {
 .quran-ov-title-btn {
   flex: 1;
   min-width: 0;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
   color: #fff;
-  padding: 4px 10px;
+  padding: 4px 6px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -158,6 +167,10 @@ body[data-active-tab="quran"] .bottom-nav {
   line-height: 1.25;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 0.18s ease, transform 0.14s ease;
+}
+
+.quran-ov-title-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .quran-ov-title-btn:active {
@@ -595,7 +608,7 @@ html.dark .quran-pg-indicator {
 .mushaf-scroll {
   min-height: 100vh;
   min-height: 100dvh;
-  padding: max(8px, env(safe-area-inset-top, 0px)) 10px max(18px, calc(12px + env(safe-area-inset-bottom, 0px)));
+  padding: calc(58px + env(safe-area-inset-top, 0px)) 10px max(18px, calc(12px + env(safe-area-inset-bottom, 0px)));
   background: var(--mushaf-bg);
   display: flex;
   flex-direction: column;
