@@ -232,7 +232,8 @@ const LANG = {
     quranTabSurah: 'السورة',
     quranTabJuz: 'الجزء',
     quranTabPage: 'الصفحة',
-    quranSearchSurah: 'ابحث عن سورة...',
+    quranSearchSurah: 'ابحث عن سورة أو آية...',
+    quranWakeLockLabel: 'إبقاء الشاشة مضاءة أثناء القراءة',
     quranEnterPage: 'أدخل رقم الصفحة (1 - 604)',
     quranGo: 'انتقال',
 
@@ -543,7 +544,8 @@ thankMsg: "شكرًا لتقييمك.",
     quranTabSurah: 'Surah',
     quranTabJuz: 'Juz',
     quranTabPage: 'Page',
-    quranSearchSurah: 'Search Surah...',
+    quranSearchSurah: 'Search Surah or Ayah...',
+    quranWakeLockLabel: 'Keep screen awake while reading',
     quranEnterPage: 'Enter page number (1 - 604)',
     quranGo: 'Go',
 
@@ -652,6 +654,8 @@ function applyLang() {
   document.documentElement.dir  = lang === 'ar' ? 'rtl' : 'ltr';
   document.documentElement.setAttribute('translate', 'no');
   document.documentElement.classList.add('notranslate');
+  document.body.setAttribute('translate', 'no');
+  document.body.classList.add('notranslate');
   document.body.style.direction = lang === 'ar' ? 'rtl' : 'ltr';
 
   // Update all data-i18n elements

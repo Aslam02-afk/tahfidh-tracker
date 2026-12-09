@@ -137,6 +137,7 @@ const NO_BASMALAH = [1, 9];
 const BK_KEY        = 'quran_bookmarks';
 const LAST_READ_KEY = 'quran_last_read';
 const FONT_STEP_KEY = 'quran_font_step';
+const WAKE_LOCK_KEY = 'quran_wake_lock_enabled';
 const RECITER_KEY   = 'quran_reciter';
 const SPEED_KEY     = 'quran_speed';
 
@@ -144,10 +145,18 @@ let FIELDS           = null;
 let currentPage      = Math.max(1, Math.min(604, parseInt(localStorage.getItem('quranPage') || '1', 10) || 1));
 let quranData        = null;
 let pagesByNum       = {};
+let allVersesIndex   = [];
 let BASMALAH_TEXT    = '﷽';
 let overlaysVisible  = false;
 let audioDrawerOpen  = false;
 let moreMenuOpen     = false;
+
+// Unified search state
+let _searchDebounceTimer = null;
+let _searchAyahMatches   = [];
+let _searchAyahRendered  = 0;
+let _searchActiveNormQ   = '';
+const SEARCH_BATCH_SIZE  = 50;
 
 // Audio player state
 const quranAudio      = new Audio();
@@ -253,11 +262,22 @@ async function loadQuranData() {
     };
 
     pagesByNum = {};
+    allVersesIndex = [];
     for (const v of verses) {
       const pg = v[FIELDS.pageField];
       if (!pg) continue;
       if (!pagesByNum[pg]) pagesByNum[pg] = [];
       pagesByNum[pg].push(v);
+      const rawEmlaey = (v.aya_text_emlaey || '').trim();
+      allVersesIndex.push({
+        sura_no: Number(v[FIELDS.surahField]),
+        aya_no: Number(v[FIELDS.ayahField]),
+        page: Number(pg),
+        sura_name_ar: v.sura_name_ar || '',
+        sura_name_en: v.sura_name_en || '',
+        emlaey: rawEmlaey,
+        norm: normalizeArabic(rawEmlaey)
+      });
     }
 
     const fatihaV1 = verses.find(v => v[FIELDS.surahField] === 1 && v[FIELDS.ayahField] === 1);
@@ -338,7 +358,7 @@ function renderPage(pageNum, direction) {
             <span class="mushaf-header-juz">${escapeHtml(juzLabel)}</span>
           </span>
         </div>
-        <div class="mushaf-lines notranslate" translate="no" lang="ar">
+        <div class="mushaf-lines notranslate" translate="no" lang="ar" dir="rtl">
   `;
 
   let lineBuffer = '';
@@ -712,9 +732,138 @@ function toggleQuranAudioDrawer() {
   setQuranAudioDrawer(!audioDrawerOpen);
 }
 
-// ── Quick-Jump Modal (Surah / Juz / Page) ─────────────────────────────────
+// ── Arabic Normalization & Unified Surah + Ayah Search ────────────────────
+function normalizeDigits(str) {
+  return (str || '').replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+                    .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
+}
+
+function normalizeArabic(str) {
+  return normalizeDigits(str)
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200F\u200E\uE95A-\uEA77]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function highlightArabicMatch(originalText, normQuery) {
+  const src = originalText || '';
+  if (!normQuery) return escapeHtml(src);
+
+  // Build normalized string alongside exact source-index map so highlighting preserves original Arabic text
+  const map = [];
+  let norm = '';
+  let lastWasSpace = true;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200F\u200E\uE95A-\uEA77]/.test(ch)) continue;
+    let out = ch;
+    if (/[أإآٱ]/.test(ch)) out = 'ا';
+    else if (ch === 'ة') out = 'ه';
+    else if (ch === 'ى') out = 'ي';
+    else if (/\s/.test(ch)) {
+      if (lastWasSpace) continue;
+      out = ' ';
+      lastWasSpace = true;
+      norm += out;
+      map.push(i);
+      continue;
+    }
+    lastWasSpace = false;
+    norm += out;
+    map.push(i);
+  }
+  while (norm.endsWith(' ')) {
+    norm = norm.slice(0, -1);
+    map.pop();
+  }
+
+  const ranges = [];
+  let pos = 0;
+  const qLen = normQuery.length;
+  while (pos <= norm.length - qLen) {
+    const idx = norm.indexOf(normQuery, pos);
+    if (idx === -1) break;
+    const srcStart = map[idx];
+    let srcEnd = map[idx + qLen - 1] + 1;
+    // Include any trailing diacritics attached to the last matched letter
+    while (srcEnd < src.length && /[\u064B-\u065F\u0670\u06D6-\u06ED]/.test(src[srcEnd])) {
+      srcEnd++;
+    }
+    ranges.push([srcStart, srcEnd]);
+    pos = idx + qLen;
+  }
+
+  if (!ranges.length) return escapeHtml(src);
+
+  let outHtml = '';
+  let cursor = 0;
+  for (const [s, e] of ranges) {
+    if (s > cursor) outHtml += escapeHtml(src.slice(cursor, s));
+    outHtml += `<mark class="quran-search-hl">${escapeHtml(src.slice(s, e))}</mark>`;
+    cursor = e;
+  }
+  if (cursor < src.length) outHtml += escapeHtml(src.slice(cursor));
+  return outHtml;
+}
+
+function parseDirectReference(rawQuery) {
+  const cleaned = normalizeDigits(rawQuery || '').trim();
+  if (!cleaned) return null;
+
+  // Format 1: "2:255" or "2 255"
+  const numMatch = cleaned.match(/^(\d{1,3})\s*[:：\s]\s*(\d{1,3})$/);
+  if (numMatch) {
+    const sNo = Number(numMatch[1]);
+    const aNo = Number(numMatch[2]);
+    const meta = getSurahMeta(sNo);
+    if (meta && aNo >= 1 && aNo <= meta[3]) {
+      const verse = allVersesIndex.find(v => v.sura_no === sNo && v.aya_no === aNo);
+      if (verse) return { meta, verse };
+    }
+  }
+
+  // Format 2: "البقرة 255" or "البقرة:255" or "Al-Baqarah 255"
+  const nameMatch = cleaned.match(/^(.+?)\s*[:：\s]\s*(\d{1,3})$/);
+  if (nameMatch) {
+    const rawName = nameMatch[1].trim();
+    const aNo = Number(nameMatch[2]);
+    const normName = normalizeArabic(rawName).replace(/^سوره\s+/, '');
+    const lowerName = rawName.toLowerCase().replace(/^surah\s+/, '');
+    const meta = SURAH_META.find(s => {
+      const nAr = normalizeArabic(s[1]);
+      const nEn = s[5].toLowerCase();
+      return nAr === normName || nAr.includes(normName) || nEn === lowerName || nEn.includes(lowerName);
+    });
+    if (meta && aNo >= 1 && aNo <= meta[3]) {
+      const verse = allVersesIndex.find(v => v.sura_no === meta[0] && v.aya_no === aNo);
+      if (verse) return { meta, verse };
+    }
+  }
+
+  return null;
+}
+
+// ── Draggable Pull-Up Quick-Jump & Unified Search Modal ───────────────────
+function expandJumpModal() {
+  document.getElementById('surahModalBox')?.classList.add('expanded');
+}
+
+function collapseJumpModal() {
+  document.getElementById('surahModalBox')?.classList.remove('expanded');
+}
+
 function openJumpModal(tabName) {
   closeQuranMoreMenu();
+  collapseJumpModal();
+  const box = document.getElementById('surahModalBox');
+  if (box) {
+    box.style.transform = '';
+    box.style.height = '';
+    box.classList.remove('dragging');
+  }
   buildSurahList(SURAH_META);
   buildJuzGrid();
   buildQuickPageChips();
@@ -724,6 +873,8 @@ function openJumpModal(tabName) {
 
   const searchEl = document.getElementById('surahSearch');
   if (searchEl) searchEl.value = '';
+  const clearBtn = document.getElementById('surahSearchClear');
+  if (clearBtn) clearBtn.style.display = 'none';
   const gotoEl = document.getElementById('gotoInput');
   if (gotoEl) gotoEl.value = String(currentPage);
 
@@ -735,7 +886,24 @@ function openSurahModal() {
 }
 
 function closeSurahModal() {
+  document.getElementById('surahSearch')?.blur();
   document.getElementById('surahModal')?.classList.remove('show');
+  collapseJumpModal();
+  const box = document.getElementById('surahModalBox');
+  if (box) {
+    box.style.transform = '';
+    box.style.height = '';
+    box.classList.remove('dragging');
+  }
+}
+
+function clearQuranSearch() {
+  const searchEl = document.getElementById('surahSearch');
+  if (searchEl) {
+    searchEl.value = '';
+    searchEl.focus();
+  }
+  onQuranSearchInput('');
 }
 
 function switchJumpTab(tab) {
@@ -768,15 +936,263 @@ function buildSurahList(list) {
   `).join('');
 }
 
-function filterSurahs(q) {
-  const query = (q || '').trim().toLowerCase();
-  const filtered = SURAH_META.filter(s =>
-    s[1].includes(query) ||
-    s[5].toLowerCase().includes(query) ||
-    String(s[0]).includes(query)
-  );
-  buildSurahList(filtered);
+function onQuranSearchInput(rawVal) {
+  const clearBtn = document.getElementById('surahSearchClear');
+  if (clearBtn) clearBtn.style.display = rawVal && rawVal.length > 0 ? 'inline-flex' : 'none';
+
+  clearTimeout(_searchDebounceTimer);
+  if (!rawVal || !rawVal.trim()) {
+    _searchAyahMatches = [];
+    _searchAyahRendered = 0;
+    _searchActiveNormQ = '';
+    buildSurahList(SURAH_META);
+    return;
+  }
+
+  expandJumpModal();
+  _searchDebounceTimer = setTimeout(() => {
+    runUnifiedQuranSearch(rawVal);
+  }, 150);
 }
+
+function filterSurahs(q) {
+  onQuranSearchInput(q);
+}
+
+function _renderAyahBatchHtml(startIdx, count) {
+  const en = _isEn();
+  const slice = _searchAyahMatches.slice(startIdx, startIdx + count);
+  return slice.map(v => {
+    const meta = getSurahMeta(v.sura_no);
+    const sLabel = en
+      ? `Surah ${v.sura_name_en || (meta && meta[5]) || v.sura_no}`
+      : `سورة ${(meta && meta[1]) || v.sura_name_ar || v.sura_no}`;
+    const metaLine = en
+      ? `${sLabel} • Ayah ${v.aya_no} • P. ${v.page}`
+      : `${sLabel} • آية ${v.aya_no} • ص ${v.page}`;
+    const hlText = highlightArabicMatch(v.emlaey, _searchActiveNormQ);
+    return `
+      <div class="quran-ayah-result" onclick="jumpToAyah(${v.page}, ${v.sura_no}, ${v.aya_no})">
+        <div class="quran-ayah-result-text" lang="ar" dir="rtl" translate="no">${hlText}</div>
+        <div class="quran-ayah-result-meta">
+          <span>${escapeHtml(metaLine)}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function loadMoreAyahResults() {
+  const listEl = document.getElementById('surahList');
+  if (!listEl) return;
+  const moreWrap = listEl.querySelector('.quran-load-more-wrap');
+  const nextHtml = _renderAyahBatchHtml(_searchAyahRendered, SEARCH_BATCH_SIZE);
+  _searchAyahRendered += Math.min(SEARCH_BATCH_SIZE, _searchAyahMatches.length - _searchAyahRendered);
+
+  if (moreWrap) {
+    moreWrap.insertAdjacentHTML('beforebegin', nextHtml);
+    if (_searchAyahRendered >= _searchAyahMatches.length) {
+      moreWrap.remove();
+    } else {
+      const rem = _searchAyahMatches.length - _searchAyahRendered;
+      const btn = moreWrap.querySelector('.quran-load-more-btn');
+      if (btn) {
+        btn.textContent = _isEn() ? `Show more (${rem} remaining)` : `عرض المزيد (${rem} متبقية)`;
+      }
+    }
+  }
+}
+
+function runUnifiedQuranSearch(rawQuery) {
+  const container = document.getElementById('surahList');
+  if (!container) return;
+  if (rawQuery && rawQuery.trim()) expandJumpModal();
+
+  const en = _isEn();
+  const trimmed = (rawQuery || '').trim();
+  const digitsQ = normalizeDigits(trimmed);
+  const lowerQ = digitsQ.toLowerCase();
+  const normQ = normalizeArabic(trimmed);
+  const normNoSurah = normQ.replace(/^سوره\s+/, '');
+
+  // 1. Direct reference jump (e.g. "2:255" or "البقرة 255")
+  const direct = parseDirectReference(trimmed);
+
+  // 2. Matching Surahs
+  const matchingSurahs = SURAH_META.filter(s => {
+    const nAr = normalizeArabic(s[1]);
+    return (
+      (normNoSurah && nAr.includes(normNoSurah)) ||
+      (normQ && nAr.includes(normQ)) ||
+      s[5].toLowerCase().includes(lowerQ) ||
+      String(s[0]) === digitsQ ||
+      String(s[0]).includes(digitsQ)
+    );
+  });
+
+  // 3. Matching Ayat across all 6,236 verses (require >= 2 chars unless numeric direct match)
+  let matchingAyat = [];
+  if (normQ.length >= 2 && !/^\d+[:\s]?\d*$/.test(digitsQ)) {
+    matchingAyat = allVersesIndex.filter(v => v.norm.includes(normQ));
+  }
+
+  _searchAyahMatches = matchingAyat;
+  _searchAyahRendered = Math.min(SEARCH_BATCH_SIZE, matchingAyat.length);
+  _searchActiveNormQ = normQ;
+
+  let html = '';
+
+  if (direct) {
+    const sLabel = en ? `Surah ${direct.meta[5]}` : `سورة ${direct.meta[1]}`;
+    const jumpTitle = en
+      ? `Jump to ${sLabel}, Ayah ${direct.verse.aya_no}`
+      : `انتقال مباشر إلى ${sLabel} — آية ${direct.verse.aya_no}`;
+    const jumpSub = en ? `Page ${direct.verse.page}` : `ص ${direct.verse.page}`;
+    html += `
+      <div class="quran-direct-jump" onclick="jumpToAyah(${direct.verse.page}, ${direct.verse.sura_no}, ${direct.verse.aya_no})">
+        <div>
+          <div class="quran-direct-jump-title">${escapeHtml(jumpTitle)}</div>
+          <div class="quran-direct-jump-sub">${escapeHtml(jumpSub)}</div>
+        </div>
+        <span class="quran-search-count-badge">${escapeHtml(en ? 'Open' : 'فتح')}</span>
+      </div>
+    `;
+  }
+
+  if (matchingSurahs.length) {
+    html += `
+      <div class="quran-search-section-hdr">
+        <span>${escapeHtml(en ? 'Matching Surahs' : 'السور المطابقة')}</span>
+        <span class="quran-search-count-badge">${matchingSurahs.length}</span>
+      </div>
+    `;
+    html += matchingSurahs.map(s => `
+      <div class="surah-modal-item" onclick="goSurah(${s[2]})">
+        <div class="snum">${s[0]}</div>
+        <div class="sname">${escapeHtml(en ? s[5] : 'سورة ' + s[1])}</div>
+        <div class="spage">${escapeHtml(en ? 'P. ' + s[2] : 'ص ' + s[2])}</div>
+      </div>
+    `).join('');
+  }
+
+  if (matchingAyat.length) {
+    const countText = en
+      ? `Results: ${matchingAyat.length} ${matchingAyat.length === 1 ? 'Ayah' : 'Ayahs'}`
+      : `النتائج: ${matchingAyat.length} آية`;
+    html += `
+      <div class="quran-search-section-hdr">
+        <span>${escapeHtml(en ? 'Matching Ayat' : 'الآيات المطابقة')}</span>
+        <span class="quran-search-count-badge">${escapeHtml(countText)}</span>
+      </div>
+    `;
+    html += _renderAyahBatchHtml(0, _searchAyahRendered);
+    if (_searchAyahRendered < matchingAyat.length) {
+      const rem = matchingAyat.length - _searchAyahRendered;
+      html += `
+        <div class="quran-load-more-wrap">
+          <button type="button" class="quran-load-more-btn" onclick="loadMoreAyahResults()">
+            ${escapeHtml(en ? `Show more (${rem} remaining)` : `عرض المزيد (${rem} متبقية)`)}
+          </button>
+        </div>
+      `;
+    }
+  }
+
+  if (!direct && !matchingSurahs.length && !matchingAyat.length) {
+    html = `<div class="quran-search-empty">${escapeHtml(en ? 'No matching Surahs or Ayat found' : 'لا توجد سور أو آيات مطابقة')}</div>`;
+  }
+
+  container.innerHTML = html;
+  container.scrollTop = 0;
+}
+
+function jumpToAyah(page, surahNum, ayahNum) {
+  closeSurahModal();
+  setQuranOverlays(false);
+  goPage(page, 'fade');
+
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      const target = document.querySelector(`.ayah-span[data-surah="${surahNum}"][data-ayah="${ayahNum}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.remove('search-highlight');
+      void target.offsetWidth;
+      target.classList.add('search-highlight');
+      clearTimeout(target._hlTimer);
+      target._hlTimer = setTimeout(() => {
+        target.classList.remove('search-highlight');
+      }, 2600);
+    }, 120);
+  });
+}
+
+// ── Sheet Drag Gesture & Keyboard Auto-Dismiss on Scroll ──────────────────
+(function bindJumpSheetGestures() {
+  let dragStartY = 0;
+  let dragDeltaY = 0;
+  let isDragging = false;
+  let startExpanded = false;
+
+  document.addEventListener('touchstart', e => {
+    const hdr = e.target.closest('#surahModalHeader');
+    if (!hdr || e.target.closest('.quran-modal-close')) return;
+    if (e.touches.length !== 1) return;
+    const box = document.getElementById('surahModalBox');
+    if (!box) return;
+    isDragging = true;
+    dragStartY = e.touches[0].clientY;
+    dragDeltaY = 0;
+    startExpanded = box.classList.contains('expanded');
+    box.classList.add('dragging');
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    // Auto-dismiss mobile keyboard as soon as user swipes/scrolls search results
+    if (e.target.closest('#surahList')) {
+      const inp = document.getElementById('surahSearch');
+      if (inp && document.activeElement === inp) inp.blur();
+    }
+    if (!isDragging || e.touches.length !== 1) return;
+    const box = document.getElementById('surahModalBox');
+    if (!box) return;
+    dragDeltaY = e.touches[0].clientY - dragStartY;
+    if (dragDeltaY > 0) {
+      box.style.transform = `translateY(${Math.min(dragDeltaY, window.innerHeight)}px)`;
+    } else if (!startExpanded) {
+      const baseH = window.innerHeight * 0.65;
+      const nextH = Math.min(window.innerHeight, baseH - dragDeltaY);
+      box.style.height = `${nextH}px`;
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchend', () => {
+    if (!isDragging) return;
+    isDragging = false;
+    const box = document.getElementById('surahModalBox');
+    if (!box) return;
+    box.classList.remove('dragging');
+    box.style.transform = '';
+    box.style.height = '';
+
+    if (dragDeltaY < -36) {
+      expandJumpModal();
+    } else if (dragDeltaY > 56) {
+      if (startExpanded && dragDeltaY < 160) {
+        collapseJumpModal();
+      } else {
+        closeSurahModal();
+      }
+    }
+  }, { passive: true });
+
+  document.addEventListener('scroll', e => {
+    if (e.target && e.target.id === 'surahList') {
+      const inp = document.getElementById('surahSearch');
+      if (inp && document.activeElement === inp) inp.blur();
+    }
+  }, true);
+})();
 
 function buildJuzGrid() {
   const container = document.getElementById('juzList');
@@ -1157,6 +1573,37 @@ document.addEventListener('keydown', e => {
 // ── Screen Wake Lock API (Keep Screen Awake in Quran Mode) ────────────────
 let quranWakeLock = null;
 
+function isQuranWakeLockEnabled() {
+  try {
+    return localStorage.getItem(WAKE_LOCK_KEY) !== '0';
+  } catch (_) {
+    return true;
+  }
+}
+
+function syncWakeLockToggleUI() {
+  const el = document.getElementById('quranWakeLockToggle');
+  if (el) el.checked = isQuranWakeLockEnabled();
+}
+
+function setQuranWakeLockEnabled(enabled) {
+  const on = Boolean(enabled);
+  try {
+    localStorage.setItem(WAKE_LOCK_KEY, on ? '1' : '0');
+  } catch (_) {}
+  syncWakeLockToggleUI();
+  if (on && isQuranScreenActive()) {
+    requestQuranWakeLock();
+  } else {
+    releaseQuranWakeLock();
+  }
+}
+
+function toggleQuranWakeLockSetting(e) {
+  if (e) e.stopPropagation();
+  setQuranWakeLockEnabled(!isQuranWakeLockEnabled());
+}
+
 function isQuranScreenActive() {
   if (document.body && document.body.dataset && document.body.dataset.activeTab) {
     return document.body.dataset.activeTab === 'quran';
@@ -1166,13 +1613,14 @@ function isQuranScreenActive() {
 }
 
 async function requestQuranWakeLock() {
+  if (!isQuranWakeLockEnabled()) return;
   if (!isQuranScreenActive()) return;
   if (document.visibilityState !== 'visible') return;
   if (!('wakeLock' in navigator) || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function') return;
   if (quranWakeLock && !quranWakeLock.released) return;
   try {
     const sentinel = await navigator.wakeLock.request('screen');
-    if (!isQuranScreenActive()) {
+    if (!isQuranScreenActive() || !isQuranWakeLockEnabled()) {
       try { await sentinel.release(); } catch (_) {}
       return;
     }
@@ -1208,6 +1656,7 @@ window.addEventListener('beforeunload', () => { releaseQuranWakeLock(); });
 // ── Tab Activation Lifecycle Hooks ────────────────────────────────────────
 window.onQuranTabActive = function() {
   setQuranOverlays(false);
+  syncWakeLockToggleUI();
   requestQuranWakeLock();
   requestAnimationFrame(() => {
     fitMushafLines();
@@ -1348,6 +1797,7 @@ function showToast(msg) {
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────
+syncWakeLockToggleUI();
 loadQuranData();
 if (isQuranScreenActive()) {
   requestQuranWakeLock();

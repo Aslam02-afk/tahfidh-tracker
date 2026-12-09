@@ -63,7 +63,7 @@ function renderClasses() {
       ? h.classTimeCustom
       : (t(h.classTime) !== h.classTime ? t(h.classTime) : '');
     const isTeacherFemale = h.teacherGender === 'female';
-    const teacherBorder = isTeacherFemale ? '#FF5C77' : 'var(--border)';
+    const teacherBorder = isTeacherFemale ? '#FF5C77' : 'var(--color-secondary)';
     const validPhoto = safePhotoUrl(h.teacherPhoto);
     const teacherImgHtml = validPhoto
       ? `<img src="${validPhoto}" alt="" style="width:52px; height:52px; border-radius:50%; object-fit:cover; border:2px solid ${teacherBorder}; flex-shrink:0;">`

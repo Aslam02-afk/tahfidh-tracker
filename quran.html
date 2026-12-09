@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
 </head>
 
-<body data-active-tab="quran">
+<body data-active-tab="quran" translate="no" class="notranslate">
 
   <div id="appTabStage" class="app-tab-stage">
     <div id="tab-quran" class="app-tab-view active notranslate" data-tab="quran" translate="no">
@@ -75,6 +75,13 @@
           </span>
           <span data-i18n="darkMode">الوضع الليلي</span>
         </button>
+        <div class="quran-more-row quran-wakelock-row" onclick="toggleQuranWakeLockSetting(event)">
+          <span class="quran-more-label" data-i18n="quranWakeLockLabel">إبقاء الشاشة مضاءة أثناء القراءة</span>
+          <label class="quran-switch" onclick="event.stopPropagation()">
+            <input type="checkbox" id="quranWakeLockToggle" checked onchange="setQuranWakeLockEnabled(this.checked)" />
+            <span class="quran-switch-slider"></span>
+          </label>
+        </div>
         <div class="quran-more-divider"></div>
         <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); if(typeof navigateToTab==='function'){navigateToTab('home');}else{location.href='index.html';}">
           <img src="icons/home icon.svg" alt="">
@@ -163,15 +170,17 @@
         </div>
       </div>
 
-      <!-- ── Unified Quick-Jump Modal (Surah / Juz / Page) ── -->
+      <!-- ── Draggable Pull-Up Unified Quick-Jump & Search Modal (Surah + Ayah / Juz / Page) ── -->
       <div class="surah-modal" id="surahModal" onclick="if(event.target===this) closeSurahModal()">
-        <div class="surah-modal-box">
-          <div class="surah-modal-header">
-            <span style="font-weight:800;" data-i18n="quranJumpTitle">الانتقال السريع</span>
-            <button type="button" onclick="closeSurahModal()"
-              style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:8px;padding:4px 8px;cursor:pointer;display:inline-flex;align-items:center;">
-              <img src="icons/close icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="Close">
-            </button>
+        <div class="surah-modal-box" id="surahModalBox">
+          <div class="surah-modal-header" id="surahModalHeader">
+            <div class="sheet-drag-handle" aria-hidden="true"><span></span></div>
+            <div class="surah-modal-header-row">
+              <span class="surah-modal-title" data-i18n="quranJumpTitle">الانتقال السريع</span>
+              <button type="button" class="quran-modal-close" onclick="closeSurahModal()" aria-label="Close">
+                <img src="icons/close icon.svg" alt="Close">
+              </button>
+            </div>
           </div>
 
           <div class="quran-jump-tabs" role="tablist">
@@ -180,10 +189,16 @@
             <button type="button" class="quran-jump-tab" data-jump-tab="page" onclick="switchJumpTab('page')" data-i18n="quranTabPage">الصفحة</button>
           </div>
 
-          <!-- Surah pane -->
+          <!-- Unified Surah + Ayah Search pane -->
           <div class="quran-jump-pane active" id="jumpPaneSurah">
             <div class="surah-modal-search">
-              <input type="text" id="surahSearch" data-i18n-ph="quranSearchSurah" placeholder="ابحث عن سورة..." oninput="filterSurahs(this.value)" />
+              <div class="surah-search-input-wrap">
+                <img src="icons/search icon.svg" class="surah-search-icon" alt="" aria-hidden="true">
+                <input type="search" id="surahSearch" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                  data-i18n-ph="quranSearchSurah" placeholder="ابحث عن سورة أو آية..."
+                  onclick="expandJumpModal()" onfocus="expandJumpModal()" oninput="onQuranSearchInput(this.value)" />
+                <button type="button" id="surahSearchClear" class="surah-search-clear" onclick="clearQuranSearch()" aria-label="Clear" style="display:none;">✕</button>
+              </div>
             </div>
             <div class="surah-modal-list" id="surahList"></div>
           </div>
@@ -213,9 +228,8 @@
         <div class="bk-modal-box">
           <div class="bk-modal-header">
             <span data-i18n="quranBookmarks">الإشارات المرجعية</span>
-            <button type="button" onclick="closeBkModal()"
-              style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:8px;padding:4px 8px;cursor:pointer;display:inline-flex;align-items:center;">
-              <img src="icons/close icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="Close">
+            <button type="button" class="quran-modal-close" onclick="closeBkModal()" aria-label="Close">
+              <img src="icons/close icon.svg" alt="Close">
             </button>
           </div>
           <div class="bk-list" id="bkList"></div>

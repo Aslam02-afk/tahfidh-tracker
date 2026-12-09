@@ -112,7 +112,7 @@
         ? 'icons/female teacher icon.svg' : 'icons/male teacher icon.svg';
       const validPhoto = safePhotoUrl(s.studentPhoto);
       const studentImgSrc = validPhoto || studentIconSrc;
-      const avatarBorder = isFemale ? '#FF5C77' : 'var(--border)';
+      const avatarBorder = isFemale ? '#FF5C77' : 'var(--color-secondary)';
       const studentImgStyle = validPhoto
         ? `width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid ${avatarBorder}; flex-shrink:0; cursor:pointer;`
         : `width:44px; height:44px; border-radius:50%; border:2px solid ${avatarBorder}; padding:8px; background:var(--bg); flex-shrink:0; cursor:pointer;`;
