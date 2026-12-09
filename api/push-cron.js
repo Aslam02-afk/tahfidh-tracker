@@ -11,6 +11,7 @@ const {
   safeTokenEqual
 } = require('./_push-store');
 const { enforcePayloadSize } = require('./_validate');
+const { getRequestId, logEvent, notifyServerAlert } = require('./_logger');
 
 const DEFAULT_BATCH_CONCURRENCY = 16;
 
@@ -41,11 +42,19 @@ async function runPushCronSweep(options) {
 
   webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
 
+  const startedAt = Date.now();
   let list;
   try {
     list = await loadSubscriptions();
   } catch (err) {
-    console.error('[push-cron] Failed to load subscriptions (aborting sweep safely):', err && err.message ? err.message : err);
+    const errMsg = err && err.message ? err.message : String(err);
+    logEvent('error', '/api/push-cron', 'Failed to load subscriptions (aborting sweep safely)', {
+      error: errMsg,
+      durationMs: Date.now() - startedAt
+    });
+    if (!opts.suppressAlerts) {
+      await notifyServerAlert('push-cron storage read failure', { error: errMsg });
+    }
     return { ok: false, status: 503, error: 'Push subscription storage temporarily unavailable' };
   }
 
@@ -110,7 +119,11 @@ async function runPushCronSweep(options) {
         if (code === 404 || code === 410) {
           expiredFieldKeys.push(entry._fieldKey || makeSubscriptionFieldKey(entry.endpoint, entry.classId));
         } else {
-          console.error('[push-cron] send failed:', err && err.message ? err.message : err);
+          logEvent('error', '/api/push-cron', 'Web Push delivery failed for subscription', {
+            classId: entry.classId,
+            statusCode: code || null,
+            error: err && err.message ? err.message : String(err)
+          });
           stats.errors++;
         }
       }
@@ -122,7 +135,10 @@ async function runPushCronSweep(options) {
         await markSubscriptionsSentBatch(sentBatch);
         stats.sent += sentBatch.length;
       } catch (saveErr) {
-        console.error('[push-cron] Failed to persist batch lastSentDate:', saveErr && saveErr.message ? saveErr.message : saveErr);
+        logEvent('error', '/api/push-cron', 'Failed to persist batch lastSentDate', {
+          count: sentBatch.length,
+          error: saveErr && saveErr.message ? saveErr.message : String(saveErr)
+        });
         stats.errors += sentBatch.length;
       }
     }
@@ -132,20 +148,32 @@ async function runPushCronSweep(options) {
         const removed = await removeSubscriptionsByFieldKeys(expiredFieldKeys);
         stats.expiredRemoved += removed || expiredFieldKeys.length;
       } catch (delErr) {
-        console.error('[push-cron] Failed to purge expired subscriptions batch:', delErr && delErr.message ? delErr.message : delErr);
+        logEvent('error', '/api/push-cron', 'Failed to purge expired subscriptions batch', {
+          count: expiredFieldKeys.length,
+          error: delErr && delErr.message ? delErr.message : String(delErr)
+        });
         stats.errors += expiredFieldKeys.length;
       }
     }
   }
 
+  const durationMs = Date.now() - startedAt;
   if (stats.sent > 0 || stats.expiredRemoved > 0 || stats.errors > 0) {
-    console.log('[push-cron] sweep complete:', JSON.stringify(stats));
+    logEvent(stats.errors > 0 ? 'warn' : 'info', '/api/push-cron', 'Push cron sweep complete', {
+      stats,
+      durationMs
+    });
+  }
+  if (stats.errors > 0 && !opts.suppressAlerts) {
+    await notifyServerAlert('push-cron completed with errors', { stats, durationMs });
   }
 
   return { ok: true, status: 200, stats };
 }
 
 const pushCronHandler = async (req, res) => {
+  const requestId = getRequestId(req);
+  const startedAt = Date.now();
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
 
@@ -160,7 +188,10 @@ const pushCronHandler = async (req, res) => {
 
   // Fail closed in production if CRON_SECRET is missing
   if (isProduction && !cronSecret) {
-    console.error('[push-cron] Blocked: CRON_SECRET is not configured in production.');
+    logEvent('error', '/api/push-cron', 'Blocked: CRON_SECRET is not configured in production', {
+      requestId,
+      status: 503
+    });
     return res.status(503).json({ ok: false, error: 'CRON_SECRET is not configured in production' });
   }
 
@@ -172,12 +203,19 @@ const pushCronHandler = async (req, res) => {
       ? authHeader.slice(bearerPrefix.length).trim()
       : '';
     if (!providedToken || !safeTokenEqual(providedToken, cronSecret)) {
+      logEvent('warn', '/api/push-cron', 'Unauthorized cron attempt', { requestId, status: 401 });
       return res.status(401).json({ ok: false, error: 'Unauthorized' });
     }
   }
 
   const result = await runPushCronSweep({ windowMinutes: 15 });
   if (!result.ok) {
+    logEvent('error', '/api/push-cron', 'Cron request failed', {
+      requestId,
+      status: result.status || 500,
+      error: result.error,
+      durationMs: Date.now() - startedAt
+    });
     return res.status(result.status || 500).json({ ok: false, error: result.error });
   }
   return res.status(200).json({ ok: true, stats: result.stats });

@@ -692,3 +692,57 @@ function surahSearchInput(id, selected) {
     checkDueClassReminders({ source: 'focus' });
   });
 })();
+
+// ===== Client Global Runtime Error Capture (local diagnostic ring buffer) =====
+(function setupClientErrorCapture() {
+  const ERROR_LOG_KEY = 'tahfidh_client_errors_v1';
+  const MAX_ERRORS = 20;
+
+  function loadErrors() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ERROR_LOG_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function recordError(kind, message, meta) {
+    try {
+      const list = loadErrors();
+      list.unshift({
+        ts: new Date().toISOString(),
+        kind: kind,
+        page: (window.location && window.location.pathname) || '',
+        message: String(message || 'Unknown error').slice(0, 400),
+        source: meta && meta.source ? String(meta.source).slice(0, 200) : '',
+        line: meta && typeof meta.line === 'number' ? meta.line : null
+      });
+      if (list.length > MAX_ERRORS) list.length = MAX_ERRORS;
+      localStorage.setItem(ERROR_LOG_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  window.addEventListener('error', function (ev) {
+    const msg = (ev && ev.message) || (ev && ev.error && ev.error.message) || 'Script error';
+    recordError('error', msg, {
+      source: ev && ev.filename,
+      line: ev && ev.lineno
+    });
+    console.error('[TahfidhError]', msg);
+  });
+
+  window.addEventListener('unhandledrejection', function (ev) {
+    const reason = ev && ev.reason;
+    const msg = (reason && reason.message) ? reason.message : String(reason || 'Unhandled promise rejection');
+    recordError('unhandledrejection', msg, {});
+    console.error('[TahfidhUnhandledRejection]', msg);
+  });
+
+  window.TahfidhDiagnostics = {
+    getRecentErrors: loadErrors,
+    clearRecentErrors: function () {
+      try { localStorage.removeItem(ERROR_LOG_KEY); } catch (_) {}
+    }
+  };
+})();

@@ -179,7 +179,8 @@ test('push-cron dispatches in bounded concurrent batches, persists lastSentDate 
       nowDate: nowWed,
       windowMinutes: 15,
       batchConcurrency: 16,
-      webpush: mockWebPush
+      webpush: mockWebPush,
+      suppressAlerts: true
     });
 
     assert.equal(res.ok, true);
@@ -210,5 +211,88 @@ test('push-cron dispatches in bounded concurrent batches, persists lastSentDate 
     if (prevTok === undefined) delete process.env.KV_REST_API_TOKEN; else process.env.KV_REST_API_TOKEN = prevTok;
     if (prevPub === undefined) delete process.env.VAPID_PUBLIC_KEY; else process.env.VAPID_PUBLIC_KEY = prevPub;
     if (prevPriv === undefined) delete process.env.VAPID_PRIVATE_KEY; else process.env.VAPID_PRIVATE_KEY = prevPriv;
+  }
+});
+
+test('health endpoint returns readiness flags and supports ?deep=1 Redis ping (200 & 503)', async () => {
+  const health = require('../api/health');
+  const origFetch = global.fetch;
+  const prevUrl = process.env.KV_REST_API_URL;
+  const prevTok = process.env.KV_REST_API_TOKEN;
+  let pingShouldFail = false;
+
+  global.fetch = async (url, init) => {
+    if (String(url).startsWith('https://mock-upstash-health.test')) {
+      if (pingShouldFail) {
+        return { ok: false, status: 500, json: async () => ({ error: 'Redis down' }) };
+      }
+      const cmd = JSON.parse(init.body);
+      if (cmd[0] === 'PING') {
+        return { ok: true, status: 200, json: async () => ({ result: 'PONG' }) };
+      }
+    }
+    return origFetch(url, init);
+  };
+
+  try {
+    process.env.KV_REST_API_URL = 'https://mock-upstash-health.test';
+    process.env.KV_REST_API_TOKEN = 'mock-token';
+
+    const rBasic = createMockRes();
+    await health({ method: 'GET', query: {} }, rBasic);
+    assert.equal(rBasic.statusCode, 200);
+    assert.equal(rBasic.body.ok, true);
+    assert.equal(rBasic.body.checks.kvConfigured, true);
+
+    const rDeepOk = createMockRes();
+    await health({ method: 'GET', query: { deep: '1' } }, rDeepOk);
+    assert.equal(rDeepOk.statusCode, 200);
+    assert.equal(rDeepOk.body.checks.redis, 'ok');
+
+    pingShouldFail = true;
+    const rDeepFail = createMockRes();
+    await health({ method: 'GET', query: { deep: '1' } }, rDeepFail);
+    assert.equal(rDeepFail.statusCode, 503);
+    assert.equal(rDeepFail.body.ok, false);
+    assert.equal(rDeepFail.body.checks.redis, 'error');
+  } finally {
+    global.fetch = origFetch;
+    if (prevUrl === undefined) delete process.env.KV_REST_API_URL; else process.env.KV_REST_API_URL = prevUrl;
+    if (prevTok === undefined) delete process.env.KV_REST_API_TOKEN; else process.env.KV_REST_API_TOKEN = prevTok;
+  }
+});
+
+test('structured logger emits JSON and notifyServerAlert forwards to Telegram when configured', async () => {
+  const logger = require('../api/_logger');
+  const origFetch = global.fetch;
+  const prevBot = process.env.BOT_TOKEN;
+  const prevUser = process.env.USER_ID;
+  const sentCalls = [];
+
+  global.fetch = async (url, init) => {
+    if (String(url).startsWith('https://api.telegram.org/bot')) {
+      sentCalls.push({ url, body: JSON.parse(init.body) });
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+    return origFetch(url, init);
+  };
+
+  try {
+    const entry = logger.logEvent('info', '/api/test', 'structured test', { status: 200 });
+    assert.equal(entry.route, '/api/test');
+    assert.equal(entry.status, 200);
+    assert.ok(entry.ts);
+
+    process.env.BOT_TOKEN = '123:testbot';
+    process.env.USER_ID = '99999';
+    const alerted = await logger.notifyServerAlert('Test Cron Alert', { errors: 2 });
+    assert.equal(alerted, true);
+    assert.equal(sentCalls.length, 1);
+    assert.equal(sentCalls[0].body.chat_id, '99999');
+    assert.match(sentCalls[0].body.text, /Test Cron Alert/);
+  } finally {
+    global.fetch = origFetch;
+    if (prevBot === undefined) delete process.env.BOT_TOKEN; else process.env.BOT_TOKEN = prevBot;
+    if (prevUser === undefined) delete process.env.USER_ID; else process.env.USER_ID = prevUser;
   }
 });

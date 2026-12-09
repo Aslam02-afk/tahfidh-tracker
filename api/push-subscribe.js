@@ -2,6 +2,7 @@
 const crypto = require('crypto');
 const { upsertSubscription, removeSubscription } = require('./_push-store');
 const { enforceRateLimit } = require('./_ratelimit');
+const { getRequestId, logEvent } = require('./_logger');
 const {
   DEVICE_TOKEN_RE,
   parseAndValidateBody,
@@ -53,7 +54,12 @@ module.exports = async (req, res) => {
       }
       return res.status(200).json({ ok: true, removed: result.removed });
     } catch (err) {
-      console.error('[push-subscribe DELETE]', err.message);
+      logEvent('error', '/api/push-subscribe', 'Failed to remove push subscription', {
+        requestId: getRequestId(req),
+        method: 'DELETE',
+        status: 503,
+        error: err && err.message ? err.message : String(err)
+      });
       return res.status(503).json({ ok: false, error: 'Failed to remove subscription' });
     }
   }
@@ -119,7 +125,12 @@ module.exports = async (req, res) => {
     });
     return res.status(200).json({ ok: true, deviceToken });
   } catch (err) {
-    console.error('[push-subscribe POST]', err.message);
+    logEvent('error', '/api/push-subscribe', 'Failed to save push subscription', {
+      requestId: getRequestId(req),
+      method: 'POST',
+      status: 503,
+      error: err && err.message ? err.message : String(err)
+    });
     return res.status(503).json({ ok: false, error: 'Failed to save push subscription' });
   }
 };

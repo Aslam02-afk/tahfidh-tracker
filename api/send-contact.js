@@ -1,5 +1,6 @@
 // api/send-contact.js — Contact form delivery via Telegram with distributed Redis rate limiting & strict validation
 const { enforceRateLimit } = require('./_ratelimit');
+const { getRequestId, logEvent } = require('./_logger');
 const {
   parseAndValidateBody,
   validateRequiredString,
@@ -85,7 +86,11 @@ module.exports = async (req, res) => {
     if (!tgRes.ok || !data.ok) throw new Error(data.description || `Telegram HTTP ${tgRes.status}`);
     return res.status(200).json({ ok: true });
   } catch (err) {
-    console.error('[send-contact]', err.message);
+    logEvent('error', '/api/send-contact', 'Telegram delivery failed', {
+      requestId: getRequestId(req),
+      status: 502,
+      error: err && err.message ? err.message : String(err)
+    });
     return res.status(502).json({ ok: false, error: 'Failed to deliver message' });
   }
 };

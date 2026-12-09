@@ -6,6 +6,9 @@ on:
     - cron: '*/5 * * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   trigger-push-cron:
     runs-on: ubuntu-latest
@@ -34,3 +37,22 @@ jobs:
           if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
             exit 1
           fi
+
+      - name: Notify Telegram on failure (optional)
+        if: failure()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          USER_ID: ${{ secrets.USER_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$BOT_TOKEN" ] || [ -z "$USER_ID" ]; then
+            echo "BOT_TOKEN/USER_ID secrets not set in GitHub Actions — skipping Telegram alert."
+            exit 0
+          fi
+          RESP_PREVIEW=$(head -c 500 /tmp/cron_resp.json 2>/dev/null || echo "No response body")
+          TEXT="🚨 Tahfidh Tracker — push-cron GitHub Action failed
+Run: ${RUN_URL}
+Response: ${RESP_PREVIEW}"
+          curl -sS -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${USER_ID}" \
+            --data-urlencode "text=${TEXT}" > /dev/null || true
