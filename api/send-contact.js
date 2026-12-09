@@ -1,10 +1,11 @@
-// api/send-contact.js — Contact form delivery via Telegram with distributed Redis rate limiting
+// api/send-contact.js — Contact form delivery via Telegram with distributed Redis rate limiting & strict validation
 const { enforceRateLimit } = require('./_ratelimit');
-
-function cleanStr(val, maxLen) {
-  if (typeof val !== 'string') return '';
-  return val.trim().slice(0, maxLen);
-}
+const {
+  parseAndValidateBody,
+  validateRequiredString,
+  validateOptionalString,
+  validateEmail
+} = require('./_validate');
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
@@ -21,30 +22,26 @@ module.exports = async (req, res) => {
   });
   if (!allowed) return;
 
-  const { name, email, subject, message, timestamp } = req.body || {};
+  const body = parseAndValidateBody(req, res, {
+    allowedKeys: ['name', 'email', 'subject', 'message', 'timestamp'],
+    maxBytes: 8192
+  });
+  if (!body) return;
 
-  if (typeof message !== 'string' || !message.trim()) {
-    return res.status(400).json({ ok: false, error: 'Message is required' });
-  }
-  if (typeof email !== 'string') {
-    return res.status(400).json({ ok: false, error: 'Valid email is required' });
-  }
-  if ((name !== undefined && name !== null && typeof name !== 'string') ||
-    (subject !== undefined && subject !== null && typeof subject !== 'string') ||
-    (timestamp !== undefined && timestamp !== null && typeof timestamp !== 'string')) {
-    return res.status(400).json({ ok: false, error: 'Invalid input type' });
-  }
+  const emailCheck = validateEmail(body.email);
+  if (!emailCheck.ok) return res.status(400).json({ ok: false, error: emailCheck.error });
 
-  const trimmedEmail = cleanStr(email, 254);
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!trimmedEmail || !emailRegex.test(trimmedEmail)) {
-    return res.status(400).json({ ok: false, error: 'Valid email is required' });
-  }
+  const msgCheck = validateRequiredString(body.message, 'message', { minLen: 1, maxLen: 2000 });
+  if (!msgCheck.ok) return res.status(400).json({ ok: false, error: msgCheck.error });
 
-  const cleanMessage = cleanStr(message, 2000);
-  if (!cleanMessage) {
-    return res.status(400).json({ ok: false, error: 'Message is required' });
-  }
+  const nameCheck = validateOptionalString(body.name, 'name', 120);
+  if (!nameCheck.ok) return res.status(400).json({ ok: false, error: nameCheck.error });
+
+  const subjectCheck = validateOptionalString(body.subject, 'subject', 120);
+  if (!subjectCheck.ok) return res.status(400).json({ ok: false, error: subjectCheck.error });
+
+  const tsCheck = validateOptionalString(body.timestamp, 'timestamp', 100);
+  if (!tsCheck.ok) return res.status(400).json({ ok: false, error: tsCheck.error });
 
   const BOT_TOKEN = process.env.BOT_TOKEN;
   const USER_ID = process.env.USER_ID;
@@ -53,9 +50,9 @@ module.exports = async (req, res) => {
     return res.status(500).json({ ok: false, error: 'Server not configured' });
   }
 
-  const senderName = cleanStr(name, 120) || 'غير مذكور / Anonymous';
-  const topic = cleanStr(subject, 120) || 'عام / General';
-  const time = cleanStr(timestamp, 100) || new Date().toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' });
+  const senderName = nameCheck.value || 'غير مذكور / Anonymous';
+  const topic = subjectCheck.value || 'عام / General';
+  const time = tsCheck.value || new Date().toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' });
 
   const text = [
     '━━━━━━━━━━━━━━━━━━',
@@ -63,11 +60,11 @@ module.exports = async (req, res) => {
     '━━━━━━━━━━━━━━━━━━',
     '',
     `👤 الاسم: ${senderName}`,
-    `📧 البريد: ${trimmedEmail}`,
+    `📧 البريد: ${emailCheck.value}`,
     `📌 الموضوع: ${topic}`,
     '',
     '💬 الرسالة:',
-    cleanMessage,
+    msgCheck.value,
     '',
     `🕒 التاريخ: ${time}`,
     '',

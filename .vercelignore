@@ -1,0 +1,19 @@
+# Exclude unused reference/export Quran data & font files (~47.7 MB) from Vercel uploads & bundles
+kfgqpc_hafs_smart_data/*.csv
+kfgqpc_hafs_smart_data/*.html
+kfgqpc_hafs_smart_data/*.sql
+kfgqpc_hafs_smart_data/*.xlsx
+kfgqpc_hafs_smart_data/*.xml
+kfgqpc_hafs_smart_data/read.me
+kfgqpc_hafs_smart_font/*.pdf
+kfgqpc_hafs_smart_font/*.docx
+
+# Never upload local secrets, tests, or repo metadata
+.env
+.env.local
+.env.*.local
+.git
+.github
+tests
+scratch
+node_modules

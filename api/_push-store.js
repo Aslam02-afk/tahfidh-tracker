@@ -167,22 +167,45 @@ async function upsertSubscription(entry) {
  * Atomically marks a single subscription's lastSentDate without touching any other field.
  */
 async function markSubscriptionSent(entry, sentDateStr) {
-  const fieldKey = entry._fieldKey || makeSubscriptionFieldKey(entry.endpoint, entry.classId);
-  const nextRecord = Object.assign({}, entry, {
-    lastSentDate: sentDateStr,
-    updatedAt: new Date().toISOString()
-  });
-  delete nextRecord._fieldKey;
+  return markSubscriptionsSentBatch([{ entry, sentDateStr }]);
+}
+
+/**
+ * Atomically marks a batch of subscriptions' lastSentDate in a single Redis HSET command.
+ */
+async function markSubscriptionsSentBatch(items) {
+  if (!Array.isArray(items) || !items.length) return 0;
+  const nowIso = new Date().toISOString();
+  const pairs = [];
+
+  for (const item of items) {
+    if (!item || !item.entry) continue;
+    const entry = item.entry;
+    const fieldKey = entry._fieldKey || makeSubscriptionFieldKey(entry.endpoint, entry.classId);
+    const nextRecord = Object.assign({}, entry, {
+      lastSentDate: item.sentDateStr,
+      updatedAt: nowIso
+    });
+    delete nextRecord._fieldKey;
+    pairs.push([fieldKey, nextRecord]);
+  }
+  if (!pairs.length) return 0;
 
   if (getKvConfig()) {
-    await execRedisCommand(['HSET', HASH_KEY, fieldKey, JSON.stringify(nextRecord)]);
-    return fieldKey;
+    const cmd = ['HSET', HASH_KEY];
+    for (const [fieldKey, record] of pairs) {
+      cmd.push(fieldKey, JSON.stringify(record));
+    }
+    await execRedisCommand(cmd);
+    return pairs.length;
   }
 
   const map = loadLocalMap();
-  map[fieldKey] = nextRecord;
+  for (const [fieldKey, record] of pairs) {
+    map[fieldKey] = record;
+  }
   saveLocalMap(map);
-  return fieldKey;
+  return pairs.length;
 }
 
 /**
@@ -190,15 +213,33 @@ async function markSubscriptionSent(entry, sentDateStr) {
  */
 async function removeSubscriptionByFieldKey(fieldKey) {
   if (!fieldKey) return 0;
+  return removeSubscriptionsByFieldKeys([fieldKey]);
+}
+
+/**
+ * Atomically removes multiple expired/revoked subscriptions in a single Redis HDEL command.
+ */
+async function removeSubscriptionsByFieldKeys(fieldKeys) {
+  const cleanKeys = Array.from(new Set(
+    (Array.isArray(fieldKeys) ? fieldKeys : []).filter(k => typeof k === 'string' && k.length > 0)
+  ));
+  if (!cleanKeys.length) return 0;
+
   if (getKvConfig()) {
-    const removed = await execRedisCommand(['HDEL', HASH_KEY, fieldKey]);
+    const removed = await execRedisCommand(['HDEL', HASH_KEY, ...cleanKeys]);
     return Number(removed) || 0;
   }
+
   const map = loadLocalMap();
-  if (!(fieldKey in map)) return 0;
-  delete map[fieldKey];
-  saveLocalMap(map);
-  return 1;
+  let removed = 0;
+  for (const fieldKey of cleanKeys) {
+    if (fieldKey in map) {
+      delete map[fieldKey];
+      removed++;
+    }
+  }
+  if (removed > 0) saveLocalMap(map);
+  return removed;
 }
 
 /**
@@ -356,7 +397,9 @@ module.exports = {
   getSubscription,
   upsertSubscription,
   markSubscriptionSent,
+  markSubscriptionsSentBatch,
   removeSubscriptionByFieldKey,
+  removeSubscriptionsByFieldKeys,
   removeSubscription,
   getZonedNow,
   shouldSendClassReminder,

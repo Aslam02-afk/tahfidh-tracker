@@ -76,8 +76,6 @@ app.all('/api/push-cron', pushCronHandler);
 
 // ── Serve static PWA assets (explicit allowlist only — never serve root/server files) ──
 const LONG_CACHE_DIRS = new Set([
-  'kfgqpc_hafs_smart_data',
-  'kfgqpc_hafs_smart_font',
   'icons',
   'assets_icons',
   'themes',
@@ -90,8 +88,6 @@ const PUBLIC_ASSET_DIRS = [
   'assets_icons',
   'themes',
   'screenshots',
-  'kfgqpc_hafs_smart_data',
-  'kfgqpc_hafs_smart_font',
 ];
 
 for (const dir of PUBLIC_ASSET_DIRS) {
@@ -103,6 +99,17 @@ for (const dir of PUBLIC_ASSET_DIRS) {
   }
   app.use(`/${dir}`, express.static(path.join(__dirname, dir), staticOpts));
 }
+
+// Serve only the two runtime Quran data & font files (never expose unused .pdf/.docx/.sql/.csv/.xml files)
+app.get('/kfgqpc_hafs_smart_data/hafs_smart_v8.json', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+  res.sendFile('kfgqpc_hafs_smart_data/hafs_smart_v8.json', { root: __dirname });
+});
+
+app.get('/kfgqpc_hafs_smart_font/HafsSmart_08.ttf', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
+  res.sendFile('kfgqpc_hafs_smart_font/HafsSmart_08.ttf', { root: __dirname });
+});
 
 app.get('/manifest.json', (req, res) => {
   res.sendFile('manifest.json', { root: __dirname });

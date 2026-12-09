@@ -1,5 +1,10 @@
-// api/send-rating.js — App rating delivery via Telegram with distributed Redis rate limiting
+// api/send-rating.js — App rating delivery via Telegram with distributed Redis rate limiting & strict validation
 const { enforceRateLimit } = require('./_ratelimit');
+const {
+  parseAndValidateBody,
+  validateInteger,
+  validateOptionalString
+} = require('./_validate');
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
@@ -16,18 +21,20 @@ module.exports = async (req, res) => {
   });
   if (!allowed) return;
 
-  const { rating, comment, timestamp } = req.body || {};
-  const num = Number(rating);
-  if (!Number.isInteger(num) || num < 1 || num > 5) {
-    return res.status(400).json({ ok: false, error: 'rating must be an integer 1–5' });
-  }
+  const body = parseAndValidateBody(req, res, {
+    allowedKeys: ['rating', 'comment', 'timestamp'],
+    maxBytes: 4096
+  });
+  if (!body) return;
 
-  if (comment !== undefined && comment !== null && typeof comment !== 'string') {
-    return res.status(400).json({ ok: false, error: 'comment must be a string' });
-  }
-  if (timestamp !== undefined && timestamp !== null && typeof timestamp !== 'string') {
-    return res.status(400).json({ ok: false, error: 'timestamp must be a string' });
-  }
+  const ratingCheck = validateInteger(body.rating, 'rating', { min: 1, max: 5 });
+  if (!ratingCheck.ok) return res.status(400).json({ ok: false, error: ratingCheck.error });
+
+  const commentCheck = validateOptionalString(body.comment, 'comment', 1500);
+  if (!commentCheck.ok) return res.status(400).json({ ok: false, error: commentCheck.error });
+
+  const tsCheck = validateOptionalString(body.timestamp, 'timestamp', 100);
+  if (!tsCheck.ok) return res.status(400).json({ ok: false, error: tsCheck.error });
 
   const BOT_TOKEN = process.env.BOT_TOKEN;
   const USER_ID   = process.env.USER_ID;
@@ -36,16 +43,16 @@ module.exports = async (req, res) => {
     return res.status(500).json({ ok: false, error: 'Server not configured' });
   }
 
-  const stars    = '⭐'.repeat(num);
-  const feedback = (typeof comment === 'string' && comment.trim()) ? comment.trim().slice(0, 1500) : 'No comment';
-  const time     = (typeof timestamp === 'string' && timestamp.trim()) ? timestamp.trim().slice(0, 100) : new Date().toISOString();
+  const stars    = '⭐'.repeat(ratingCheck.value);
+  const feedback = commentCheck.value || 'No comment';
+  const time     = tsCheck.value || new Date().toISOString();
 
   const text = [
     '━━━━━━━━━━━━━━━━━━',
     '⭐ Tahfidh Tracker – New Rating',
     '━━━━━━━━━━━━━━━━━━',
     '',
-    `📊 Rating: ${num} / 5  ${stars}`,
+    `📊 Rating: ${ratingCheck.value} / 5  ${stars}`,
     `💬 Feedback:\n${feedback}`,
     '',
     `🕒 Time: ${time}`,
