@@ -1,24 +1,5 @@
-const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX_REQS = 15;
-const rateBuckets = new Map();
-
-function isRateLimited(req) {
-  const now = Date.now();
-  const fwd = req.headers?.['x-forwarded-for'];
-  const ip = (typeof fwd === 'string' && fwd.split(',')[0].trim()) || req.socket?.remoteAddress || 'unknown';
-  if (rateBuckets.size > 1000) {
-    for (const [k, entry] of rateBuckets) {
-      if (now >= entry.resetAt) rateBuckets.delete(k);
-    }
-  }
-  let entry = rateBuckets.get(ip);
-  if (!entry || now >= entry.resetAt) {
-    entry = { count: 0, resetAt: now + RATE_WINDOW_MS };
-    rateBuckets.set(ip, entry);
-  }
-  entry.count += 1;
-  return entry.count > RATE_MAX_REQS;
-}
+// api/send-contact.js — Contact form delivery via Telegram with distributed Redis rate limiting
+const { enforceRateLimit } = require('./_ratelimit');
 
 function cleanStr(val, maxLen) {
   if (typeof val !== 'string') return '';
@@ -27,14 +8,18 @@ function cleanStr(val, maxLen) {
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
 
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
 
-  if (isRateLimited(req)) {
-    return res.status(429).json({ ok: false, error: 'Too many requests, please try again later' });
-  }
+  const allowed = await enforceRateLimit(req, res, {
+    bucket: 'send-contact',
+    limit: 10,
+    windowSeconds: 600
+  });
+  if (!allowed) return;
 
   const { name, email, subject, message, timestamp } = req.body || {};
 
@@ -107,4 +92,3 @@ module.exports = async (req, res) => {
     return res.status(502).json({ ok: false, error: 'Failed to deliver message' });
   }
 };
-

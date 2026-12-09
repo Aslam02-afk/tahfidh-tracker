@@ -1,103 +1,256 @@
-// api/_push-store.js — Shared Web Push storage & strict timezone suppression engine
-const fs   = require('fs');
-const path = require('path');
+// api/_push-store.js — Shared Web Push storage (Atomic Upstash Redis Hash) & strict timezone suppression engine
+const crypto = require('crypto');
+const fs     = require('fs');
+const path   = require('path');
 
-const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const STORE_KEY = 'tahfidh_push_subscriptions_v1';
-const LOCAL_FILE = path.join(process.env.TMPDIR || process.env.TEMP || '/tmp', 'tahfidh_push_subscriptions.json');
+const DAY_KEYS   = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const HASH_KEY   = 'tahfidh_push_subs_hash_v2';
+const LOCAL_FILE = path.join(process.env.TMPDIR || process.env.TEMP || '/tmp', 'tahfidh_push_subs_hash_v2.json');
 
-// ── Storage backend: Upstash Redis / Vercel KV when configured, local JSON fallback otherwise ──
+// ── Storage backend: Upstash Redis / Vercel KV REST API (atomic Hash), local JSON map fallback otherwise ──
 function getKvConfig() {
   const url   = process.env.KV_REST_API_URL   || process.env.UPSTASH_REDIS_REST_URL   || '';
   const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
   return (url && token) ? { url: url.replace(/\/+$/, ''), token } : null;
 }
 
-async function loadSubscriptions() {
+async function execRedisCommand(command, timeoutMs = 6000) {
   const kv = getKvConfig();
-  if (kv) {
-    try {
-      const res = await fetch(`${kv.url}/get/${encodeURIComponent(STORE_KEY)}`, {
-        headers: { Authorization: `Bearer ${kv.token}` },
-        signal: AbortSignal.timeout(6000)
-      });
-      const json = await res.json();
-      if (json && typeof json.result === 'string') {
-        let parsed = JSON.parse(json.result);
-        // Handle legacy double-JSON-encoded values cleanly
-        if (typeof parsed === 'string') {
-          parsed = JSON.parse(parsed);
-        }
-        return Array.isArray(parsed) ? parsed : [];
+  if (!kv) {
+    throw new Error('Upstash Redis / Vercel KV is not configured');
+  }
+  const res = await fetch(kv.url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${kv.token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(command),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg = (json && json.error) ? json.error : `Redis HTTP ${res.status}`;
+    throw new Error(msg);
+  }
+  if (json && json.error) {
+    throw new Error(String(json.error));
+  }
+  return json ? json.result : null;
+}
+
+function makeSubscriptionFieldKey(endpoint, classId) {
+  const endpointHash = crypto
+    .createHash('sha256')
+    .update(String(endpoint || ''))
+    .digest('hex');
+  return `${endpointHash}:${String(classId || '')}`;
+}
+
+function safeTokenEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+// ── Local file map fallback (dev / persistent non-Redis hosts) ──────────────
+function loadLocalMap() {
+  if (!fs.existsSync(LOCAL_FILE)) return {};
+  const raw = fs.readFileSync(LOCAL_FILE, 'utf8');
+  const parsed = JSON.parse(raw);
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    return parsed;
+  }
+  return {};
+}
+
+function saveLocalMap(map) {
+  const clean = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+  const tmpFile = `${LOCAL_FILE}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(clean, null, 2), 'utf8');
+  fs.renameSync(tmpFile, LOCAL_FILE);
+}
+
+function parseEntryJson(rawVal, fieldKey) {
+  if (typeof rawVal !== 'string' || !rawVal) return null;
+  try {
+    let parsed = JSON.parse(rawVal);
+    if (typeof parsed === 'string') parsed = JSON.parse(parsed);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return Object.assign({}, parsed, { _fieldKey: fieldKey });
+    }
+  } catch (err) {
+    console.warn('[push-store] Skipping corrupt entry for field', fieldKey, err.message);
+  }
+  return null;
+}
+
+/**
+ * Loads all push subscriptions from the Redis Hash (or local map fallback).
+ * IMPORTANT: Throws on Redis read failure so callers never treat a transient
+ * timeout as an empty dataset and accidentally overwrite stored subscriptions.
+ */
+async function loadSubscriptions() {
+  if (getKvConfig()) {
+    const result = await execRedisCommand(['HGETALL', HASH_KEY]);
+    const list = [];
+    if (Array.isArray(result)) {
+      for (let i = 0; i + 1 < result.length; i += 2) {
+        const fieldKey = result[i];
+        const parsed = parseEntryJson(result[i + 1], fieldKey);
+        if (parsed) list.push(parsed);
       }
-      return [];
-    } catch (err) {
-      console.error('[push-store] KV load error:', err.message);
-      return [];
+    } else if (result && typeof result === 'object') {
+      for (const [fieldKey, val] of Object.entries(result)) {
+        const parsed = parseEntryJson(val, fieldKey);
+        if (parsed) list.push(parsed);
+      }
+    }
+    return list;
+  }
+
+  const map = loadLocalMap();
+  return Object.entries(map)
+    .filter(([, v]) => v && typeof v === 'object')
+    .map(([fieldKey, v]) => Object.assign({}, v, { _fieldKey: fieldKey }));
+}
+
+async function getSubscription(endpoint, classId) {
+  const fieldKey = makeSubscriptionFieldKey(endpoint, classId);
+  if (getKvConfig()) {
+    const raw = await execRedisCommand(['HGET', HASH_KEY, fieldKey]);
+    return raw ? parseEntryJson(raw, fieldKey) : null;
+  }
+  const map = loadLocalMap();
+  const entry = map[fieldKey];
+  return entry ? Object.assign({}, entry, { _fieldKey: fieldKey }) : null;
+}
+
+/**
+ * Atomically inserts or updates a single subscription field in the Redis Hash.
+ * Never reads or rewrites other users' subscriptions.
+ */
+async function upsertSubscription(entry) {
+  const fieldKey = makeSubscriptionFieldKey(entry.endpoint, entry.classId);
+  const existing = await getSubscription(entry.endpoint, entry.classId);
+  const nowIso = new Date().toISOString();
+
+  const scheduleChanged = existing
+    ? (existing.reminderTime !== entry.reminderTime || existing.timezone !== entry.timezone)
+    : false;
+
+  const cleanExisting = existing ? Object.assign({}, existing) : {};
+  delete cleanExisting._fieldKey;
+
+  const nextRecord = Object.assign({}, cleanExisting, entry, {
+    deviceToken: entry.deviceToken || cleanExisting.deviceToken || '',
+    lastSentDate: scheduleChanged ? null : (cleanExisting.lastSentDate || null),
+    createdAt: cleanExisting.createdAt || nowIso,
+    updatedAt: nowIso
+  });
+  delete nextRecord._fieldKey;
+
+  if (getKvConfig()) {
+    await execRedisCommand(['HSET', HASH_KEY, fieldKey, JSON.stringify(nextRecord)]);
+    return fieldKey;
+  }
+
+  const map = loadLocalMap();
+  map[fieldKey] = nextRecord;
+  saveLocalMap(map);
+  return fieldKey;
+}
+
+/**
+ * Atomically marks a single subscription's lastSentDate without touching any other field.
+ */
+async function markSubscriptionSent(entry, sentDateStr) {
+  const fieldKey = entry._fieldKey || makeSubscriptionFieldKey(entry.endpoint, entry.classId);
+  const nextRecord = Object.assign({}, entry, {
+    lastSentDate: sentDateStr,
+    updatedAt: new Date().toISOString()
+  });
+  delete nextRecord._fieldKey;
+
+  if (getKvConfig()) {
+    await execRedisCommand(['HSET', HASH_KEY, fieldKey, JSON.stringify(nextRecord)]);
+    return fieldKey;
+  }
+
+  const map = loadLocalMap();
+  map[fieldKey] = nextRecord;
+  saveLocalMap(map);
+  return fieldKey;
+}
+
+/**
+ * Removes a single expired/revoked subscription directly by field key (used by push-cron on 404/410).
+ */
+async function removeSubscriptionByFieldKey(fieldKey) {
+  if (!fieldKey) return 0;
+  if (getKvConfig()) {
+    const removed = await execRedisCommand(['HDEL', HASH_KEY, fieldKey]);
+    return Number(removed) || 0;
+  }
+  const map = loadLocalMap();
+  if (!(fieldKey in map)) return 0;
+  delete map[fieldKey];
+  saveLocalMap(map);
+  return 1;
+}
+
+/**
+ * Removes a subscription only if the caller presents the matching per-device ownership token.
+ */
+async function removeSubscription(endpoint, classId, deviceToken) {
+  if (!deviceToken || typeof deviceToken !== 'string') {
+    return { ok: false, forbidden: true, removed: 0 };
+  }
+
+  if (classId) {
+    const fieldKey = makeSubscriptionFieldKey(endpoint, classId);
+    const existing = await getSubscription(endpoint, classId);
+    if (!existing) {
+      return { ok: true, forbidden: false, removed: 0 };
+    }
+    if (!existing.deviceToken || !safeTokenEqual(existing.deviceToken, deviceToken)) {
+      return { ok: false, forbidden: true, removed: 0 };
+    }
+    const removed = await removeSubscriptionByFieldKey(fieldKey);
+    return { ok: true, forbidden: false, removed };
+  }
+
+  // Fallback when classId is omitted: only remove fields belonging to BOTH endpoint AND deviceToken
+  const all = await loadSubscriptions();
+  const matchingEndpoint = all.filter(x => x.endpoint === endpoint);
+  if (!matchingEndpoint.length) {
+    return { ok: true, forbidden: false, removed: 0 };
+  }
+  const authorizedKeys = matchingEndpoint
+    .filter(x => x.deviceToken && safeTokenEqual(x.deviceToken, deviceToken))
+    .map(x => x._fieldKey || makeSubscriptionFieldKey(x.endpoint, x.classId));
+
+  if (!authorizedKeys.length) {
+    return { ok: false, forbidden: true, removed: 0 };
+  }
+
+  if (getKvConfig()) {
+    const removed = await execRedisCommand(['HDEL', HASH_KEY, ...authorizedKeys]);
+    return { ok: true, forbidden: false, removed: Number(removed) || 0 };
+  }
+
+  const map = loadLocalMap();
+  let removed = 0;
+  for (const k of authorizedKeys) {
+    if (k in map) {
+      delete map[k];
+      removed++;
     }
   }
-  try {
-    if (!fs.existsSync(LOCAL_FILE)) return [];
-    const parsed = JSON.parse(fs.readFileSync(LOCAL_FILE, 'utf8'));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-async function saveSubscriptions(list) {
-  const clean = Array.isArray(list) ? list : [];
-  const kv = getKvConfig();
-  if (kv) {
-    const res = await fetch(`${kv.url}/set/${encodeURIComponent(STORE_KEY)}`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${kv.token}`,
-        'Content-Type': 'text/plain; charset=utf-8'
-      },
-      body: JSON.stringify(clean),
-      signal: AbortSignal.timeout(6000)
-    });
-    if (!res.ok) throw new Error(`KV save HTTP ${res.status}`);
-    return;
-  }
-  fs.writeFileSync(LOCAL_FILE, JSON.stringify(clean, null, 2), 'utf8');
-}
-
-async function upsertSubscription(entry) {
-  const list = await loadSubscriptions();
-  const idx = list.findIndex(x => x.endpoint === entry.endpoint && x.classId === entry.classId);
-  if (idx >= 0) {
-    const existing = list[idx];
-    const scheduleChanged =
-      existing.reminderTime !== entry.reminderTime ||
-      existing.timezone !== entry.timezone;
-    list[idx] = Object.assign({}, existing, entry, {
-      lastSentDate: scheduleChanged ? null : (existing.lastSentDate || null),
-      updatedAt: new Date().toISOString()
-    });
-  } else {
-    list.push(Object.assign({}, entry, {
-      lastSentDate: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    }));
-  }
-  await saveSubscriptions(list);
-  return list.length;
-}
-
-async function removeSubscription(endpoint, classId) {
-  const list = await loadSubscriptions();
-  const next = list.filter(x => {
-    if (x.endpoint !== endpoint) return true;
-    if (classId && x.classId !== classId) return true;
-    return false;
-  });
-  if (next.length !== list.length) {
-    await saveSubscriptions(next);
-  }
-  return list.length - next.length;
+  if (removed > 0) saveLocalMap(map);
+  return { ok: true, forbidden: false, removed };
 }
 
 // ── Timezone-aware suppression & schedule matcher ───────────────────────────
@@ -105,7 +258,6 @@ function getZonedNow(timezone, nowDate) {
   const d = nowDate ? new Date(nowDate) : new Date();
   let tz = timezone || 'UTC';
   try {
-    // Validate timezone
     new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(d);
   } catch {
     tz = 'UTC';
@@ -195,9 +347,16 @@ function getVapidConfig() {
 }
 
 module.exports = {
+  HASH_KEY,
+  getKvConfig,
+  execRedisCommand,
+  makeSubscriptionFieldKey,
+  safeTokenEqual,
   loadSubscriptions,
-  saveSubscriptions,
+  getSubscription,
   upsertSubscription,
+  markSubscriptionSent,
+  removeSubscriptionByFieldKey,
   removeSubscription,
   getZonedNow,
   shouldSendClassReminder,

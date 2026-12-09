@@ -313,13 +313,38 @@
     return { configured: true, subscription: sub };
   }
 
+  const PUSH_DEVICE_TOKEN_KEY = 'tahfidh_push_device_token_v1';
+
+  function getOrCreatePushDeviceToken() {
+    try {
+      const existing = localStorage.getItem(PUSH_DEVICE_TOKEN_KEY);
+      if (existing && /^[A-Za-z0-9_-]{16,128}$/.test(existing)) {
+        return existing;
+      }
+      let token = '';
+      if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+        const bytes = new Uint8Array(24);
+        window.crypto.getRandomValues(bytes);
+        token = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      } else {
+        token = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 40);
+      }
+      localStorage.setItem(PUSH_DEVICE_TOKEN_KEY, token);
+      return token;
+    } catch (_) {
+      return '';
+    }
+  }
+
   async function syncPushScheduleToServer(subscription) {
     halaqah = getHalaqahById(classId) || halaqah;
+    const deviceToken = getOrCreatePushDeviceToken();
     const res = await fetch('/api/push-subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         subscription: subscription.toJSON ? subscription.toJSON() : subscription,
+        deviceToken:  deviceToken,
         classId:      halaqah.id,
         className:    halaqah.name,
         reminderTime: halaqah.reminderTime || '16:00',
@@ -332,6 +357,9 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
       throw new Error(data.error || 'Failed to register push subscription');
+    }
+    if (data.deviceToken && /^[A-Za-z0-9_-]{16,128}$/.test(data.deviceToken)) {
+      try { localStorage.setItem(PUSH_DEVICE_TOKEN_KEY, data.deviceToken); } catch (_) {}
     }
     return data;
   }
@@ -398,7 +426,11 @@
             await fetch('/api/push-subscribe', {
               method: 'DELETE',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ endpoint: sub.endpoint, classId })
+              body: JSON.stringify({
+                endpoint: sub.endpoint,
+                classId,
+                deviceToken: getOrCreatePushDeviceToken()
+              })
             }).catch(err => console.warn('[TahfidhNotify] Failed to delete push subscription:', err));
           }
         }

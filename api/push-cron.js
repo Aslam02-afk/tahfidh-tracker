@@ -1,11 +1,13 @@
 // api/push-cron.js — Scheduled endpoint that triggers class-time Web Push reminders
 // Strictly suppresses notifications on configured Weekend Days & Holiday Ranges,
-// and automatically cleans up expired (404/410) push subscriptions.
+// uses atomic per-subscription Redis Hash updates, and fails closed if CRON_SECRET is missing in production.
 const {
   loadSubscriptions,
-  saveSubscriptions,
+  markSubscriptionSent,
+  removeSubscriptionByFieldKey,
   shouldSendClassReminder,
-  getVapidConfig
+  getVapidConfig,
+  safeTokenEqual
 } = require('./_push-store');
 
 async function runPushCronSweep(options) {
@@ -29,9 +31,15 @@ async function runPushCronSweep(options) {
 
   webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
 
-  const list = await loadSubscriptions();
-  const now  = opts.nowDate ? new Date(opts.nowDate) : new Date();
-  const kept = [];
+  let list;
+  try {
+    list = await loadSubscriptions();
+  } catch (err) {
+    console.error('[push-cron] Failed to load subscriptions (aborting sweep safely):', err && err.message ? err.message : err);
+    return { ok: false, status: 503, error: 'Push subscription storage temporarily unavailable' };
+  }
+
+  const now = opts.nowDate ? new Date(opts.nowDate) : new Date();
   const stats = {
     checked: list.length,
     sent: 0,
@@ -50,7 +58,6 @@ async function runPushCronSweep(options) {
       else if (decision.reason === 'holiday') stats.suppressedHoliday++;
       else if (decision.reason === 'already_sent') stats.skippedAlreadySent++;
       else stats.skippedTime++;
-      kept.push(entry);
       continue;
     }
 
@@ -64,24 +71,24 @@ async function runPushCronSweep(options) {
 
     try {
       await webpush.sendNotification(entry.subscription, payload);
-      entry.lastSentDate = decision.zoned.dateStr;
-      kept.push(entry);
+      await markSubscriptionSent(entry, decision.zoned.dateStr);
       stats.sent++;
     } catch (err) {
       const code = err && err.statusCode;
       if (code === 404 || code === 410) {
-        // Subscription expired or revoked — remove cleanly
-        stats.expiredRemoved++;
+        // Subscription expired or revoked — remove only this field atomically
+        try {
+          await removeSubscriptionByFieldKey(entry._fieldKey);
+          stats.expiredRemoved++;
+        } catch (delErr) {
+          console.error('[push-cron] Failed to delete expired subscription:', delErr.message);
+          stats.errors++;
+        }
       } else {
-        console.error('[push-cron] send failed:', err.message);
-        kept.push(entry);
+        console.error('[push-cron] send failed:', err && err.message ? err.message : err);
         stats.errors++;
       }
     }
-  }
-
-  if (stats.sent > 0 || stats.expiredRemoved > 0) {
-    await saveSubscriptions(kept);
   }
 
   if (stats.sent > 0 || stats.expiredRemoved > 0 || stats.errors > 0) {
@@ -93,17 +100,29 @@ async function runPushCronSweep(options) {
 
 const pushCronHandler = async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
 
   if (req.method !== 'GET' && req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
 
-  // Optional CRON_SECRET guard for production cron jobs
+  const isProduction = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
   const cronSecret = (process.env.CRON_SECRET || '').trim();
+
+  // Fail closed in production if CRON_SECRET is missing
+  if (isProduction && !cronSecret) {
+    console.error('[push-cron] Blocked: CRON_SECRET is not configured in production.');
+    return res.status(503).json({ ok: false, error: 'CRON_SECRET is not configured in production' });
+  }
+
+  // Strictly require Authorization: Bearer <CRON_SECRET> (no query-string secret support)
   if (cronSecret) {
-    const authHeader = req.headers.authorization || '';
-    const queryToken = req.query && req.query.secret ? String(req.query.secret) : '';
-    if (authHeader !== `Bearer ${cronSecret}` && queryToken !== cronSecret) {
+    const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization.trim() : '';
+    const bearerPrefix = 'Bearer ';
+    const providedToken = authHeader.startsWith(bearerPrefix)
+      ? authHeader.slice(bearerPrefix.length).trim()
+      : '';
+    if (!providedToken || !safeTokenEqual(providedToken, cronSecret)) {
       return res.status(401).json({ ok: false, error: 'Unauthorized' });
     }
   }
