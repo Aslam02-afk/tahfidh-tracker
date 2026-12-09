@@ -23,7 +23,11 @@ async function loadSubscriptions() {
       });
       const json = await res.json();
       if (json && typeof json.result === 'string') {
-        const parsed = JSON.parse(json.result);
+        let parsed = JSON.parse(json.result);
+        // Handle legacy double-JSON-encoded values cleanly
+        if (typeof parsed === 'string') {
+          parsed = JSON.parse(parsed);
+        }
         return Array.isArray(parsed) ? parsed : [];
       }
       return [];
@@ -49,9 +53,9 @@ async function saveSubscriptions(list) {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${kv.token}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'text/plain; charset=utf-8'
       },
-      body: JSON.stringify(JSON.stringify(clean)),
+      body: JSON.stringify(clean),
       signal: AbortSignal.timeout(6000)
     });
     if (!res.ok) throw new Error(`KV save HTTP ${res.status}`);
@@ -64,9 +68,20 @@ async function upsertSubscription(entry) {
   const list = await loadSubscriptions();
   const idx = list.findIndex(x => x.endpoint === entry.endpoint && x.classId === entry.classId);
   if (idx >= 0) {
-    list[idx] = Object.assign({}, list[idx], entry, { updatedAt: new Date().toISOString() });
+    const existing = list[idx];
+    const scheduleChanged =
+      existing.reminderTime !== entry.reminderTime ||
+      existing.timezone !== entry.timezone;
+    list[idx] = Object.assign({}, existing, entry, {
+      lastSentDate: scheduleChanged ? null : (existing.lastSentDate || null),
+      updatedAt: new Date().toISOString()
+    });
   } else {
-    list.push(Object.assign({}, entry, { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }));
+    list.push(Object.assign({}, entry, {
+      lastSentDate: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    }));
   }
   await saveSubscriptions(list);
   return list.length;
@@ -102,20 +117,25 @@ function getZonedNow(timezone, nowDate) {
   });
   const parts = {};
   fmt.formatToParts(d).forEach(p => { parts[p.type] = p.value; });
-  const hh = parts.hour === '24' ? '00' : parts.hour;
+  const rawHour = parts.hour === '24' ? '00' : String(parts.hour || '00');
+  const hh = rawHour.padStart(2, '0');
+  const mm = String(parts.minute || '00').padStart(2, '0');
+  const month = String(parts.month || '01').padStart(2, '0');
+  const day = String(parts.day || '01').padStart(2, '0');
+  const weekdayClean = String(parts.weekday || '').replace(/\.$/, '').slice(0, 3);
   const weekdayMap = { Sun: 'sun', Mon: 'mon', Tue: 'tue', Wed: 'wed', Thu: 'thu', Fri: 'fri', Sat: 'sat' };
-  const dateStr = `${parts.year}-${parts.month}-${parts.day}`;
-  const minutes = Number(hh) * 60 + Number(parts.minute);
+  const dateStr = `${parts.year}-${month}-${day}`;
+  const minutes = Number(hh) * 60 + Number(mm);
   return {
     dateStr,
-    timeStr: `${hh}:${parts.minute}`,
+    timeStr: `${hh}:${mm}`,
     minutes,
-    dayKey: weekdayMap[parts.weekday] || DAY_KEYS[d.getUTCDay()]
+    dayKey: weekdayMap[weekdayClean] || DAY_KEYS[d.getUTCDay()]
   };
 }
 
 function parseHHMM(hhmm) {
-  const m = /^(\d{2}):(\d{2})$/.exec(String(hhmm || ''));
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
   if (!m) return null;
   const h = Number(m[1]);
   const min = Number(m[2]);
@@ -127,7 +147,7 @@ function parseHHMM(hhmm) {
  * Strictly decides whether a class-time notification should be sent right now.
  * Suppresses on configured Weekend Days and inside any active Holiday Range.
  */
-function shouldSendClassReminder(entry, nowDate, windowMinutes = 5) {
+function shouldSendClassReminder(entry, nowDate, windowMinutes = 15) {
   const zoned = getZonedNow(entry.timezone, nowDate);
 
   // 1. Suppress on configured Weekend Days

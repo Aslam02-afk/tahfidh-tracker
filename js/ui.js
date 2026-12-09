@@ -209,7 +209,10 @@ function surahSearchInput(id, selected) {
 
 // ===== Auto-update: reload once when a new service worker takes control =====
 (function setupAutoUpdate() {
-  if (!('serviceWorker' in navigator)) return;
+  if (!('serviceWorker' in navigator)) {
+    console.warn('[SW] Service workers are not supported in this browser/context.');
+    return;
+  }
   const hadController = !!navigator.serviceWorker.controller;
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', function () {
@@ -217,10 +220,475 @@ function surahSearchInput(id, selected) {
     reloaded = true;
     location.reload();
   });
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
-    reg.update().catch(function () {});
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') reg.update().catch(function () {});
+  window.__swRegistrationPromise = navigator.serviceWorker
+    .register('sw.js', { updateViaCache: 'none' })
+    .then(function (reg) {
+      reg.update().catch(function () {});
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') reg.update().catch(function () {});
+      });
+      return reg;
+    })
+    .catch(function (err) {
+      console.warn('[SW] Service worker registration failed:', err && err.message ? err.message : err);
+      return null;
     });
-  }).catch(function () {});
+})();
+
+// ===== Unified Notification Delivery & Daily Class Reminder Scheduler =====
+(function setupNotifications() {
+  const LOCAL_SENT_KEY = 'tahfidh_local_notif_sent_v1';
+  const REMINDER_WINDOW_MINUTES = 60;
+  let checkInFlight = false;
+  let loggedPermissionWarning = false;
+
+  function isDebugLoggingEnabled() {
+    try {
+      if (window.__TAHFIDH_NOTIFY_DEBUG__) return true;
+      if (localStorage.getItem('tahfidh_notify_debug') === '1') return true;
+      const host = window.location && window.location.hostname;
+      return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function diagLog(level, message, details) {
+    const prefix = '[TahfidhNotify] ' + message;
+    if (level === 'error') {
+      if (details !== undefined) console.error(prefix, details);
+      else console.error(prefix);
+    } else if (level === 'warn') {
+      if (details !== undefined) console.warn(prefix, details);
+      else console.warn(prefix);
+    } else if (isDebugLoggingEnabled()) {
+      if (details !== undefined) console.info(prefix, details);
+      else console.info(prefix);
+    }
+  }
+
+  function parseReminderMinutes(hhmm) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+    if (!m) return null;
+    const h = Number(m[1]);
+    const min = Number(m[2]);
+    if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+    return h * 60 + min;
+  }
+
+  function loadSentMap() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LOCAL_SENT_KEY) || '{}');
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveSentMap(map) {
+    try {
+      localStorage.setItem(LOCAL_SENT_KEY, JSON.stringify(map || {}));
+    } catch (_) {}
+  }
+
+  function resetClassReminderSent(classId) {
+    if (!classId) return;
+    const map = loadSentMap();
+    if (map[classId]) {
+      delete map[classId];
+      saveSentMap(map);
+      diagLog('info', 'Reset local reminder sent state for class:', classId);
+    }
+  }
+
+  function buildOptions(options) {
+    const src = options || {};
+    const origin = (window.location && window.location.origin) || '';
+    const iconUrl  = src.icon  || (origin ? new URL('assets_icons/appicon-192.png', origin).href : 'assets_icons/appicon-192.png');
+    const badgeUrl = src.badge || (origin ? new URL('assets_icons/appicon-64.png',  origin).href : 'assets_icons/appicon-64.png');
+    const targetUrl = (src.data && src.data.url) || src.url || 'index.html';
+
+    const merged = {
+      body:     src.body || '',
+      icon:     iconUrl,
+      badge:    badgeUrl,
+      tag:      src.tag || 'tahfidh-notification',
+      renotify: typeof src.renotify === 'boolean' ? src.renotify : true,
+      silent:   Boolean(src.silent),
+      data:     Object.assign({}, src.data || {}, { url: targetUrl })
+    };
+    if (src.requireInteraction) merged.requireInteraction = true;
+    return merged;
+  }
+
+  async function getReadyServiceWorker(timeoutMs) {
+    const limit = typeof timeoutMs === 'number' ? timeoutMs : 4000;
+    if (!('serviceWorker' in navigator)) {
+      diagLog('warn', 'Service Worker API is unavailable (requires HTTPS or localhost).');
+      return { reg: null, reason: 'sw_unsupported' };
+    }
+
+    try {
+      let existing = await navigator.serviceWorker.getRegistration();
+      if (existing && existing.active && typeof existing.showNotification === 'function') {
+        return { reg: existing, reason: 'existing_active' };
+      }
+
+      // Ensure registration has been initiated if missing
+      if (!existing) {
+        if (window.__swRegistrationPromise) {
+          await window.__swRegistrationPromise;
+          existing = await navigator.serviceWorker.getRegistration();
+        }
+        if (!existing) {
+          existing = await navigator.serviceWorker
+            .register('sw.js', { updateViaCache: 'none' })
+            .catch(function (err) {
+              diagLog('warn', 'On-demand sw.js registration failed:', err && err.message ? err.message : err);
+              return null;
+            });
+        }
+      }
+
+      if (existing && existing.active && typeof existing.showNotification === 'function') {
+        return { reg: existing, reason: 'registered_active' };
+      }
+
+      // Await navigator.serviceWorker.ready with a timeout so we never hang silently
+      let timerId = null;
+      const readyReg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise(function (resolve) {
+          timerId = setTimeout(function () { resolve(null); }, limit);
+        })
+      ]);
+      if (timerId) clearTimeout(timerId);
+
+      if (readyReg && typeof readyReg.showNotification === 'function') {
+        return { reg: readyReg, reason: 'ready' };
+      }
+
+      // Final check in case registration exists even though ready timed out
+      const fallbackReg = await navigator.serviceWorker.getRegistration();
+      if (fallbackReg && typeof fallbackReg.showNotification === 'function') {
+        return { reg: fallbackReg, reason: 'registration_fallback' };
+      }
+
+      diagLog('warn', 'Service worker registration is missing or did not become ready within ' + limit + 'ms.');
+      return { reg: null, reason: 'sw_not_ready' };
+    } catch (err) {
+      diagLog('error', 'Failed to obtain service worker registration:', err && err.message ? err.message : err);
+      return { reg: null, reason: 'sw_error', error: err && err.message ? err.message : String(err) };
+    }
+  }
+
+  function showViaSwMessage(reg, title, options, timeoutMs) {
+    return new Promise(function (resolve) {
+      const targetWorker = (reg && (reg.active || reg.waiting || reg.installing)) || navigator.serviceWorker.controller;
+      if (!targetWorker || typeof targetWorker.postMessage !== 'function') {
+        resolve({ ok: false, method: 'sw-message', reason: 'no_active_worker' });
+        return;
+      }
+
+      let settled = false;
+      const finish = function (res) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(res);
+      };
+
+      const timer = setTimeout(function () {
+        finish({ ok: false, method: 'sw-message', reason: 'sw_message_timeout' });
+      }, timeoutMs || 3000);
+
+      try {
+        if (typeof MessageChannel !== 'undefined') {
+          const channel = new MessageChannel();
+          channel.port1.onmessage = function (ev) {
+            const payload = ev.data || {};
+            if (payload.ok) {
+              finish({ ok: true, method: 'sw-message', reason: 'ok' });
+            } else {
+              finish({ ok: false, method: 'sw-message', reason: 'sw_message_error', error: payload.error || 'Unknown SW error' });
+            }
+          };
+          targetWorker.postMessage({ type: 'SHOW_NOTIFICATION', title: title, options: options }, [channel.port2]);
+        } else {
+          targetWorker.postMessage({ type: 'SHOW_NOTIFICATION', title: title, options: options });
+          finish({ ok: true, method: 'sw-message', reason: 'ok_no_ack' });
+        }
+      } catch (err) {
+        finish({ ok: false, method: 'sw-message', reason: 'sw_post_failed', error: err && err.message ? err.message : String(err) });
+      }
+    });
+  }
+
+  /**
+   * Canonical notification delivery helper.
+   * Uses ServiceWorkerRegistration.showNotification() first (required on mobile/PWA),
+   * falls back to SW message dispatch, and only falls back to new Notification()
+   * when no SW registration is available (wrapped safely so mobile never crashes).
+   */
+  async function show(title, options) {
+    if (!('Notification' in window)) {
+      diagLog('warn', 'Notifications API is not supported in this browser.');
+      return { ok: false, method: 'none', reason: 'unsupported' };
+    }
+
+    const perm = Notification.permission;
+    if (perm !== 'granted') {
+      diagLog('warn', 'Cannot display notification: Notification.permission is "' + perm + '" (must be "granted").');
+      return { ok: false, method: 'none', reason: 'permission_' + perm };
+    }
+
+    const cleanTitle = String(title || 'Tahfidh Tracker');
+    const mergedOptions = buildOptions(options);
+
+    // 1. Primary path: ServiceWorkerRegistration.showNotification()
+    const swLookup = await getReadyServiceWorker(4000);
+    if (swLookup.reg) {
+      try {
+        await swLookup.reg.showNotification(cleanTitle, mergedOptions);
+        diagLog('info', 'Notification displayed via ServiceWorkerRegistration.showNotification()', {
+          title: cleanTitle,
+          tag: mergedOptions.tag
+        });
+        return { ok: true, method: 'sw-registration', reason: 'ok' };
+      } catch (err) {
+        const errMsg = err && err.message ? err.message : String(err);
+        diagLog('error', 'ServiceWorkerRegistration.showNotification() threw an error:', errMsg);
+
+        // 2. Secondary path: ask the active Service Worker to call self.registration.showNotification()
+        const msgRes = await showViaSwMessage(swLookup.reg, cleanTitle, mergedOptions, 3000);
+        if (msgRes.ok) {
+          diagLog('info', 'Notification displayed via SW message fallback.', { title: cleanTitle });
+          return msgRes;
+        }
+        diagLog('warn', 'SW message notification fallback also failed:', msgRes);
+      }
+    }
+
+    // 3. Last-resort desktop fallback when SW registration is missing/unavailable
+    diagLog('warn', 'Service worker registration unavailable (' + swLookup.reason + '); attempting new Notification() fallback.');
+    try {
+      const n = new Notification(cleanTitle, mergedOptions);
+      if (n && mergedOptions.data && mergedOptions.data.url) {
+        n.onclick = function () {
+          try {
+            window.focus();
+            window.location.href = mergedOptions.data.url;
+          } catch (_) {}
+          n.close();
+        };
+      }
+      diagLog('info', 'Notification displayed via window Notification fallback.', { title: cleanTitle });
+      return { ok: true, method: 'window-notification', reason: 'sw_fallback' };
+    } catch (err) {
+      const errMsg = err && err.message ? err.message : String(err);
+      diagLog(
+        'error',
+        'Fallback new Notification() failed (expected on mobile/PWA when SW is missing): ' + errMsg,
+        { swReason: swLookup.reason }
+      );
+      return {
+        ok: false,
+        method: 'none',
+        reason: swLookup.reg ? 'show_failed' : swLookup.reason,
+        error: errMsg
+      };
+    }
+  }
+
+  async function sendTestNotification(halaqah) {
+    const isAr = typeof getLang === 'function' ? getLang() === 'ar' : true;
+    const className = (halaqah && halaqah.name) ? halaqah.name : (isAr ? 'الحلقة' : 'Class');
+    const classUrl  = (halaqah && halaqah.id)
+      ? 'class.html?classId=' + encodeURIComponent(halaqah.id)
+      : 'index.html';
+
+    const title = isAr
+      ? 'إشعار تجريبي — ' + className
+      : 'Test Notification — ' + className;
+    const body = isAr
+      ? 'الإشعارات تعمل بنجاح على هذا الجهاز.'
+      : 'Notifications are working properly on this device.';
+
+    return show(title, {
+      body: body,
+      tag:  'tahfidh-test-' + Date.now(),
+      renotify: true,
+      data: { url: classUrl, test: true }
+    });
+  }
+
+  async function checkDueClassReminders(opts) {
+    if (checkInFlight) return { skipped: true, reason: 'in_flight' };
+    if (typeof dbLoad !== 'function' || typeof getNowInTimezone !== 'function' || typeof getOffDayInfo !== 'function') {
+      return { skipped: true, reason: 'db_unavailable' };
+    }
+
+    checkInFlight = true;
+    const summary = { checked: 0, sent: 0, skipped: [] };
+
+    try {
+      const data = dbLoad();
+      const enabledClasses = (data && Array.isArray(data.halaqah) ? data.halaqah : [])
+        .filter(function (h) { return Boolean(h && h.remindersEnabled); });
+
+      if (!enabledClasses.length) {
+        return summary;
+      }
+
+      if (!('Notification' in window)) {
+        if (!loggedPermissionWarning) {
+          loggedPermissionWarning = true;
+          diagLog('warn', 'Reminders enabled for ' + enabledClasses.length + ' class(es), but Notification API is unsupported.');
+        }
+        return summary;
+      }
+
+      if (Notification.permission !== 'granted') {
+        if (!loggedPermissionWarning) {
+          loggedPermissionWarning = true;
+          diagLog(
+            'warn',
+            'Reminders enabled for ' + enabledClasses.length + ' class(es), but Notification.permission is "' + Notification.permission + '".'
+          );
+        }
+        return summary;
+      }
+      loggedPermissionWarning = false;
+
+      const sentMap = loadSentMap();
+      let sentMapDirty = false;
+      const isAr = typeof getLang === 'function' ? getLang() === 'ar' : true;
+
+      for (let i = 0; i < enabledClasses.length; i++) {
+        const h = enabledClasses[i];
+        summary.checked++;
+
+        const tzNow = getNowInTimezone(h.timezone);
+        const off = getOffDayInfo(h, tzNow.dateStr);
+        if (off.isOff) {
+          summary.skipped.push({ classId: h.id, reason: off.type || 'off_day' });
+          diagLog('info', 'Skipping reminder for "' + h.name + '" (' + (off.type || 'off_day') + ' on ' + tzNow.dateStr + ').');
+          continue;
+        }
+
+        const reminderTime = h.reminderTime || '16:00';
+        const targetMins = parseReminderMinutes(reminderTime);
+        if (targetMins === null) {
+          summary.skipped.push({ classId: h.id, reason: 'invalid_time' });
+          diagLog('warn', 'Skipping reminder for "' + h.name + '": invalid reminderTime "' + reminderTime + '".');
+          continue;
+        }
+
+        const nowMins = typeof tzNow.minutes === 'number' ? tzNow.minutes : parseReminderMinutes(tzNow.timeStr);
+        const diff = nowMins - targetMins;
+        if (diff < 0 || diff >= REMINDER_WINDOW_MINUTES) {
+          summary.skipped.push({ classId: h.id, reason: diff < 0 ? 'before_time' : 'window_passed', now: tzNow.timeStr, target: reminderTime });
+          diagLog('info', 'Reminder not due yet/window passed for "' + h.name + '"', { now: tzNow.timeStr, target: reminderTime, diff: diff });
+          continue;
+        }
+
+        const prevSent = sentMap[h.id];
+        if (prevSent && prevSent.date === tzNow.dateStr && prevSent.time === reminderTime) {
+          summary.skipped.push({ classId: h.id, reason: 'already_sent' });
+          continue;
+        }
+
+        const title = isAr
+          ? 'موعد حلقة ' + h.name
+          : 'Class Reminder: ' + h.name;
+        const body = isAr
+          ? 'حان وقت الحلقة — اضغط لفتح قائمة الطلاب وتسجيل الحضور.'
+          : 'Class time has started — tap to open your student list.';
+
+        const result = await show(title, {
+          body: body,
+          tag:  'class-reminder-' + h.id + '-' + tzNow.dateStr,
+          renotify: true,
+          data: { url: 'class.html?classId=' + encodeURIComponent(h.id) }
+        });
+
+        if (result.ok) {
+          sentMap[h.id] = { date: tzNow.dateStr, time: reminderTime, sentAt: Date.now() };
+          sentMapDirty = true;
+          summary.sent++;
+        } else {
+          summary.skipped.push({ classId: h.id, reason: result.reason || 'show_failed', error: result.error });
+        }
+      }
+
+      if (sentMapDirty) saveSentMap(sentMap);
+      return summary;
+    } catch (err) {
+      diagLog('error', 'Unexpected error in checkDueClassReminders:', err && err.message ? err.message : err);
+      return summary;
+    } finally {
+      checkInFlight = false;
+    }
+  }
+
+  async function getDiagnostics() {
+    const info = {
+      notificationSupported: 'Notification' in window,
+      permission: ('Notification' in window) ? Notification.permission : 'unsupported',
+      serviceWorkerSupported: 'serviceWorker' in navigator,
+      pushManagerSupported: 'PushManager' in window,
+      isSecureContext: Boolean(window.isSecureContext),
+      swRegistered: false,
+      swState: 'none',
+      swScope: '',
+      hasPushSubscription: false
+    };
+
+    if (info.serviceWorkerSupported) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          info.swRegistered = true;
+          info.swScope = reg.scope || '';
+          const worker = reg.active || reg.waiting || reg.installing;
+          info.swState = worker ? worker.state : 'registered_no_worker';
+          if (info.pushManagerSupported && reg.pushManager) {
+            const sub = await reg.pushManager.getSubscription();
+            info.hasPushSubscription = Boolean(sub);
+          }
+        }
+      } catch (err) {
+        info.swError = err && err.message ? err.message : String(err);
+      }
+    }
+    return info;
+  }
+
+  window.TahfidhNotify = {
+    show: show,
+    sendTestNotification: sendTestNotification,
+    checkDueClassReminders: checkDueClassReminders,
+    resetClassReminderSent: resetClassReminderSent,
+    getReadyServiceWorker: getReadyServiceWorker,
+    getDiagnostics: getDiagnostics
+  };
+
+  // Run foreground/PWA local reminder checks on startup, visibility resume, and every 30s
+  setTimeout(function () {
+    checkDueClassReminders({ source: 'startup' });
+  }, 1500);
+
+  setInterval(function () {
+    checkDueClassReminders({ source: 'interval' });
+  }, 30000);
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      checkDueClassReminders({ source: 'visibility' });
+    }
+  });
+
+  window.addEventListener('focus', function () {
+    checkDueClassReminders({ source: 'focus' });
+  });
 })();

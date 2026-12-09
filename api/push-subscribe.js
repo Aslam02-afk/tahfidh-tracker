@@ -50,7 +50,11 @@ module.exports = async (req, res) => {
 
   const classId      = typeof body.classId === 'string' ? body.classId.trim().slice(0, 64) : '';
   const className    = typeof body.className === 'string' ? body.className.trim().slice(0, 120) : 'Tahfidh Class';
-  const reminderTime = (typeof body.reminderTime === 'string' && /^\d{2}:\d{2}$/.test(body.reminderTime)) ? body.reminderTime : '16:00';
+  const rawTime      = typeof body.reminderTime === 'string' ? body.reminderTime.trim() : '';
+  const timeMatch    = /^(\d{1,2}):(\d{2})$/.exec(rawTime);
+  const reminderTime = (timeMatch && Number(timeMatch[1]) <= 23 && Number(timeMatch[2]) <= 59)
+    ? `${String(Number(timeMatch[1])).padStart(2, '0')}:${timeMatch[2]}`
+    : '16:00';
   const timezone     = (typeof body.timezone === 'string' && body.timezone.trim()) ? body.timezone.trim().slice(0, 80) : 'UTC';
   const weekendDays  = Array.isArray(body.weekendDays) ? body.weekendDays.filter(d => VALID_DAYS.has(d)) : [];
   const holidays     = sanitizeHolidays(body.holidays);

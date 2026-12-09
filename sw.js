@@ -1,5 +1,5 @@
-// Service Worker – Tahfidh Tracker v89
-const CACHE = 'tahfidh-v89';
+// Service Worker – Tahfidh Tracker v90
+const CACHE = 'tahfidh-v90';
 
 // ── ESSENTIAL files only — must exist on server ───────────────────────────
 const PRECACHE = [
@@ -214,7 +214,28 @@ self.addEventListener('fetch', e => {
   );
 });
 
-// ── WEB PUSH (Merged into existing PWA Service Worker) ─────────────────────
+// ── WEB PUSH & LOCAL SW NOTIFICATIONS (Merged into existing PWA Service Worker) ──
+function buildNotificationOptions(payload) {
+  const iconUrl  = new URL((payload && payload.icon)  || 'assets_icons/appicon-192.png', self.location.origin).href;
+  const badgeUrl = new URL((payload && payload.badge) || 'assets_icons/appicon-64.png',  self.location.origin).href;
+  const targetUrl = (payload && payload.data && payload.data.url) || (payload && payload.url) || 'index.html';
+
+  const opts = {
+    body:     (payload && payload.body) || 'حان وقت الحلقة',
+    icon:     iconUrl,
+    badge:    badgeUrl,
+    tag:      (payload && payload.tag)  || 'tahfidh-class-reminder',
+    renotify: payload && typeof payload.renotify === 'boolean' ? payload.renotify : true,
+    silent:   Boolean(payload && payload.silent),
+    data:     Object.assign({}, (payload && payload.data) || {}, { url: targetUrl })
+  };
+
+  if (payload && payload.requireInteraction) {
+    opts.requireInteraction = true;
+  }
+  return opts;
+}
+
 self.addEventListener('push', e => {
   let payload = {
     title: 'Tahfidh Tracker',
@@ -232,15 +253,36 @@ self.addEventListener('push', e => {
   }
 
   e.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body:     payload.body,
-      icon:     'assets_icons/appicon-192.png',
-      badge:    'assets_icons/appicon-64.png',
-      tag:      payload.tag,
-      renotify: true,
-      data:     { url: payload.url || 'index.html' }
-    })
+    self.registration.showNotification(payload.title, buildNotificationOptions(payload))
+      .catch(err => {
+        console.error('[SW][Notify] push showNotification failed:', err && err.message ? err.message : err);
+      })
   );
+});
+
+self.addEventListener('message', e => {
+  const msg = e.data;
+  if (!msg || typeof msg !== 'object') return;
+
+  if (msg.type === 'SHOW_NOTIFICATION') {
+    const title = msg.title || 'Tahfidh Tracker';
+    const opts  = buildNotificationOptions(Object.assign({}, msg.options || {}, {
+      url: (msg.options && msg.options.data && msg.options.data.url) || msg.url || 'index.html'
+    }));
+    const replyPort = e.ports && e.ports[0];
+
+    e.waitUntil(
+      self.registration.showNotification(title, opts)
+        .then(() => {
+          if (replyPort) replyPort.postMessage({ ok: true, method: 'sw-message' });
+        })
+        .catch(err => {
+          const errMsg = err && err.message ? err.message : String(err);
+          console.error('[SW][Notify] message showNotification failed:', errMsg);
+          if (replyPort) replyPort.postMessage({ ok: false, method: 'sw-message', error: errMsg });
+        })
+    );
+  }
 });
 
 self.addEventListener('notificationclick', e => {
@@ -261,6 +303,8 @@ self.addEventListener('notificationclick', e => {
       if (clients.openWindow) {
         return clients.openWindow(targetUrl);
       }
+    }).catch(err => {
+      console.error('[SW][Notify] notificationclick failed:', err && err.message ? err.message : err);
     })
   );
 });

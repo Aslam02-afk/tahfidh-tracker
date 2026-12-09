@@ -269,4 +269,21 @@ app.get('*', (req, res) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`✅ Tahfidh Tracker running on port ${PORT}`);
+
+  // Run periodic Web Push reminder sweeps automatically on persistent Node servers
+  // (Render / Railway / local dev) when VAPID keys are configured.
+  if (!process.env.VERCEL && typeof pushCronHandler.runPushCronSweep === 'function') {
+    let sweepInFlight = false;
+    const triggerSweep = () => {
+      if (sweepInFlight) return;
+      sweepInFlight = true;
+      pushCronHandler
+        .runPushCronSweep({ windowMinutes: 15, silentWhenUnconfigured: true })
+        .catch(err => console.error('[push-cron] periodic sweep error:', err && err.message ? err.message : err))
+        .finally(() => { sweepInFlight = false; });
+    };
+    const timer = setInterval(triggerSweep, 60 * 1000);
+    if (typeof timer.unref === 'function') timer.unref();
+    setTimeout(triggerSweep, 5000).unref?.();
+  }
 });

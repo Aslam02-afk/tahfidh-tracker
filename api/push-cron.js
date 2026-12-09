@@ -8,47 +8,47 @@ const {
   getVapidConfig
 } = require('./_push-store');
 
-module.exports = async (req, res) => {
-  res.setHeader('Content-Type', 'application/json');
-
-  if (req.method !== 'GET' && req.method !== 'POST') {
-    return res.status(405).json({ ok: false, error: 'Method not allowed' });
-  }
-
-  // Optional CRON_SECRET guard for production cron jobs
-  const cronSecret = (process.env.CRON_SECRET || '').trim();
-  if (cronSecret) {
-    const authHeader = req.headers.authorization || '';
-    const queryToken = req.query && req.query.secret ? String(req.query.secret) : '';
-    if (authHeader !== `Bearer ${cronSecret}` && queryToken !== cronSecret) {
-      return res.status(401).json({ ok: false, error: 'Unauthorized' });
-    }
-  }
+async function runPushCronSweep(options) {
+  const opts = options || {};
+  const windowMinutes = typeof opts.windowMinutes === 'number' ? opts.windowMinutes : 15;
 
   const vapid = getVapidConfig();
   if (!vapid.configured) {
-    return res.status(503).json({ ok: false, error: 'VAPID keys not configured on server' });
+    if (!opts.silentWhenUnconfigured) {
+      console.warn('[push-cron] VAPID keys not configured on server.');
+    }
+    return { ok: false, status: 503, error: 'VAPID keys not configured on server' };
   }
 
   let webpush;
   try {
     webpush = require('web-push');
   } catch {
-    return res.status(500).json({ ok: false, error: 'web-push package is not installed' });
+    return { ok: false, status: 500, error: 'web-push package is not installed' };
   }
 
   webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
 
   const list = await loadSubscriptions();
-  const now  = new Date();
+  const now  = opts.nowDate ? new Date(opts.nowDate) : new Date();
   const kept = [];
-  const stats = { checked: list.length, sent: 0, suppressedWeekend: 0, suppressedHoliday: 0, skippedTime: 0, expiredRemoved: 0, errors: 0 };
+  const stats = {
+    checked: list.length,
+    sent: 0,
+    suppressedWeekend: 0,
+    suppressedHoliday: 0,
+    skippedAlreadySent: 0,
+    skippedTime: 0,
+    expiredRemoved: 0,
+    errors: 0
+  };
 
   for (const entry of list) {
-    const decision = shouldSendClassReminder(entry, now, 5);
+    const decision = shouldSendClassReminder(entry, now, windowMinutes);
     if (!decision.send) {
       if (decision.reason === 'weekend') stats.suppressedWeekend++;
       else if (decision.reason === 'holiday') stats.suppressedHoliday++;
+      else if (decision.reason === 'already_sent') stats.skippedAlreadySent++;
       else stats.skippedTime++;
       kept.push(entry);
       continue;
@@ -84,5 +84,36 @@ module.exports = async (req, res) => {
     await saveSubscriptions(kept);
   }
 
-  return res.status(200).json({ ok: true, stats });
+  if (stats.sent > 0 || stats.expiredRemoved > 0 || stats.errors > 0) {
+    console.log('[push-cron] sweep complete:', JSON.stringify(stats));
+  }
+
+  return { ok: true, status: 200, stats };
+}
+
+const pushCronHandler = async (req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return res.status(405).json({ ok: false, error: 'Method not allowed' });
+  }
+
+  // Optional CRON_SECRET guard for production cron jobs
+  const cronSecret = (process.env.CRON_SECRET || '').trim();
+  if (cronSecret) {
+    const authHeader = req.headers.authorization || '';
+    const queryToken = req.query && req.query.secret ? String(req.query.secret) : '';
+    if (authHeader !== `Bearer ${cronSecret}` && queryToken !== cronSecret) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized' });
+    }
+  }
+
+  const result = await runPushCronSweep({ windowMinutes: 15 });
+  if (!result.ok) {
+    return res.status(result.status || 500).json({ ok: false, error: result.error });
+  }
+  return res.status(200).json({ ok: true, stats: result.stats });
 };
+
+pushCronHandler.runPushCronSweep = runPushCronSweep;
+module.exports = pushCronHandler;

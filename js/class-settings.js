@@ -211,6 +211,8 @@
 
   function saveScheduleFields() {
     halaqah = getHalaqahById(classId) || halaqah;
+    const prevTime  = halaqah.reminderTime || '16:00';
+    const prevTz    = halaqah.timezone || detectedTz;
     const timeVal   = qs('reminderTime').value || '16:00';
     const tzVal     = (qs('classTimezone').value || '').trim() || detectedTz;
     const cutoffVal = qs('autoAbsentCutoff').value || '23:59';
@@ -221,16 +223,26 @@
     halaqah.weekendDays      = selectedWeekends.slice();
     // Keep classDays in sync (every day not in weekendDays)
     halaqah.classDays        = SCHEDULE_DAY_KEYS.filter(d => !selectedWeekends.includes(d));
-    return saveClass(halaqah);
+    const saved = saveClass(halaqah);
+    if (saved && (prevTime !== timeVal || prevTz !== tzVal) && window.TahfidhNotify) {
+      window.TahfidhNotify.resetClassReminderSent(classId);
+    }
+    return saved;
   }
 
   qs('saveScheduleBtn').onclick = async function() {
     if (!saveScheduleFields()) return;
+    if (window.TahfidhNotify) {
+      window.TahfidhNotify.resetClassReminderSent(classId);
+    }
     showPushStatus(isAr ? '✅ تم حفظ جدول الحلقة بنجاح' : '✅ Class schedule saved', 'ok');
     await syncPushScheduleIfEnabled();
+    if (window.TahfidhNotify && halaqah.remindersEnabled) {
+      window.TahfidhNotify.checkDueClassReminders({ source: 'schedule-save' });
+    }
   };
 
-  // ── 3. Web Push Subscription Management ──────────────────────────────────
+  // ── 3. Web Push & Service Worker Notification Management ─────────────────
   function showPushStatus(msg, tone) {
     const el = qs('pushStatusPill');
     if (!el) return;
@@ -248,6 +260,30 @@
     }
   }
 
+  function formatNotifyFailure(res) {
+    if (!res) {
+      return isAr ? 'تعذّر عرض الإشعار.' : 'Could not display notification.';
+    }
+    if (res.reason === 'unsupported') {
+      return isAr
+        ? 'متصفحك لا يدعم إشعارات الويب (على iPhone ثبّت التطبيق على الشاشة الرئيسية أولاً).'
+        : 'Notifications are not supported in this browser (on iOS, Add to Home Screen first).';
+    }
+    if (res.reason === 'permission_denied' || res.reason === 'permission_default') {
+      return isAr
+        ? 'إذن الإشعارات غير مفعّل. فعّله من إعدادات المتصفح.'
+        : 'Notification permission is not granted. Enable it in browser settings.';
+    }
+    if (res.reason === 'sw_not_ready' || res.reason === 'sw_unsupported' || res.reason === 'sw_error') {
+      return isAr
+        ? 'خدمة الخلفية (Service Worker) غير مسجلة أو غير جاهزة بعد. أعد تحميل الصفحة وحاول مجدداً.'
+        : 'Service Worker registration is missing or not ready yet. Reload the page and try again.';
+    }
+    return isAr
+      ? 'تعذّر عرض الإشعار: ' + (res.error || res.reason || 'خطأ غير معروف')
+      : 'Failed to display notification: ' + (res.error || res.reason || 'unknown error');
+  }
+
   function urlBase64ToUint8Array(base64String) {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
     const base64  = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -255,6 +291,26 @@
     const output  = new Uint8Array(rawData.length);
     for (let i = 0; i < rawData.length; ++i) output[i] = rawData.charCodeAt(i);
     return output;
+  }
+
+  async function ensurePushSubscription(reg) {
+    const cfgRes  = await fetch('/api/push-config');
+    const cfgData = await cfgRes.json().catch(() => ({}));
+    if (!cfgRes.ok || !cfgData.configured || !cfgData.publicKey) {
+      return { configured: false, subscription: null };
+    }
+    if (!('PushManager' in window) || !reg || !reg.pushManager) {
+      console.warn('[TahfidhNotify] PushManager is unavailable in this browser/registration.');
+      return { configured: true, subscription: null, error: 'PushManager unavailable' };
+    }
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly:      true,
+        applicationServerKey: urlBase64ToUint8Array(cfgData.publicKey)
+      });
+    }
+    return { configured: true, subscription: sub };
   }
 
   async function syncPushScheduleToServer(subscription) {
@@ -283,14 +339,42 @@
   async function syncPushScheduleIfEnabled() {
     halaqah = getHalaqahById(classId) || halaqah;
     if (!halaqah.remindersEnabled) return;
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') {
+      console.warn('[TahfidhNotify] Skipping push sync: Notification.permission is "' +
+        (('Notification' in window) ? Notification.permission : 'unsupported') + '".');
+      return;
+    }
+    if (!('serviceWorker' in navigator)) {
+      console.warn('[TahfidhNotify] Skipping push sync: serviceWorker API unavailable.');
+      return;
+    }
     try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
+      const sw = window.TahfidhNotify
+        ? await window.TahfidhNotify.getReadyServiceWorker(5000)
+        : { reg: await navigator.serviceWorker.ready };
+      if (!sw.reg) {
+        console.warn('[TahfidhNotify] Skipping push sync: Service Worker registration missing (' + (sw.reason || 'not_ready') + ').');
+        return;
+      }
+      if (!('PushManager' in window) || !sw.reg.pushManager) {
+        console.warn('[TahfidhNotify] Skipping background push sync: PushManager unavailable (local PWA reminders remain active).');
+        return;
+      }
+      let sub = await sw.reg.pushManager.getSubscription();
+      if (!sub) {
+        // Re-subscribe automatically if VAPID is configured on the server
+        const ensured = await ensurePushSubscription(sw.reg);
+        if (!ensured.configured) return;
+        sub = ensured.subscription;
+      }
       if (sub) {
         await syncPushScheduleToServer(sub);
+      } else {
+        console.warn('[TahfidhNotify] Push subscription is still missing after sync attempt.');
       }
-    } catch (_) {}
+    } catch (err) {
+      console.warn('[TahfidhNotify] Background push schedule sync failed:', err && err.message ? err.message : err);
+    }
   }
 
   qs('remindersToggle').onchange = async function() {
@@ -301,25 +385,33 @@
       halaqah = getHalaqahById(classId) || halaqah;
       halaqah.remindersEnabled = false;
       saveClass(halaqah);
+      if (window.TahfidhNotify) {
+        window.TahfidhNotify.resetClassReminderSent(classId);
+      }
       try {
         if ('serviceWorker' in navigator && 'PushManager' in window) {
-          const reg = await navigator.serviceWorker.ready;
-          const sub = await reg.pushManager.getSubscription();
+          const sw = window.TahfidhNotify
+            ? await window.TahfidhNotify.getReadyServiceWorker(3000)
+            : { reg: await navigator.serviceWorker.ready };
+          const sub = sw.reg && sw.reg.pushManager ? await sw.reg.pushManager.getSubscription() : null;
           if (sub) {
             await fetch('/api/push-subscribe', {
               method: 'DELETE',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ endpoint: sub.endpoint, classId })
-            }).catch(() => {});
+            }).catch(err => console.warn('[TahfidhNotify] Failed to delete push subscription:', err));
           }
         }
-      } catch (_) {}
+      } catch (err) {
+        console.warn('[TahfidhNotify] Error while disabling push subscription:', err && err.message ? err.message : err);
+      }
       showPushStatus(isAr ? 'تم إيقاف تنبيهات الحلقة' : 'Class reminders disabled', 'warn');
       return;
     }
 
     // Request browser notification permission
     if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+      console.warn('[TahfidhNotify] Cannot enable reminders: Notification or serviceWorker API missing.');
       this.checked = false;
       showPushStatus(
         isAr ? 'متصفحك لا يدعم إشعارات الويب (على iPhone ثبّت التطبيق على الشاشة الرئيسية أولاً)' : 'Web Push is not supported in this browser (on iOS, add to Home Screen first)',
@@ -328,8 +420,17 @@
       return;
     }
 
-    const perm = await Notification.requestPermission();
+    let perm = Notification.permission;
     if (perm !== 'granted') {
+      try {
+        perm = await Notification.requestPermission();
+      } catch (err) {
+        console.error('[TahfidhNotify] Notification.requestPermission() failed:', err);
+        perm = Notification.permission;
+      }
+    }
+    if (perm !== 'granted') {
+      console.warn('[TahfidhNotify] Notification permission not granted:', perm);
       this.checked = false;
       showPushStatus(
         isAr ? 'تم رفض إذن الإشعارات. فعّله من إعدادات المتصفح.' : 'Notification permission denied. Please enable it in browser settings.',
@@ -338,59 +439,157 @@
       return;
     }
 
-    // Check VAPID configuration from backend
+    // Ensure Service Worker is registered & ready before subscribing or showing notifications
+    const sw = window.TahfidhNotify
+      ? await window.TahfidhNotify.getReadyServiceWorker(5000)
+      : { reg: await navigator.serviceWorker.ready };
+
+    if (!sw.reg) {
+      console.error('[TahfidhNotify] Service worker registration missing while enabling reminders:', sw);
+      this.checked = false;
+      showPushStatus(formatNotifyFailure(sw), 'error');
+      return;
+    }
+
+    // Save local enabled preference immediately and reset today's sent lock
+    halaqah = getHalaqahById(classId) || halaqah;
+    halaqah.remindersEnabled = true;
+    saveClass(halaqah);
+    if (window.TahfidhNotify) {
+      window.TahfidhNotify.resetClassReminderSent(classId);
+    }
+
+    // Try registering server-side background Web Push (falls back cleanly to SW local reminders if VAPID is unconfigured)
+    let backgroundPushActive = false;
+    let pushWarnMsg = '';
     try {
-      const cfgRes  = await fetch('/api/push-config');
-      const cfgData = await cfgRes.json().catch(() => ({}));
-      if (!cfgRes.ok || !cfgData.configured || !cfgData.publicKey) {
-        halaqah = getHalaqahById(classId) || halaqah;
-        halaqah.remindersEnabled = true;
-        saveClass(halaqah);
-        showPushStatus(
-          isAr
-            ? 'تم حفظ تفضيل التنبيهات محلياً. لتفعيل الإشعارات في الخلفية أضف مفاتيح VAPID على الخادم.'
-            : 'Reminder schedule saved. Configure VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY on the server to deliver background Web Push.',
-          'warn'
-        );
+      const ensured = await ensurePushSubscription(sw.reg);
+      if (ensured.configured && ensured.subscription) {
+        await syncPushScheduleToServer(ensured.subscription);
+        backgroundPushActive = true;
+      } else if (!ensured.configured) {
+        console.warn('[TahfidhNotify] Server VAPID keys are not configured; using Service Worker local reminders when app is open.');
+        pushWarnMsg = isAr
+          ? `تم تفعيل التنبيهات المحلية (${halaqah.reminderTime}). لتفعيل إشعارات الخلفية عند إغلاق التطبيق أضف مفاتيح VAPID على الخادم.`
+          : `Local reminders active (${halaqah.reminderTime}). Configure VAPID keys on the server for closed-app background Web Push.`;
+      } else if (ensured.error) {
+        pushWarnMsg = isAr
+          ? `تم تفعيل التنبيهات المحلية (${halaqah.reminderTime}) — تعذّر ربط الخلفية: ${ensured.error}`
+          : `Local reminders active (${halaqah.reminderTime}) — background push unavailable: ${ensured.error}`;
+      }
+    } catch (err) {
+      console.error('[TahfidhNotify] Background Web Push registration failed (falling back to local SW reminders):', err);
+      pushWarnMsg = isAr
+        ? `تم تفعيل التنبيهات المحلية (${halaqah.reminderTime}) — تعذّر ربط الخادم: ${err.message}`
+        : `Local reminders active (${halaqah.reminderTime}) — server push sync failed: ${err.message}`;
+    }
+
+    // Deliver immediate confirmation notification via ServiceWorkerRegistration.showNotification()
+    if (window.TahfidhNotify) {
+      const confirmTitle = isAr
+        ? `تم تفعيل تنبيهات حلقة ${halaqah.name}`
+        : `Reminders Active: ${halaqah.name}`;
+      const confirmBody = isAr
+        ? `سيصلك تذكير يومي الساعة ${halaqah.reminderTime} في أيام الدراسة.`
+        : `Daily reminder scheduled for ${halaqah.reminderTime} on regular class days.`;
+
+      const notifyRes = await window.TahfidhNotify.show(confirmTitle, {
+        body: confirmBody,
+        tag:  'class-reminder-enabled-' + halaqah.id,
+        renotify: true,
+        data: { url: 'class-settings.html?classId=' + encodeURIComponent(halaqah.id) }
+      });
+
+      if (!notifyRes.ok) {
+        showPushStatus(formatNotifyFailure(notifyRes), 'error');
         return;
       }
+    }
 
-      if (!('PushManager' in window)) {
-        throw new Error('PushManager unavailable');
-      }
-
-      const reg = await navigator.serviceWorker.ready;
-      let sub   = await reg.pushManager.getSubscription();
-      if (!sub) {
-        sub = await reg.pushManager.subscribe({
-          userVisibleOnly:      true,
-          applicationServerKey: urlBase64ToUint8Array(cfgData.publicKey)
-        });
-      }
-
-      await syncPushScheduleToServer(sub);
-
-      halaqah = getHalaqahById(classId) || halaqah;
-      halaqah.remindersEnabled = true;
-      saveClass(halaqah);
-
+    if (backgroundPushActive) {
       showPushStatus(
         isAr
           ? `✅ تم تفعيل تنبيهات الحلقة بنجاح (${halaqah.reminderTime})`
           : `✅ Class reminders active (${halaqah.reminderTime})`,
         'ok'
       );
-    } catch (err) {
-      console.error('[push]', err);
-      this.checked = false;
-      showPushStatus(
-        isAr ? 'تعذّر تسجيل إشعارات الخلفية: ' + err.message : 'Could not register push subscription: ' + err.message,
-        'error'
-      );
+    } else {
+      showPushStatus(pushWarnMsg || (isAr ? `✅ تم تفعيل تنبيهات الحلقة (${halaqah.reminderTime})` : `✅ Class reminders active (${halaqah.reminderTime})`), 'warn');
     }
   };
+
+  // ── 4. Test Notification Button ──────────────────────────────────────────
+  const testBtn = qs('testNotificationBtn');
+  if (testBtn) {
+    testBtn.onclick = async function() {
+      if (!('Notification' in window)) {
+        console.warn('[TahfidhNotify] Test failed: Notification API unsupported.');
+        showPushStatus(formatNotifyFailure({ reason: 'unsupported' }), 'error');
+        return;
+      }
+
+      let perm = Notification.permission;
+      if (perm === 'default') {
+        try {
+          perm = await Notification.requestPermission();
+        } catch (err) {
+          console.error('[TahfidhNotify] Test permission request failed:', err);
+        }
+      }
+
+      if (perm !== 'granted') {
+        console.warn('[TahfidhNotify] Test blocked: Notification.permission is "' + perm + '".');
+        showPushStatus(formatNotifyFailure({ reason: 'permission_' + perm }), 'error');
+        return;
+      }
+
+      if (!window.TahfidhNotify) {
+        console.error('[TahfidhNotify] Notification helper missing.');
+        return;
+      }
+
+      testBtn.disabled = true;
+      try {
+        halaqah = getHalaqahById(classId) || halaqah;
+        const res = await window.TahfidhNotify.sendTestNotification(halaqah);
+        if (res.ok) {
+          showPushStatus(
+            isAr
+              ? '✅ تم إرسال الإشعار التجريبي بنجاح'
+              : '✅ Test notification sent successfully',
+            'ok'
+          );
+        } else {
+          showPushStatus(formatNotifyFailure(res), 'error');
+        }
+      } finally {
+        testBtn.disabled = false;
+      }
+    };
+  }
+
+  async function initNotificationDiagnostics() {
+    halaqah = getHalaqahById(classId) || halaqah;
+    if (!halaqah.remindersEnabled) return;
+    if (!('Notification' in window)) {
+      showPushStatus(formatNotifyFailure({ reason: 'unsupported' }), 'warn');
+      return;
+    }
+    if (Notification.permission !== 'granted') {
+      console.warn('[TahfidhNotify] Reminders are toggled ON for "' + halaqah.name + '" but Notification.permission is "' + Notification.permission + '".');
+      showPushStatus(formatNotifyFailure({ reason: 'permission_' + Notification.permission }), 'warn');
+      return;
+    }
+    if (window.TahfidhNotify) {
+      const diag = await window.TahfidhNotify.getDiagnostics();
+      if (!diag.swRegistered) {
+        console.warn('[TahfidhNotify] Reminders enabled but Service Worker is not registered yet:', diag);
+      }
+    }
+  }
 
   // Init
   renderHolidaysList();
   renderWeekendDays();
+  initNotificationDiagnostics();
 })();

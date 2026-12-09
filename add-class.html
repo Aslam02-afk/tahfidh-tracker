@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl" translate="no" class="notranslate">
+
 <head>
   <meta charset="utf-8" />
   <meta name="google" content="notranslate" />
@@ -10,175 +11,237 @@
   <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
   <link rel="manifest" href="manifest.json" />
 </head>
+
 <body translate="no" class="notranslate">
 
-<header class="app-header">
-  <button class="menu-btn" onclick="history.back()" title="Back"><img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
-  <div class="app-title" id="pageTitle" data-i18n="addNewClass">إضافة حلقة جديدة</div>
-  <div style="display:flex; gap:4px;">
-    <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
-    <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()"><img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
-  </div>
-</header>
-
-<main class="main-content">
-  <section class="card">
-
-    <div class="form-group">
-      <label class="form-label" data-i18n="className">اسم الحلقة *</label>
-      <input id="className" class="form-input" placeholder="مثال: الصفوف الأولية" required />
+  <header class="app-header">
+    <button class="menu-btn" onclick="history.back()" title="Back"><img src="icons/back icon.svg" class="icon-back"
+        style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
+    <div class="app-title" id="pageTitle" data-i18n="addNewClass">إضافة حلقة جديدة</div>
+    <div style="display:flex; gap:4px;">
+      <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language"><img
+          src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);"
+          alt="Language"></button>
+      <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()"><img src="icons/day time icon.svg"
+          style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
     </div>
+  </header>
 
-    <div class="form-group">
-      <label class="form-label" data-i18n="teacherNameLabel">اسم المعلم</label>
-      <input id="teacherName" class="form-input" placeholder="مثال: عبدالله" />
-    </div>
+  <main class="main-content">
+    <section class="card">
 
-    <div class="form-group">
-      <label class="form-label" data-i18n="teacherPhotoLabel">شعار الحلقة (اختياري)</label>
-      <div style="display:flex; align-items:center; gap:14px; margin-top:6px;">
-        <img id="teacherPhotoPreview" src="icons/Quran icon.svg" alt=""
-          style="width:64px; height:64px; border-radius:50%; object-fit:cover; border:2px solid var(--border); background:var(--bg); flex-shrink:0;" />
-        <div style="display:flex; flex-direction:column; gap:8px; flex:1;">
-          <label class="btn btn-secondary" for="teacherPhotoInput"
-            style="cursor:pointer; padding:0.4rem 1rem; font-size:0.85rem; text-align:center; display:block; margin:0;"
-            data-i18n="uploadPhoto">رفع صورة</label>
-          <input type="file" id="teacherPhotoInput" accept="image/*" style="display:none;" onchange="handleTeacherPhoto(this)" />
-          <button type="button" id="teacherPhotoClearBtn" class="btn" onclick="clearTeacherPhoto()"
-            style="display:none; padding:0.4rem 1rem; font-size:0.85rem; background:#FEE2E2; color:#DC2626; margin:0;"
-            data-i18n="removePhoto">حذف الصورة</button>
+      <div class="form-group">
+        <label class="form-label" data-i18n="className">اسم الحلقة *</label>
+        <input id="className" class="form-input" placeholder="مثال: الصفوف الأولية" required />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" data-i18n="teacherNameLabel">اسم المعلم</label>
+        <input id="teacherName" class="form-input" placeholder="مثال: عبدالله" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" data-i18n="teacherPhotoLabel">شعار الحلقة (اختياري)</label>
+        <div style="display:flex; align-items:center; gap:14px; margin-top:6px;">
+          <img id="teacherPhotoPreview" src="icons/Quran icon.svg" alt=""
+            style="width:64px; height:64px; border-radius:50%; object-fit:cover; border:2px solid var(--border); background:var(--bg); flex-shrink:0;" />
+          <div style="display:flex; flex-direction:column; gap:8px; flex:1;">
+            <label class="btn btn-secondary" for="teacherPhotoInput"
+              style="cursor:pointer; padding:0.4rem 1rem; font-size:0.85rem; text-align:center; display:block; margin:0;"
+              data-i18n="uploadPhoto">رفع صورة</label>
+            <input type="file" id="teacherPhotoInput" accept="image/*" style="display:none;"
+              onchange="handleTeacherPhoto(this)" />
+            <button type="button" id="teacherPhotoClearBtn" class="btn" onclick="clearTeacherPhoto()"
+              style="display:none; padding:0.4rem 1rem; font-size:0.85rem; background:#FEE2E2; color:#DC2626; margin:0;"
+              data-i18n="removePhoto">حذف الصورة</button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="form-group">
-      <label class="form-label" data-i18n="teacherGender">جنس المعلم</label>
-      <div style="display:flex; gap:10px;">
-        <button type="button" id="genderMale" class="btn btn-primary" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:0.6rem;" onclick="selectGender('male')">
-          <img src="icons/male teacher icon.svg" style="width:24px; height:24px;" alt="">
-          <span data-i18n="teacherGenderMale">معلم</span>
-        </button>
-        <button type="button" id="genderFemale" class="btn btn-secondary" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:0.6rem;" onclick="selectGender('female')">
-          <img src="icons/female teacher icon.svg" style="width:24px; height:24px;" alt="">
-          <span data-i18n="teacherGenderFemale">معلمة</span>
-        </button>
-      </div>
-      <input type="hidden" id="teacherGender" value="male" />
-    </div>
-
-    <div class="form-group">
-      <label class="form-label" data-i18n="classTime">وقت الحلقة</label>
-      <div style="display:flex; gap:10px; margin-bottom:10px;">
-        <button type="button" id="modeSalah" class="btn btn-primary" style="flex:1; padding:0.55rem;" onclick="selectTimeMode('salah')" data-i18n="salahTime">وقت الصلاة</button>
-        <button type="button" id="modeCustom" class="btn btn-secondary" style="flex:1; padding:0.55rem;" onclick="selectTimeMode('custom')" data-i18n="customTime">وقت مخصص</button>
-      </div>
-      <div id="salahButtons" style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" id="salahFajr" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem 0.3rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;" onclick="selectSalahTime('fajr')"><img src="icons/salah-fajr.svg" style="width:16px; height:16px;" alt=""><span data-i18n="fajr">الفجر</span></button>
-        <button type="button" id="salahDhuhr" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem 0.3rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;" onclick="selectSalahTime('dhuhr')"><img src="icons/salah-dhuhr.svg" style="width:16px; height:16px;" alt=""><span data-i18n="dhuhr">الظهر</span></button>
-        <button type="button" id="salahAsr" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem 0.3rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;" onclick="selectSalahTime('asr')"><img src="icons/salah-asr.svg" style="width:16px; height:16px;" alt=""><span data-i18n="asr">العصر</span></button>
-        <button type="button" id="salahMaghrib" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem 0.3rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;" onclick="selectSalahTime('maghrib')"><img src="icons/salah-maghrib.svg" style="width:16px; height:16px;" alt=""><span data-i18n="maghrib">المغرب</span></button>
-        <button type="button" id="salahIsha" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem 0.3rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;" onclick="selectSalahTime('isha')"><img src="icons/salah-isha.svg" style="width:16px; height:16px;" alt=""><span data-i18n="isha">العشاء</span></button>
-      </div>
-      <div id="customTimeWrap" style="display:none; margin-top:8px;">
-        <input type="time" id="classTimeCustom" class="form-input" />
-      </div>
-      <input type="hidden" id="classTime" value="dhuhr" />
-    </div>
-
-    <!-- Card Theme -->
-    <div class="form-group">
-      <label class="form-label">تصميم بطاقة الحلقة</label>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
-        <button type="button" id="cardTheme-none" class="btn btn-primary"
-          style="flex:1; min-width:52px; height:52px; border-radius:10px; font-size:0.75rem; font-weight:700;"
-          onclick="selectCardTheme('none')">بلا</button>
-        <button type="button" id="cardTheme-pink" class="btn btn-secondary"
-          style="flex:1; min-width:52px; height:52px; border-radius:10px; padding:0; overflow:hidden; border:2px solid var(--border);"
-          onclick="selectCardTheme('pink')">
-          <img src="themes/Pink_theme.png" style="width:100%; height:100%; object-fit:cover; display:block;" alt=""></button>
-        <button type="button" id="cardTheme-green" class="btn btn-secondary"
-          style="flex:1; min-width:52px; height:52px; border-radius:10px; padding:0; overflow:hidden; border:2px solid var(--border);"
-          onclick="selectCardTheme('green')">
-          <img src="themes/green_theme.png" style="width:100%; height:100%; object-fit:cover; display:block;" alt=""></button>
-        <button type="button" id="cardTheme-purple" class="btn btn-secondary"
-          style="flex:1; min-width:52px; height:52px; border-radius:10px; padding:0; overflow:hidden; border:2px solid var(--border);"
-          onclick="selectCardTheme('purple')">
-          <img src="themes/puple_theme.png" style="width:100%; height:100%; object-fit:cover; display:block;" alt=""></button>
-      </div>
-      <input type="hidden" id="cardTheme" value="none" />
-    </div>
-
-    <!-- Class Days — SINGLE SECTION -->
-    <div class="form-group" style="border-top:2px solid var(--border); padding-top:16px; margin-top:8px;">
-      <label class="form-label" style="margin-bottom:10px; display:block;">📅 أيام الحلقة | Class Days</label>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" id="day-sat" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;" onclick="toggleDay('sat')">السبت</button>
-        <button type="button" id="day-sun" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;" onclick="toggleDay('sun')">الأحد</button>
-        <button type="button" id="day-mon" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;" onclick="toggleDay('mon')">الاثنين</button>
-        <button type="button" id="day-tue" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;" onclick="toggleDay('tue')">الثلاثاء</button>
-        <button type="button" id="day-wed" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;" onclick="toggleDay('wed')">الأربعاء</button>
-        <button type="button" id="day-thu" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;" onclick="toggleDay('thu')">الخميس</button>
-        <button type="button" id="day-fri" class="btn btn-secondary" style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;" onclick="toggleDay('fri')">الجمعة</button>
-      </div>
-      <input type="hidden" id="classDays" value="[]" />
-      <div style="font-size:0.75rem; color:var(--text-muted); margin-top:8px;">اتركها فارغة إذا كانت الحلقة يومية | Leave empty for daily</div>
-    </div>
-
-    <!-- Fee System -->
-    <div class="form-group" style="border-top:2px solid var(--border); padding-top:16px; margin-top:8px;">
-      <div style="display:flex; align-items:center; justify-content:space-between;">
-        <label class="form-label" style="margin:0; display:flex; align-items:center; gap:6px;">
-          <img src="icons/fee icon.svg" style="width:18px;height:18px;vertical-align:middle;"> نظام الرسوم
-        </label>
-        <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-          <input type="checkbox" id="feesEnabled" onchange="toggleFeeSection(this.checked)" style="width:20px; height:20px; cursor:pointer;" />
-          <span style="font-size:0.88rem; color:var(--text-muted);">تفعيل</span>
-        </label>
-      </div>
-    </div>
-
-    <div id="feeSectionWrap" style="display:none;">
       <div class="form-group">
-        <label class="form-label">دورية الرسوم</label>
+        <label class="form-label" data-i18n="teacherGender">جنس المعلم</label>
+        <div style="display:flex; gap:10px;">
+          <button type="button" id="genderMale" class="btn btn-primary"
+            style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:0.6rem;"
+            onclick="selectGender('male')">
+            <img src="icons/male teacher icon.svg" style="width:24px; height:24px;" alt="">
+            <span data-i18n="teacherGenderMale">معلم</span>
+          </button>
+          <button type="button" id="genderFemale" class="btn btn-secondary"
+            style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:0.6rem;"
+            onclick="selectGender('female')">
+            <img src="icons/female teacher icon.svg" style="width:24px; height:24px;" alt="">
+            <span data-i18n="teacherGenderFemale">معلمة</span>
+          </button>
+        </div>
+        <input type="hidden" id="teacherGender" value="male" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" data-i18n="classTime">وقت الحلقة</label>
+        <div style="display:flex; gap:10px; margin-bottom:10px;">
+          <button type="button" id="modeSalah" class="btn btn-primary" style="flex:1; padding:0.55rem;"
+            onclick="selectTimeMode('salah')" data-i18n="salahTime">وقت الصلاة</button>
+          <button type="button" id="modeCustom" class="btn btn-secondary" style="flex:1; padding:0.55rem;"
+            onclick="selectTimeMode('custom')" data-i18n="customTime">وقت مخصص</button>
+        </div>
+        <div id="salahButtons" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="salahFajr" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem 0.3rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;"
+            onclick="selectSalahTime('fajr')"><img src="icons/salah-fajr.svg" style="width:16px; height:16px;"
+              alt=""><span data-i18n="fajr">الفجر</span></button>
+          <button type="button" id="salahDhuhr" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem 0.3rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;"
+            onclick="selectSalahTime('dhuhr')"><img src="icons/salah-dhuhr.svg" style="width:16px; height:16px;"
+              alt=""><span data-i18n="dhuhr">الظهر</span></button>
+          <button type="button" id="salahAsr" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem 0.3rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;"
+            onclick="selectSalahTime('asr')"><img src="icons/salah-asr.svg" style="width:16px; height:16px;"
+              alt=""><span data-i18n="asr">العصر</span></button>
+          <button type="button" id="salahMaghrib" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem 0.3rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;"
+            onclick="selectSalahTime('maghrib')"><img src="icons/salah-maghrib.svg" style="width:16px; height:16px;"
+              alt=""><span data-i18n="maghrib">المغرب</span></button>
+          <button type="button" id="salahIsha" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem 0.3rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;"
+            onclick="selectSalahTime('isha')"><img src="icons/salah-isha.svg" style="width:16px; height:16px;"
+              alt=""><span data-i18n="isha">العشاء</span></button>
+        </div>
+        <div id="customTimeWrap" style="display:none; margin-top:8px;">
+          <input type="time" id="classTimeCustom" class="form-input" />
+        </div>
+        <input type="hidden" id="classTime" value="dhuhr" />
+      </div>
+
+      <!-- Card Theme -->
+      <div class="form-group">
+        <label class="form-label">تصميم بطاقة الحلقة</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+          <button type="button" id="cardTheme-none" class="btn btn-primary"
+            style="flex:1; min-width:52px; height:52px; border-radius:10px; font-size:0.75rem; font-weight:700;"
+            onclick="selectCardTheme('none')">بلا</button>
+          <button type="button" id="cardTheme-pink" class="btn btn-secondary"
+            style="flex:1; min-width:52px; height:52px; border-radius:10px; padding:0; overflow:hidden; border:2px solid var(--border);"
+            onclick="selectCardTheme('pink')">
+            <img src="themes/Pink_theme.png" style="width:100%; height:100%; object-fit:cover; display:block;"
+              alt=""></button>
+          <button type="button" id="cardTheme-green" class="btn btn-secondary"
+            style="flex:1; min-width:52px; height:52px; border-radius:10px; padding:0; overflow:hidden; border:2px solid var(--border);"
+            onclick="selectCardTheme('green')">
+            <img src="themes/green_theme.png" style="width:100%; height:100%; object-fit:cover; display:block;"
+              alt=""></button>
+          <button type="button" id="cardTheme-purple" class="btn btn-secondary"
+            style="flex:1; min-width:52px; height:52px; border-radius:10px; padding:0; overflow:hidden; border:2px solid var(--border);"
+            onclick="selectCardTheme('purple')">
+            <img src="themes/puple_theme.png" style="width:100%; height:100%; object-fit:cover; display:block;"
+              alt=""></button>
+        </div>
+        <input type="hidden" id="cardTheme" value="none" />
+      </div>
+
+      <!-- Class Days — SINGLE SECTION -->
+      <div class="form-group" style="border-top:2px solid var(--border); padding-top:16px; margin-top:8px;">
+        <label class="form-label" style="margin-bottom:10px; display:block;">📅 أيام الحلقة | Class Days</label>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" id="feePeriod-monthly" class="btn btn-primary" style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;" onclick="selectFeePeriod('monthly')">شهري</button>
-          <button type="button" id="feePeriod-weekly"  class="btn btn-secondary" style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;" onclick="selectFeePeriod('weekly')">أسبوعي</button>
-          <button type="button" id="feePeriod-term"    class="btn btn-secondary" style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;" onclick="selectFeePeriod('term')">فصل دراسي</button>
-          <button type="button" id="feePeriod-custom"  class="btn btn-secondary" style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;" onclick="selectFeePeriod('custom')">مخصص</button>
+          <button type="button" id="day-sat" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
+            onclick="toggleDay('sat')">السبت</button>
+          <button type="button" id="day-sun" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
+            onclick="toggleDay('sun')">الأحد</button>
+          <button type="button" id="day-mon" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
+            onclick="toggleDay('mon')">الاثنين</button>
+          <button type="button" id="day-tue" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
+            onclick="toggleDay('tue')">الثلاثاء</button>
+          <button type="button" id="day-wed" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
+            onclick="toggleDay('wed')">الأربعاء</button>
+          <button type="button" id="day-thu" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
+            onclick="toggleDay('thu')">الخميس</button>
+          <button type="button" id="day-fri" class="btn btn-secondary"
+            style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
+            onclick="toggleDay('fri')">الجمعة</button>
         </div>
-        <input type="hidden" id="feePeriod" value="monthly" />
+        <input type="hidden" id="classDays" value="[]" />
+        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:8px;">اتركها فارغة إذا كانت الحلقة يومية |
+          Leave empty for daily</div>
       </div>
-      <div class="form-group">
-        <label class="form-label">العملة</label>
-        <input id="feeCurrency" class="form-input" placeholder="مثال: SAR، USD، KES، ريال" />
+
+      <!-- Fee System -->
+      <div class="form-group" style="border-top:2px solid var(--border); padding-top:16px; margin-top:8px;">
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <label class="form-label" style="margin:0; display:flex; align-items:center; gap:6px;">
+            <img src="icons/fee icon.svg" style="width:18px;height:18px;vertical-align:middle;"> نظام الرسوم
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+            <input type="checkbox" id="feesEnabled" onchange="toggleFeeSection(this.checked)"
+              style="width:20px; height:20px; cursor:pointer;" />
+            <span style="font-size:0.88rem; color:var(--text-muted);">تفعيل</span>
+          </label>
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label" style="display:flex; align-items:center; gap:6px;"><img src="icons/bank icon.svg" style="width:16px; height:16px;" alt=""> التحويل البنكي (اختياري)</label>
-        <input id="feeBankName"    class="form-input" placeholder="اسم البنك" style="margin-bottom:8px;" />
-        <input id="feeBankAccount" class="form-input" placeholder="رقم الحساب / IBAN" />
+
+      <div id="feeSectionWrap" style="display:none;">
+        <div class="form-group">
+          <label class="form-label">دورية الرسوم</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="feePeriod-monthly" class="btn btn-primary"
+              style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;"
+              onclick="selectFeePeriod('monthly')">شهري</button>
+            <button type="button" id="feePeriod-weekly" class="btn btn-secondary"
+              style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;"
+              onclick="selectFeePeriod('weekly')">أسبوعي</button>
+            <button type="button" id="feePeriod-term" class="btn btn-secondary"
+              style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;"
+              onclick="selectFeePeriod('term')">فصل دراسي</button>
+            <button type="button" id="feePeriod-custom" class="btn btn-secondary"
+              style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;"
+              onclick="selectFeePeriod('custom')">مخصص</button>
+          </div>
+          <input type="hidden" id="feePeriod" value="monthly" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">العملة</label>
+          <input id="feeCurrency" class="form-input" placeholder="مثال: SAR، USD، KES، ريال" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" style="display:flex; align-items:center; gap:6px;"><img src="icons/bank icon.svg"
+              style="width:16px; height:16px;" alt=""> التحويل البنكي (اختياري)</label>
+          <input id="feeBankName" class="form-input" placeholder="اسم البنك" style="margin-bottom:8px;" />
+          <input id="feeBankAccount" class="form-input" placeholder="رقم الحساب / IBAN" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" style="display:flex; align-items:center; gap:6px;"><img src="icons/wallet icon.svg"
+              style="width:16px; height:16px;" alt=""> المحفظة الإلكترونية (اختياري)</label>
+          <input id="feeStcNumber" class="form-input" placeholder="رقم الجوال أو المحفظة" />
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label" style="display:flex; align-items:center; gap:6px;"><img src="icons/wallet icon.svg" style="width:16px; height:16px;" alt=""> المحفظة الإلكترونية (اختياري)</label>
-        <input id="feeStcNumber" class="form-input" placeholder="رقم الجوال أو المحفظة" />
-      </div>
-    </div>
 
-    <button id="btnSave" class="btn btn-success btn-full" style="font-size:1.05rem; padding:0.85rem; margin-top:6px; display:flex; align-items:center; justify-content:center; gap:8px;"><img src="icons/save icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""><span data-i18n="saveClass">حفظ الحلقة</span></button>
-    <button id="btnDelete" class="btn btn-danger-soft btn-full" style="margin-top:10px; display:none; gap:8px;">
-      <img src="icons/delete icon.svg" style="width:18px; height:18px;" alt="">
-      <span data-i18n="deleteClass">حذف الحلقة</span>
-    </button>
+      <button id="btnSave" class="btn btn-success btn-full"
+        style="font-size:1.05rem; padding:0.85rem; margin-top:6px; display:flex; align-items:center; justify-content:center; gap:8px;"><img
+          src="icons/save icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""><span
+          data-i18n="saveClass">حفظ الحلقة</span></button>
+      <button id="btnDelete" class="btn btn-danger-soft btn-full" style="margin-top:10px; display:none; gap:8px;">
+        <img src="icons/delete icon.svg" style="width:18px; height:18px;" alt="">
+        <span data-i18n="deleteClass">حذف الحلقة</span>
+      </button>
 
-  </section>
-</main>
+    </section>
+  </main>
 
-<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+  <footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
 
-<script src="js/db.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/nav.js"></script>
-<script src="js/add-class.js"></script>
-<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
+  <script src="js/db.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/add-class.js"></script>
+  <!-- Cloudflare Web Analytics -->
+  <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js'
+    data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
+
 </html>

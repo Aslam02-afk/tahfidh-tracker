@@ -172,6 +172,11 @@
     const feesEnabled = qs('feesEnabled').checked;
 
     const existingClass = isEdit ? getHalaqahById(classId) : null;
+    const selectedClassDays = getSelectedDays();
+    const syncedWeekendDays = selectedClassDays.length
+      ? SCHEDULE_DAY_KEYS.filter(d => !selectedClassDays.includes(d))
+      : (existingClass && Array.isArray(existingClass.weekendDays) ? existingClass.weekendDays : []);
+
     const halaqah = Object.assign({}, existingClass || {}, {
       id:              isEdit ? classId : uid(),
       name:            name,
@@ -182,7 +187,8 @@
       cardTheme:       qs("cardTheme").value || 'none',
       teacherPhoto:    safePhotoUrl(teacherPhotoBase64) || '',
       notes:           qs("notes") ? qs("notes").value.trim() : (existingClass?.notes || ''),
-      classDays:       getSelectedDays(),
+      classDays:       selectedClassDays,
+      weekendDays:     syncedWeekendDays,
       feesEnabled:     feesEnabled,
       feePeriod:       feesEnabled ? qs("feePeriod").value          : '',
       feeCurrency:     feesEnabled ? qs("feeCurrency").value.trim() : '',

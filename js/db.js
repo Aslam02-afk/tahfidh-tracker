@@ -317,16 +317,27 @@ function getNowInTimezone(tz) {
       });
       const parts = {};
       fmt.formatToParts(now).forEach(p => { parts[p.type] = p.value; });
-      const hh = parts.hour === '24' ? '00' : parts.hour;
+      const rawHour = parts.hour === '24' ? '00' : String(parts.hour || '00');
+      const hh = rawHour.padStart(2, '0');
+      const mm = String(parts.minute || '00').padStart(2, '0');
+      const dateStr = `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
       return {
-        dateStr: `${parts.year}-${parts.month}-${parts.day}`,
-        timeStr: `${hh}:${parts.minute}`
+        dateStr,
+        timeStr: `${hh}:${mm}`,
+        minutes: Number(hh) * 60 + Number(mm),
+        dayKey: getDayKeyForYmd(dateStr)
       };
     }
   } catch (_) {}
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
-  return { dateStr: localDateStr(now), timeStr: `${hh}:${mm}` };
+  const dateStr = localDateStr(now);
+  return {
+    dateStr,
+    timeStr: `${hh}:${mm}`,
+    minutes: now.getHours() * 60 + now.getMinutes(),
+    dayKey: SCHEDULE_DAY_KEYS[now.getDay()]
+  };
 }
 
 function parseYmd(dateStr) {

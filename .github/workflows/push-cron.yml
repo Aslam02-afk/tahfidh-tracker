@@ -1,0 +1,36 @@
+name: Web Push Class Reminders Cron
+
+on:
+  schedule:
+    # Runs every 5 minutes to trigger scheduled class-time Web Push reminders
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-push-cron:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call /api/push-cron
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "Error: APP_URL repository secret is not set (e.g. https://your-app.vercel.app)."
+            exit 1
+          fi
+          BASE_URL="${APP_URL%/}"
+          if [ -n "$CRON_SECRET" ]; then
+            HTTP_CODE=$(curl -sS -o /tmp/cron_resp.json -w "%{http_code}" \
+              -H "Authorization: Bearer ${CRON_SECRET}" \
+              "${BASE_URL}/api/push-cron")
+          else
+            HTTP_CODE=$(curl -sS -o /tmp/cron_resp.json -w "%{http_code}" \
+              "${BASE_URL}/api/push-cron")
+          fi
+          echo "HTTP $HTTP_CODE"
+          cat /tmp/cron_resp.json
+          echo ""
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            exit 1
+          fi
