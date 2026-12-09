@@ -518,12 +518,56 @@
     }
   };
 
-  // ── 4. Test Notification Button ──────────────────────────────────────────
+  // ── 4. One-Time Test Notification Confirmation (per device) ──────────────
+  const TEST_NOTIF_CONFIRMED_KEY = 'tahfidh_test_notification_confirmed';
   const testBtn = qs('testNotificationBtn');
+  const verifiedBadge = qs('testNotificationVerifiedBadge');
+
+  function isNotificationPermissionGranted() {
+    return ('Notification' in window) && Notification.permission === 'granted';
+  }
+
+  function readTestNotificationConfirmed() {
+    try {
+      const raw = localStorage.getItem(TEST_NOTIF_CONFIRMED_KEY);
+      if (raw === null) {
+        localStorage.setItem(TEST_NOTIF_CONFIRMED_KEY, 'false');
+        return false;
+      }
+      if (!isNotificationPermissionGranted()) {
+        if (raw === 'true') {
+          localStorage.setItem(TEST_NOTIF_CONFIRMED_KEY, 'false');
+        }
+        return false;
+      }
+      return raw === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function writeTestNotificationConfirmed(confirmed) {
+    try {
+      localStorage.setItem(TEST_NOTIF_CONFIRMED_KEY, confirmed ? 'true' : 'false');
+    } catch (_) {}
+  }
+
+  function syncTestNotificationUI() {
+    const confirmed = readTestNotificationConfirmed();
+    if (testBtn) {
+      testBtn.style.display = confirmed ? 'none' : 'flex';
+    }
+    if (verifiedBadge) {
+      verifiedBadge.style.display = confirmed ? 'inline-flex' : 'none';
+    }
+  }
+
   if (testBtn) {
     testBtn.onclick = async function() {
       if (!('Notification' in window)) {
         console.warn('[TahfidhNotify] Test failed: Notification API unsupported.');
+        writeTestNotificationConfirmed(false);
+        syncTestNotificationUI();
         showPushStatus(formatNotifyFailure({ reason: 'unsupported' }), 'error');
         return;
       }
@@ -539,6 +583,8 @@
 
       if (perm !== 'granted') {
         console.warn('[TahfidhNotify] Test blocked: Notification.permission is "' + perm + '".');
+        writeTestNotificationConfirmed(false);
+        syncTestNotificationUI();
         showPushStatus(formatNotifyFailure({ reason: 'permission_' + perm }), 'error');
         return;
       }
@@ -552,14 +598,18 @@
       try {
         halaqah = getHalaqahById(classId) || halaqah;
         const res = await window.TahfidhNotify.sendTestNotification(halaqah);
-        if (res.ok) {
+        if (res && res.ok && isNotificationPermissionGranted()) {
+          writeTestNotificationConfirmed(true);
+          syncTestNotificationUI();
           showPushStatus(
             isAr
-              ? '✅ تم إرسال الإشعار التجريبي بنجاح'
-              : '✅ Test notification sent successfully',
+              ? '✅ تم التحقق من الإشعارات بنجاح على هذا الجهاز'
+              : '✅ Notifications verified on this device',
             'ok'
           );
         } else {
+          writeTestNotificationConfirmed(false);
+          syncTestNotificationUI();
           showPushStatus(formatNotifyFailure(res), 'error');
         }
       } finally {
@@ -568,7 +618,14 @@
     };
   }
 
+  // Re-evaluate confirmation state if user revokes or grants permission while away
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible') syncTestNotificationUI();
+  });
+  window.addEventListener('focus', syncTestNotificationUI);
+
   async function initNotificationDiagnostics() {
+    syncTestNotificationUI();
     halaqah = getHalaqahById(classId) || halaqah;
     if (!halaqah.remindersEnabled) return;
     if (!('Notification' in window)) {

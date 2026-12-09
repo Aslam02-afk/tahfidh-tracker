@@ -107,6 +107,24 @@
       display: none;
     }
     .cs-status-pill.show { display: block; }
+    .cs-verified-badge {
+      margin-top: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.12);
+      color: #15803D;
+      border: 1px solid rgba(22, 163, 74, 0.25);
+    }
+    html.dark .cs-verified-badge {
+      background: rgba(22, 163, 74, 0.22);
+      color: #86EFAC;
+      border-color: rgba(134, 239, 172, 0.3);
+    }
   </style>
 </head>
 <body translate="no" class="notranslate">
@@ -216,6 +234,11 @@
       <img src="icons/bell icon.svg" style="width:16px; height:16px;" alt="">
       <span data-i18n="testNotificationBtn">إرسال إشعار تجريبي الآن</span>
     </button>
+
+    <div id="testNotificationVerifiedBadge" class="cs-verified-badge" style="display:none;" role="status" aria-live="polite">
+      <img src="icons/check-circle icon.svg" style="width:15px; height:15px;" alt="">
+      <span data-i18n="notificationsVerifiedBadge">تم التحقق من الإشعارات</span>
+    </div>
 
     <div class="cs-ios-hint" data-i18n="iosPushHint">
       📱 لمستخدمي iPhone / iPad (Safari): لتفعيل إشعارات الويب، اضغط زر المشاركة (Share) ثم اختر «إضافة إلى الشاشة الرئيسية» (Add to Home Screen) وافتح التطبيق من الشاشة الرئيسية.
