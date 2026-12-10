@@ -929,7 +929,7 @@ function surahSearchInput(id, selected) {
     if (!topModal) return;
 
     if (e.key === 'Escape') {
-      if (topModal.id === 'ttPinLockOverlay') return;
+      if (topModal.id === 'ttPinLockOverlay' || topModal.id === 'ttTermsGateOverlay') return;
       e.preventDefault();
       if (topModal.id === 'ttConfirmModal' && typeof topModal._closeWith === 'function') {
         topModal._closeWith(false);
@@ -1313,6 +1313,276 @@ function surahSearchInput(id, selected) {
       document.addEventListener('DOMContentLoaded', checkAndLockOnOpen);
     } else {
       checkAndLockOnOpen();
+    }
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// ===== First-Launch Local-Storage Terms Gate & Smart Backup Reminder Banner =====
+(function setupOwnershipTermsAndBackupBanner(globalScope) {
+  const TERMS_STORAGE_KEY = 'tahfidh_terms_accepted_v1';
+
+  function getTermsState() {
+    try {
+      const raw = globalScope.localStorage && globalScope.localStorage.getItem(TERMS_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.accepted === true && typeof parsed.timestamp === 'string' && parsed.timestamp) {
+        return parsed;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function hasAcceptedTerms() {
+    return Boolean(getTermsState());
+  }
+
+  function acceptTerms(nowIso) {
+    const payload = {
+      accepted: true,
+      timestamp: typeof nowIso === 'string' && nowIso ? nowIso : new Date().toISOString()
+    };
+    try {
+      if (globalScope.localStorage) {
+        globalScope.localStorage.setItem(TERMS_STORAGE_KEY, JSON.stringify(payload));
+      }
+    } catch (_) {}
+    return payload;
+  }
+
+  function isPrivacyPage() {
+    try {
+      const file = (globalScope.location && globalScope.location.pathname ? globalScope.location.pathname : '')
+        .split('/').pop().toLowerCase();
+      return file === 'privacy.html';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function iconSvg(name, size) {
+    return typeof ttIcon === 'function' ? ttIcon(name, { size: size || 18 }) : '';
+  }
+
+  function renderTermsGateOverlay() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    if (hasAcceptedTerms() || isPrivacyPage()) return null;
+    const existing = document.getElementById('ttTermsGateOverlay');
+    if (existing) return existing;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'ttTermsGateOverlay';
+    overlay.className = 'tt-modal show tt-terms-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'ttTermsGateTitle');
+
+    function paint(lang) {
+      const isEn = lang === 'en';
+      overlay.setAttribute('dir', isEn ? 'ltr' : 'rtl');
+      overlay.innerHTML =
+        '<div class="tt-modal-box tt-terms-card">' +
+          '<div class="tt-terms-top">' +
+            '<img src="assets_icons/appicon.svg" alt="Tahfidh Tracker" class="tt-terms-logo" />' +
+            '<div class="tt-terms-brand">' +
+              '<div class="tt-terms-title" id="ttTermsGateTitle">' +
+                (isEn ? 'Welcome to Tahfidh Tracker' : 'أهلاً بك في متتبع التحفيظ') +
+              '</div>' +
+              '<div class="tt-terms-owner">' +
+                (isEn ? 'Owned &amp; Designed for Alhudaa Program (برنامج الهدى)' : 'مملوك لبرنامج الهدى (Alhudaa Program)') +
+              '</div>' +
+            '</div>' +
+            '<button type="button" class="tt-terms-lang-btn" id="ttTermsLangBtn" aria-label="Switch language">' +
+              (isEn ? 'العربية' : 'EN') +
+            '</button>' +
+          '</div>' +
+
+          '<div class="tt-terms-points">' +
+            '<div class="tt-terms-point">' +
+              '<span class="tt-terms-point-ico">' + iconSvg('shield', 18) + '</span>' +
+              '<div>' +
+                '<strong>' + (isEn ? 'Alhudaa Program Ownership' : 'ملكية برنامج الهدى') + '</strong>' +
+                '<p>' + (isEn
+                  ? 'Tahfidh Tracker is designed and owned by Alhudaa Program (برنامج الهدى).'
+                  : 'تطبيق متتبع التحفيظ صُمم وهو مملوك بالكامل لصالح برنامج الهدى (Alhudaa Program).') + '</p>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="tt-terms-point">' +
+              '<span class="tt-terms-point-ico">' + iconSvg('hard-drive', 18) + '</span>' +
+              '<div>' +
+                '<strong>' + (isEn ? 'Local-Only Device Storage' : 'تخزين محلي على جهازك فقط') + '</strong>' +
+                '<p>' + (isEn
+                  ? 'All student records, attendance, exams, fee logs, and photos are stored strictly on your device (localStorage / IndexedDB) for privacy and offline speed — no cloud server holds a copy.'
+                  : 'جميع سجلات الطلاب والحضور والاختبارات والرسوم والصور تُحفظ محلياً على جهازك فقط (localStorage / IndexedDB) للخصوصية والعمل دون إنترنت — ولا توجد نسخة على أي خادم سحابي.') + '</p>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="tt-terms-point">' +
+              '<span class="tt-terms-point-ico tt-terms-point-warn">' + iconSvg('alert-triangle', 18) + '</span>' +
+              '<div>' +
+                '<strong>' + (isEn ? 'Backup &amp; Data Responsibility' : 'مسؤولية النسخ الاحتياطي') + '</strong>' +
+                '<p>' + (isEn
+                  ? 'Uninstalling the app, clearing browser/app storage, or losing/resetting your device permanently erases your data unless you export backups. You are responsible for safeguarding your backups; Alhudaa Program cannot recover lost local data.'
+                  : 'إلغاء تثبيت التطبيق أو مسح بيانات التخزين أو فقدان/إعادة ضبط الجهاز يؤدي إلى حذف بياناتك نهائياً ما لم تصدّر نسخاً احتياطية. أنت مسؤول عن حفظ نسخك الاحتياطية؛ ولا يمكن لبرنامج الهدى استعادة البيانات المحلية المفقودة.') + '</p>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="tt-terms-link-row">' +
+            '<a href="privacy.html?lang=' + (isEn ? 'en' : 'ar') + '" class="tt-terms-policy-link">' +
+              iconSvg('file-text', 15) +
+              '<span>' + (isEn ? 'Read Full Terms &amp; Privacy Policy' : 'قراءة الشروط الكاملة وسياسة الخصوصية') + '</span>' +
+            '</a>' +
+          '</div>' +
+
+          '<button type="button" id="ttTermsAcceptBtn" class="btn btn-primary btn-full tt-terms-accept-btn">' +
+            iconSvg('check-circle', 18) +
+            '<span>' + (isEn ? 'I Understand &amp; Agree — أفهم وأوافق' : 'أفهم وأوافق — I Understand &amp; Agree') + '</span>' +
+          '</button>' +
+        '</div>';
+
+      const langBtn = overlay.querySelector('#ttTermsLangBtn');
+      if (langBtn) {
+        langBtn.onclick = function () {
+          const next = isEn ? 'ar' : 'en';
+          try { localStorage.setItem('appLang', next); } catch (_) {}
+          if (typeof applyLang === 'function') applyLang();
+          paint(next);
+        };
+      }
+
+      const acceptBtn = overlay.querySelector('#ttTermsAcceptBtn');
+      if (acceptBtn) {
+        acceptBtn.onclick = function () {
+          acceptTerms();
+          document.body.style.overflow = '';
+          if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        };
+      }
+    }
+
+    const currentLang = typeof getLang === 'function' ? getLang() : (localStorage.getItem('appLang') || 'ar');
+    paint(currentLang);
+    document.body.style.overflow = 'hidden';
+    document.body.appendChild(overlay);
+    return overlay;
+  }
+
+  function ensureTermsGate() {
+    if (!hasAcceptedTerms() && !isPrivacyPage()) {
+      return renderTermsGateOverlay();
+    }
+    return null;
+  }
+
+  function renderBackupReminderBanner() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    const file = (globalScope.location && globalScope.location.pathname ? globalScope.location.pathname : '')
+      .split('/').pop().toLowerCase();
+    const isHomeOrClass = file === '' || file === 'index.html' || file === 'class.html';
+    if (!isHomeOrClass) return null;
+
+    const existing = document.getElementById('ttBackupReminderBanner');
+    if (typeof shouldShowBackupReminder !== 'function') return null;
+
+    const check = shouldShowBackupReminder();
+    if (!check || !check.show) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return null;
+    }
+    if (existing) return existing;
+
+    const main = document.querySelector('#tab-home .main-content') || document.querySelector('main.main-content');
+    if (!main) return null;
+
+    const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
+    const banner = document.createElement('div');
+    banner.id = 'ttBackupReminderBanner';
+    banner.className = 'tt-backup-banner';
+    banner.setAttribute('role', 'region');
+    banner.setAttribute('aria-label', isAr ? 'تذكير بالنسخ الاحتياطي' : 'Backup Reminder');
+
+    const titleTxt = typeof t === 'function' ? t('backupBannerTitle') : (isAr ? 'تذكير بالنسخ الاحتياطي' : 'Backup Reminder');
+    const descTxt = typeof t === 'function' ? t('backupBannerDesc') : (isAr
+      ? 'بياناتك محفوظة على جهازك فقط. احفظ نسخة احتياطية الآن لحمايتها.'
+      : 'Your records are stored locally on this device. Export a backup to keep them safe.');
+    const nowTxt = typeof t === 'function' ? t('backupNowBtn') : (isAr ? 'نسخ احتياطي الآن' : 'Export Backup');
+    const laterTxt = typeof t === 'function' ? t('backupLaterBtn') : (isAr ? 'لاحقاً' : 'Later');
+
+    banner.innerHTML =
+      '<div class="tt-backup-banner-body">' +
+        '<span class="tt-backup-banner-ico">' + iconSvg('hard-drive', 19) + '</span>' +
+        '<div style="flex:1; min-width:0;">' +
+          '<div class="tt-backup-banner-title">' + escapeHtml(titleTxt) + '</div>' +
+          '<div class="tt-backup-banner-desc">' + escapeHtml(descTxt) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="tt-backup-banner-actions">' +
+        '<button type="button" id="ttBackupNowBtn" class="btn btn-primary tt-backup-btn">' +
+          iconSvg('download', 15) + '<span>' + escapeHtml(nowTxt) + '</span>' +
+        '</button>' +
+        '<button type="button" id="ttBackupLaterBtn" class="btn btn-secondary tt-backup-btn">' +
+          '<span>' + escapeHtml(laterTxt) + '</span>' +
+        '</button>' +
+      '</div>';
+
+    main.insertBefore(banner, main.firstChild);
+
+    const nowBtn = banner.querySelector('#ttBackupNowBtn');
+    const laterBtn = banner.querySelector('#ttBackupLaterBtn');
+
+    if (nowBtn) {
+      nowBtn.onclick = async function () {
+        nowBtn.disabled = true;
+        try {
+          if (typeof exportDB === 'function') {
+            await exportDB();
+          } else if (typeof recordBackupCompleted === 'function') {
+            recordBackupCompleted();
+          }
+          if (banner.parentNode) banner.parentNode.removeChild(banner);
+          if (typeof showToast === 'function') {
+            showToast(isAr ? 'تم تصدير النسخة الاحتياطية بنجاح' : 'Backup exported successfully', 'ok');
+          }
+        } catch (_) {
+          nowBtn.disabled = false;
+        }
+      };
+    }
+
+    if (laterBtn) {
+      laterBtn.onclick = function () {
+        if (typeof snoozeBackupReminder === 'function') {
+          snoozeBackupReminder();
+        }
+        if (banner.parentNode) banner.parentNode.removeChild(banner);
+      };
+    }
+
+    return banner;
+  }
+
+  globalScope.TahfidhTermsGate = {
+    TERMS_STORAGE_KEY: TERMS_STORAGE_KEY,
+    getTermsState: getTermsState,
+    hasAcceptedTerms: hasAcceptedTerms,
+    acceptTerms: acceptTerms,
+    ensureTermsGate: ensureTermsGate
+  };
+  globalScope.renderBackupReminderBanner = renderBackupReminderBanner;
+
+  if (typeof document !== 'undefined') {
+    const boot = function () {
+      ensureTermsGate();
+      renderBackupReminderBanner();
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', boot);
+    } else {
+      boot();
     }
   }
 })(typeof window !== 'undefined' ? window : globalThis);

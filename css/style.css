@@ -2769,3 +2769,217 @@ body.tt-reordering * {
 html.dark .swipe-student-row.is-dragging .swipe-student-card {
   box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55), 0 0 0 2px #D4AF37 !important;
 }
+
+/* -------- First-Launch Ownership & Local-Storage Terms Gate -------- */
+.tt-terms-overlay {
+  z-index: 10060;
+  background: rgba(7, 26, 51, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 16px;
+}
+
+.tt-terms-card {
+  max-width: 440px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 1.25rem;
+  border: 1.5px solid rgba(183, 144, 46, 0.45);
+}
+
+.tt-terms-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.tt-terms-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(12, 45, 84, 0.18);
+}
+
+.tt-terms-brand {
+  flex: 1;
+  min-width: 0;
+}
+
+.tt-terms-title {
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--color-primary);
+  line-height: 1.25;
+}
+
+html.dark .tt-terms-title {
+  color: #FFFFFF;
+}
+
+.tt-terms-owner {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--color-secondary);
+  margin-top: 2px;
+}
+
+.tt-terms-lang-btn {
+  border: 1px solid rgba(183, 144, 46, 0.45);
+  background: rgba(183, 144, 46, 0.1);
+  color: var(--text-main);
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tt-terms-points {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tt-terms-point {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.03);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+html.dark .tt-terms-point {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.tt-terms-point-ico {
+  color: var(--color-primary);
+  margin-top: 2px;
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+html.dark .tt-terms-point-ico {
+  color: #F3D98B;
+}
+
+.tt-terms-point-warn {
+  color: #C66A1C !important;
+}
+
+.tt-terms-point strong {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 900;
+  margin-bottom: 2px;
+}
+
+.tt-terms-point p {
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.tt-terms-link-row {
+  text-align: center;
+  margin: 14px 0 12px;
+}
+
+.tt-terms-policy-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+html.dark .tt-terms-policy-link {
+  color: #F3D98B;
+}
+
+.tt-terms-accept-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0.85rem 1rem;
+  font-size: 0.94rem;
+  font-weight: 900;
+}
+
+/* -------- Subtle Periodic Backup Reminder Banner (Home / Class) -------- */
+.tt-backup-banner {
+  border-radius: 14px;
+  padding: 11px 12px;
+  margin-bottom: 0.85rem;
+  background: linear-gradient(135deg, rgba(12, 45, 84, 0.05), rgba(183, 144, 46, 0.11));
+  border: 1px solid rgba(183, 144, 46, 0.36);
+}
+
+html.dark .tt-backup-banner {
+  background: linear-gradient(135deg, rgba(22, 72, 117, 0.35), rgba(183, 144, 46, 0.16));
+  border-color: rgba(183, 144, 46, 0.42);
+}
+
+.tt-backup-banner-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.tt-backup-banner-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(183, 144, 46, 0.16);
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+html.dark .tt-backup-banner-ico {
+  color: #F3D98B;
+}
+
+.tt-backup-banner-title {
+  font-size: 0.86rem;
+  font-weight: 900;
+  color: var(--text-main);
+}
+
+.tt-backup-banner-desc {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-top: 2px;
+}
+
+.tt-backup-banner-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.tt-backup-btn {
+  flex: 1;
+  padding: 0.48rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}

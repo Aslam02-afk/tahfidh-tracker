@@ -208,19 +208,34 @@
     </div>
   </section>
 
+  <!-- Terms of Use & Privacy Policy -->
+  <section class="card" id="privacyPolicyRow" style="cursor:pointer;" onclick="location.href='privacy.html'">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <div style="width:42px; height:42px; border-radius:12px; background:rgba(12,45,84,0.08); color:var(--color-primary); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        <span data-tt-icon="shield" data-tt-size="21"></span>
+      </div>
+      <div style="flex:1; min-width:0;">
+        <div style="font-weight:900; font-size:0.96rem;" data-i18n="privacyTermsTitle">الشروط وسياسة الخصوصية</div>
+        <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;" data-i18n="privacyTermsSub">الملكية، التخزين المحلي، ومسؤولية النسخ الاحتياطي</div>
+      </div>
+      <span data-tt-icon="chevron-right" data-tt-size="18" class="icon-back" style="color:var(--text-muted); opacity:0.65;"></span>
+    </div>
+  </section>
+
   <!-- About (Open Footer Section) -->
   <section class="open-section" style="text-align:center; padding:0.75rem 0.5rem 0.25rem;">
     <img src="assets_icons/appicon.svg" alt="Al Hudaa" style="width:52px; height:52px; border-radius:14px; margin-bottom:10px; box-shadow:0 2px 8px rgba(0,0,0,0.12);" />
-    <div style="font-weight:900;" data-i18n="aboutTitle">برنامج الهدى | Al Hudaa Program</div>
+    <div style="font-weight:900;" data-i18n="aboutTitle">برنامج الهدى | Alhudaa Program</div>
     <div style="font-size:0.82rem; color:var(--text-muted); margin-top:6px; line-height:1.6;" data-i18n="aboutDesc">
       تطبيق لمساعدة معلمي القرآن في متابعة بيانات الطلاب وتسجيل الحفظ والمراجعة اليومية
     </div>
-    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;">Tahfidh Tracker v1.3</div>
+    <div style="font-size:0.78rem; font-weight:800; color:var(--color-primary); margin-top:10px;" data-i18n="ownedByAlhudaa">Owned by Alhudaa Program • مملوك لبرنامج الهدى</div>
+    <div style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">Tahfidh Tracker v1.3</div>
   </section>
 
 </main>
 
-<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+<footer class="branding-footer" data-i18n="ownedByAlhudaa">Owned by Alhudaa Program • مملوك لبرنامج الهدى</footer>
 
 <!-- Rate Modal -->
 <div class="tt-modal" id="rateModal" role="dialog" aria-modal="true" aria-labelledby="rateModalTitle">

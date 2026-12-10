@@ -137,6 +137,7 @@ const ALLOWED_HTML_PAGES = new Set([
   'fees.html',
   'settings.html',
   'contact.html',
+  'privacy.html',
 ]);
 
 app.get('/', (req, res) => {

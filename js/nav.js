@@ -52,7 +52,7 @@
     document.body.dataset.activeTab = initialTab;
   }
 
-  const FULLSCREEN_NO_NAV_PAGES = new Set(['live-exam.html']);
+  const FULLSCREEN_NO_NAV_PAGES = new Set(['live-exam.html', 'privacy.html']);
   const currentFile = (window.location.pathname || '').split('/').pop().toLowerCase();
 
   // ── Mount single unified bottom nav bar ──────────────────────────────────

@@ -231,41 +231,134 @@ function _showRestoreNotice() {
   }, 1000);
 }
 
-// ── Weekly backup reminder ────────────────────────────────────────────────
-async function checkBackupReminder() {
+// ── Persistent Storage Request & Smart Backup Reminder ────────────────────
+const LAST_BACKUP_AT_KEY       = 'lastBackupAt';
+const RECORDS_SINCE_BACKUP_KEY = 'recordsSinceBackup';
+const BACKUP_SNOOZE_UNTIL_KEY  = 'tahfidh_backup_snooze_until';
+const BACKUP_REMIND_DAYS       = 14;
+const BACKUP_REMIND_RECORDS    = 25;
+const BACKUP_SNOOZE_DAYS       = 3;
+
+function requestPersistentStorage() {
   try {
-    const last = localStorage.getItem(DB_REMIND_KEY);
-    const now  = Date.now();
-    const week = 7 * 24 * 60 * 60 * 1000;
-    if (last && (now - parseInt(last)) < week) return;
-
-    // Only remind if there's actual data
-    const data = dbLoad();
-    if (!data.students.length && !data.records.length) return;
-
-    localStorage.setItem(DB_REMIND_KEY, String(now));
-
-    const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
-    const msg = isAr
-      ? 'تذكير: يُنصح بتصدير نسخة احتياطية من بياناتك أسبوعيًا. هل تريد الذهاب إلى الإعدادات الآن؟'
-      : 'Reminder: It is recommended to export a backup weekly. Go to Settings now?';
-
-    const ok = typeof showConfirm === 'function'
-      ? await showConfirm(msg, {
-          title: isAr ? 'النسخ الاحتياطي الأسبوعي' : 'Weekly Backup Reminder',
-          confirmText: isAr ? 'الذهاب للإعدادات' : 'Go to Settings',
-          cancelText: isAr ? 'لاحقاً' : 'Later'
-        })
-      : false;
-
-    if (ok) {
-      if (typeof navigateToTab === 'function') {
-        navigateToTab('settings');
-      } else {
-        window.location.href = 'settings.html';
-      }
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+      return navigator.storage.persist().catch(() => false);
     }
-  } catch {}
+  } catch (_) {}
+  return Promise.resolve(false);
+}
+
+// Silently request persistent storage on app initialization
+requestPersistentStorage();
+
+function _readBackupTimestamp(raw) {
+  if (!raw) return 0;
+  const num = Number(raw);
+  if (Number.isFinite(num) && num > 0) return num;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function getRecordsSinceBackup() {
+  try {
+    const n = parseInt(localStorage.getItem(RECORDS_SINCE_BACKUP_KEY) || '0', 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function incrementRecordsSinceBackup(delta) {
+  const step = Number(delta) > 0 ? Number(delta) : 1;
+  try {
+    const next = getRecordsSinceBackup() + step;
+    localStorage.setItem(RECORDS_SINCE_BACKUP_KEY, String(next));
+    if (!localStorage.getItem(LAST_BACKUP_AT_KEY)) {
+      localStorage.setItem(LAST_BACKUP_AT_KEY, String(Date.now()));
+    }
+    return next;
+  } catch (_) {
+    return 0;
+  }
+}
+
+function recordBackupCompleted(nowMs) {
+  const ts = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  try {
+    localStorage.setItem(LAST_BACKUP_AT_KEY, String(ts));
+    localStorage.setItem(RECORDS_SINCE_BACKUP_KEY, '0');
+    localStorage.setItem(DB_REMIND_KEY, String(ts));
+    localStorage.removeItem(BACKUP_SNOOZE_UNTIL_KEY);
+  } catch (_) {}
+  return ts;
+}
+
+function snoozeBackupReminder(nowMs) {
+  const ts = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  const until = ts + BACKUP_SNOOZE_DAYS * 24 * 60 * 60 * 1000;
+  try {
+    localStorage.setItem(BACKUP_SNOOZE_UNTIL_KEY, String(until));
+  } catch (_) {}
+  return until;
+}
+
+function shouldShowBackupReminder(nowMs) {
+  const now = typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  try {
+    const data = dbLoad();
+    if (!data || !Array.isArray(data.students) || data.students.length < 1) {
+      return { show: false, reason: 'no_students', recordsSinceBackup: 0, daysSinceBackup: 0 };
+    }
+
+    const snoozeUntil = _readBackupTimestamp(localStorage.getItem(BACKUP_SNOOZE_UNTIL_KEY));
+    if (snoozeUntil && now < snoozeUntil) {
+      return { show: false, reason: 'snoozed', recordsSinceBackup: getRecordsSinceBackup(), daysSinceBackup: 0 };
+    }
+
+    const recordsSince = getRecordsSinceBackup();
+    const lastBackupTs = _readBackupTimestamp(localStorage.getItem(LAST_BACKUP_AT_KEY));
+    const daysSince = lastBackupTs ? Math.floor((now - lastBackupTs) / (24 * 60 * 60 * 1000)) : 0;
+
+    if (recordsSince >= BACKUP_REMIND_RECORDS) {
+      return { show: true, reason: 'records', recordsSinceBackup: recordsSince, daysSinceBackup: daysSince };
+    }
+
+    if (lastBackupTs && (now - lastBackupTs) >= BACKUP_REMIND_DAYS * 24 * 60 * 60 * 1000) {
+      return { show: true, reason: 'days', recordsSinceBackup: recordsSince, daysSinceBackup: daysSince };
+    }
+
+    // Seed lastBackupAt on first observation with students so 14-day clock starts cleanly
+    if (!lastBackupTs) {
+      localStorage.setItem(LAST_BACKUP_AT_KEY, String(now));
+    }
+
+    return { show: false, reason: 'fresh', recordsSinceBackup: recordsSince, daysSinceBackup: daysSince };
+  } catch (_) {
+    return { show: false, reason: 'error', recordsSinceBackup: 0, daysSinceBackup: 0 };
+  }
+}
+
+function checkBackupReminder() {
+  if (typeof window !== 'undefined' && typeof window.renderBackupReminderBanner === 'function') {
+    window.renderBackupReminderBanner();
+  }
+}
+
+if (typeof globalThis !== 'undefined') {
+  globalThis.TahfidhBackupReminder = {
+    LAST_BACKUP_AT_KEY,
+    RECORDS_SINCE_BACKUP_KEY,
+    BACKUP_SNOOZE_UNTIL_KEY,
+    BACKUP_REMIND_DAYS,
+    BACKUP_REMIND_RECORDS,
+    BACKUP_SNOOZE_DAYS,
+    requestPersistentStorage,
+    getRecordsSinceBackup,
+    incrementRecordsSinceBackup,
+    recordBackupCompleted,
+    snoozeBackupReminder,
+    shouldShowBackupReminder
+  };
 }
 
 // ===== Halaqah (Classes) =====
@@ -386,9 +479,18 @@ function saveStudent(student) {
     }
   }
   const idx = data.students.findIndex(s => s.id === next.id);
+  const isNewStudent = idx < 0;
   if (idx >= 0) data.students[idx] = next;
   else data.students.push(next);
-  return dbSave(data);
+  const saved = dbSave(data);
+  if (saved && isNewStudent) {
+    try {
+      if (!localStorage.getItem(LAST_BACKUP_AT_KEY)) {
+        localStorage.setItem(LAST_BACKUP_AT_KEY, String(Date.now()));
+      }
+    } catch (_) {}
+  }
+  return saved;
 }
 
 function deleteStudent(studentId) {
@@ -452,7 +554,9 @@ function upsertStudentExam(studentId, examObj) {
     s.examNotes   = latest.note || '';
   }
 
-  return dbSave(data) ? cleanExam : null;
+  const saved = dbSave(data);
+  if (saved && idx < 0) incrementRecordsSinceBackup(1);
+  return saved ? cleanExam : null;
 }
 
 function deleteStudentExam(studentId, examId) {
@@ -674,6 +778,7 @@ function bulkSaveClassDars(opts) {
 
   if (updatedCount === 0) return { ok: false, count: 0 };
   const saved = dbSave(data);
+  if (saved && updatedCount > 0) incrementRecordsSinceBackup(updatedCount);
   return { ok: Boolean(saved), count: saved ? updatedCount : 0 };
 }
 
@@ -682,6 +787,7 @@ function upsertDailyRecord(record) {
   const data = dbLoad();
   const key = `${record.studentId}_${record.date}`;
   const idx = data.records.findIndex(r => `${r.studentId}_${r.date}` === key);
+  const isNewRec = idx < 0;
   if (idx >= 0) data.records[idx] = record;
   else data.records.unshift(record);
   const s = data.students.find(x => x.id === record.studentId);
@@ -693,7 +799,11 @@ function upsertDailyRecord(record) {
     s.absences = studentRecords.filter(r => r.attendance === 'absent').length;
     s.late     = studentRecords.filter(r => r.attendance === 'late').length;
   }
-  return dbSave(data);
+  const saved = dbSave(data);
+  if (saved && isNewRec && !record.autoAbsent) {
+    incrementRecordsSinceBackup(1);
+  }
+  return saved;
 }
 
 function getDailyRecord(studentId, date) {
@@ -1047,8 +1157,8 @@ async function exportDB() {
   a.href = URL.createObjectURL(blob);
   a.download = `tahfidh_backup_${localDateStr()}.json`;
   a.click();
-  // Reset reminder timer after manual export
-  localStorage.setItem(DB_REMIND_KEY, String(Date.now()));
+  // Reset backup reminder timestamp & record counter after manual export
+  recordBackupCompleted();
 }
 
 function importDB(jsonText) {
