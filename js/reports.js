@@ -855,11 +855,20 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:rgba(183,144,46,0.14);border:1px solid #B7902E;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'إجازة' : 'Holiday') + '</span>'
     + '</div>';
 
+  const fontOrigin = (typeof location !== 'undefined' && location.origin && location.origin !== 'null') ? location.origin : '';
+  const amiriCss =
+    '@font-face{font-family:"Amiri";font-weight:400;font-style:normal;font-display:swap;src:url("' + fontOrigin + '/assets/fonts/Amiri-Regular.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC;}'
+    + '@font-face{font-family:"Amiri";font-weight:400;font-style:normal;font-display:swap;src:url("' + fontOrigin + '/assets/fonts/Amiri-Latin-Regular.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F;}'
+    + '@font-face{font-family:"Amiri";font-weight:700;font-style:normal;font-display:swap;src:url("' + fontOrigin + '/assets/fonts/Amiri-Bold.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC;}'
+    + '@font-face{font-family:"Amiri";font-weight:700;font-style:normal;font-display:swap;src:url("' + fontOrigin + '/assets/fonts/Amiri-Latin-Bold.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F;}';
+  const reportFontFamily = isAr ? '"Amiri",serif' : '"Segoe UI",Tahoma,Arial,"Amiri",sans-serif';
+
   return '<!DOCTYPE html><html dir="' + dir + '" lang="' + (isAr ? 'ar' : 'en') + '"><head>'
     + '<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<title>' + escapeHtml(title) + ' – ' + escapeHtml(student.name) + '</title>'
     + '<style>'
-    + 'body{margin:0;padding:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#FFFFFF;color:#0C2D54;direction:' + dir + ';}'
+    + amiriCss
+    + 'body{margin:0;padding:0;font-family:' + reportFontFamily + ';line-height:' + (isAr ? '1.65' : '1.5') + ';background:#FFFFFF;color:#0C2D54;direction:' + dir + ';}'
     + '@page{margin:1.5cm;size:A4;}'
     + '@media print{.no-print{display:none!important;}body{background:#fff;}tr{page-break-inside:avoid;}}'
     + '.page{max-width:800px;margin:0 auto;padding:20px;background:#FFFFFF;}'

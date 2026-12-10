@@ -77,6 +77,7 @@ app.all('/api/push-cron', pushCronHandler);
 // ── Serve static PWA assets (explicit allowlist only — never serve root/server files) ──
 const LONG_CACHE_DIRS = new Set([
   'icons',
+  'assets',
   'assets_icons',
   'themes',
 ]);
@@ -85,6 +86,7 @@ const PUBLIC_ASSET_DIRS = [
   'css',
   'js',
   'icons',
+  'assets',
   'assets_icons',
   'themes',
   'screenshots',

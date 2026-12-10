@@ -203,6 +203,24 @@
     return lines.length ? lines : [''];
   }
 
+  async function ensureReportFontsLoaded() {
+    if (typeof document === 'undefined' || !document.fonts) return;
+    try {
+      const sample = 'متتبع التحفيظ سجل الاختبارات 0123456789';
+      await Promise.allSettled([
+        document.fonts.load('400 16px Amiri', sample),
+        document.fonts.load('700 16px Amiri', sample),
+        document.fonts.load('400 24px Amiri', sample),
+        document.fonts.load('700 24px Amiri', sample)
+      ]);
+      if (document.fonts.ready) {
+        await document.fonts.ready;
+      }
+    } catch (_) {
+      // Proceed gracefully with fallback serif if Font Loading API is unavailable
+    }
+  }
+
   function renderReportToCanvases(report, isAr, singleTallCanvas) {
     const W = 1240;
     const PAGE_H = 1754; // A4 @ 150 DPI
@@ -213,6 +231,7 @@
     const alignEnd   = isAr ? 'left'  : 'right';
     const xStart = isAr ? (W - PAD) : PAD;
     const xEnd   = isAr ? PAD : (W - PAD);
+    const fontFamily = isAr ? '"Amiri", serif' : '"Segoe UI", Tahoma, Arial, "Amiri", sans-serif';
 
     // Build flat render rows first so we can paginate cleanly for PDF or size tightly for PNG
     const blocks = [];
@@ -329,16 +348,16 @@
       ctx.fillRect(0, 210, W, 8);
 
       ctx.fillStyle = '#F3D98B';
-      ctx.font = 'bold 24px "Segoe UI", Tahoma, Arial, sans-serif';
+      ctx.font = 'bold 24px ' + fontFamily;
       ctx.textAlign = alignStart;
       ctx.fillText(isAr ? 'متتبع التحفيظ — برنامج الهدى' : 'Tahfidh Tracker — Al Hudaa Program', xStart, 56);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 40px "Segoe UI", Tahoma, Arial, sans-serif';
+      ctx.font = 'bold 40px ' + fontFamily;
       ctx.fillText(report.student.name, xStart, 118);
 
       ctx.fillStyle = 'rgba(255,255,255,0.88)';
-      ctx.font = '600 24px "Segoe UI", Tahoma, Arial, sans-serif';
+      ctx.font = 'bold 24px ' + fontFamily;
       const subLine = [
         report.halaqah && report.halaqah.name ? report.halaqah.name : '',
         title
@@ -347,7 +366,7 @@
 
       if (pageNum > 1) {
         ctx.textAlign = alignEnd;
-        ctx.font = '600 20px "Segoe UI", Tahoma, Arial, sans-serif';
+        ctx.font = 'bold 20px ' + fontFamily;
         ctx.fillText((isAr ? 'صفحة ' : 'Page ') + pageNum, xEnd, 56);
       }
 
@@ -374,7 +393,7 @@
         ctx.fillRect(px, statsY, pillW, 44);
         ctx.strokeRect(px, statsY, pillW, 44);
         ctx.fillStyle = '#0C2D54';
-        ctx.font = 'bold 21px "Segoe UI", Tahoma, Arial, sans-serif';
+        ctx.font = 'bold 21px ' + fontFamily;
         ctx.textAlign = 'center';
         ctx.fillText(txt, px + pillW / 2, statsY + 30);
       });
@@ -389,7 +408,7 @@
       ctx.stroke();
 
       ctx.fillStyle = '#5A6B7F';
-      ctx.font = '600 18px "Segoe UI", Tahoma, Arial, sans-serif';
+      ctx.font = '400 18px ' + fontFamily;
       ctx.textAlign = 'center';
       ctx.fillText('Tahfidh Tracker • Al Hudaa Program | ' + localDateStr(), W / 2, h - 22);
     }
@@ -397,7 +416,7 @@
     function drawBlock(ctx, b, y) {
       if (b.kind === 'section') {
         ctx.fillStyle = '#0C2D54';
-        ctx.font = 'bold 26px "Segoe UI", Tahoma, Arial, sans-serif';
+        ctx.font = 'bold 26px ' + fontFamily;
         ctx.textAlign = alignStart;
         ctx.fillText(b.text, xStart, y + 34);
         ctx.fillStyle = '#B7902E';
@@ -407,7 +426,7 @@
 
       if (b.kind === 'empty') {
         ctx.fillStyle = '#64748B';
-        ctx.font = '600 22px "Segoe UI", Tahoma, Arial, sans-serif';
+        ctx.font = '400 22px ' + fontFamily;
         ctx.textAlign = 'center';
         ctx.fillText(b.text, W / 2, y + 38);
         return 64;
@@ -422,23 +441,23 @@
         ctx.strokeRect(PAD, y + 6, CONTENT_W, h);
 
         ctx.fillStyle = '#0C2D54';
-        ctx.font = 'bold 24px "Segoe UI", Tahoma, Arial, sans-serif';
+        ctx.font = 'bold 24px ' + fontFamily;
         ctx.textAlign = alignStart;
         ctx.fillText(b.scope + '  (' + b.date + ')', isAr ? (W - PAD - 18) : (PAD + 18), y + 40);
 
         ctx.fillStyle = b.gradeColor || '#047857';
-        ctx.font = 'bold 24px "Segoe UI", Tahoma, Arial, sans-serif';
+        ctx.font = 'bold 24px ' + fontFamily;
         ctx.textAlign = alignEnd;
         ctx.fillText(b.pct + ' · ' + b.grade, isAr ? (PAD + 18) : (W - PAD - 18), y + 40);
 
         ctx.fillStyle = '#475569';
-        ctx.font = '600 19px "Segoe UI", Tahoma, Arial, sans-serif';
+        ctx.font = '400 19px ' + fontFamily;
         ctx.textAlign = alignStart;
         ctx.fillText(b.sub, isAr ? (W - PAD - 18) : (PAD + 18), y + 76);
 
         if (b.note) {
           ctx.fillStyle = '#64748B';
-          ctx.font = 'italic 18px "Segoe UI", Tahoma, Arial, sans-serif';
+          ctx.font = '400 18px ' + fontFamily;
           const noteLine = wrapCanvasText(ctx, '📝 ' + b.note, CONTENT_W - 36)[0];
           ctx.fillText(noteLine, isAr ? (W - PAD - 18) : (PAD + 18), y + 110);
         }
@@ -453,12 +472,12 @@
       ctx.strokeRect(PAD, y + 4, CONTENT_W, 64);
 
       ctx.fillStyle = '#0C2D54';
-      ctx.font = 'bold 19px "Segoe UI", Tahoma, Arial, sans-serif';
+      ctx.font = 'bold 19px ' + fontFamily;
       ctx.textAlign = alignStart;
       ctx.fillText(b.date + '  [' + b.tag + ']', isAr ? (W - PAD - 16) : (PAD + 16), y + 30);
 
       ctx.fillStyle = '#334155';
-      ctx.font = '600 18px "Segoe UI", Tahoma, Arial, sans-serif';
+      ctx.font = '400 18px ' + fontFamily;
       const line = wrapCanvasText(ctx, b.summary, CONTENT_W - 36)[0];
       ctx.fillText(line, isAr ? (W - PAD - 16) : (PAD + 16), y + 56);
       return 74;
@@ -702,6 +721,7 @@
           window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank');
           showToast(isAr ? '✅ تم فتح واتساب بالتقرير' : '✅ Opened WhatsApp with report', 'ok');
         } else if (state.format === 'picture') {
+          await ensureReportFontsLoaded();
           const canvases = renderReportToCanvases(report, isAr, true);
           const blob = await new Promise(resolve => canvases[0].toBlob(resolve, 'image/png'));
           if (!blob) throw new Error('PNG render failed');
@@ -711,6 +731,7 @@
           }
         } else if (state.format === 'pdf') {
           if (!window.OfflinePdfWriter) throw new Error('Offline PDF writer unavailable');
+          await ensureReportFontsLoaded();
           const canvases = renderReportToCanvases(report, isAr, false);
           const pdfBlob = window.OfflinePdfWriter.createA4PdfBlobFromCanvases(canvases, 0.92);
           const res = await shareOrDownloadBlob(pdfBlob, fileBase + '.pdf', getScopeTitle(report, isAr));

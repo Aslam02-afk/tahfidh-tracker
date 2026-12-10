@@ -1,7 +1,7 @@
 {
   "functions": {
     "app.js": {
-      "includeFiles": "{*.html,manifest.json,sw.js,css/**,js/**,icons/**,assets_icons/**,themes/**,screenshots/**,kfgqpc_hafs_smart_data/hafs_smart_v8.json,kfgqpc_hafs_smart_font/HafsSmart_08.ttf}"
+      "includeFiles": "{*.html,manifest.json,sw.js,css/**,js/**,icons/**,assets/**,assets_icons/**,themes/**,screenshots/**,kfgqpc_hafs_smart_data/hafs_smart_v8.json,kfgqpc_hafs_smart_font/HafsSmart_08.ttf}"
     }
   },
   "headers": [
@@ -47,6 +47,12 @@
     },
     {
       "source": "/icons/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=86400" }
+      ]
+    },
+    {
+      "source": "/assets/fonts/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=86400" }
       ]

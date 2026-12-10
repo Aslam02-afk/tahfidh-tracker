@@ -658,7 +658,7 @@
             '<span><b>' + escapeHtml(surahTitle) + '</b> — ' + escapeHtml(juzMeta) + '</span>' +
             '<button type="button" class="btn btn-secondary" data-regen-one="1" style="padding:3px 8px; font-size:0.72rem;">↻ ' + escapeHtml(isAr ? 'تبديل' : 'Swap') + '</button>' +
           '</div>' +
-          '<div class="live-mushaf-text" dir="rtl" lang="ar">' + versesHtml + '</div>';
+          '<div class="live-mushaf-text quran-text" dir="rtl" lang="ar">' + versesHtml + '</div>';
       }
     }
 

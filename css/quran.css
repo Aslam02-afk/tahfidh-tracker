@@ -773,7 +773,7 @@ html.dark .surah-layer-name {
 /* ── Basmalah ── */
 .basmalah {
   text-align: center;
-  font-family: 'KFGQPC Hafs', serif;
+  font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
   font-size: 1.18rem;
   color: var(--basmalah-color);
   margin: 2px 0 4px;
@@ -799,8 +799,14 @@ html.dark .basmalah {
   direction: rtl;
 }
 
+.mushaf-line,
+.quran-text,
+.ayah-text {
+  font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
+}
+
 .mushaf-line {
-  font-family: 'KFGQPC Hafs', serif;
+  font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
   font-size: var(--mushaf-font-size);
   line-height: var(--mushaf-line-height);
   color: var(--mushaf-text);
@@ -841,7 +847,7 @@ html.dark .basmalah {
 .ayah-marker {
   display: inline;
   color: var(--ayah-marker);
-  font-family: 'KFGQPC Hafs', serif;
+  font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
   font-size: 1.02em;
   vertical-align: baseline;
   margin: 0 2px;
