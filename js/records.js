@@ -58,6 +58,7 @@
   var sessionType     = (paramMode === 'exam' || paramMode === 'dars' || paramMode === 'tahfidh')
     ? paramMode
     : getClassSessionDefault(classId, currentDate);
+  var hasStudentModeOverride = Boolean(paramMode || paramExamId);
   var tahfidhOn       = true;
   var murajaahOn      = true;
   var lastHifdhRef    = null;
@@ -238,10 +239,34 @@
     }
     var isAway = (status === 'absent' || status === 'excused');
     var courseSection = document.getElementById('courseSection');
-    var sessionCard   = document.getElementById('studentSessionCard');
     if (courseSection) courseSection.style.display = isAway ? 'none' : '';
-    if (sessionCard)   sessionCard.style.display   = isAway ? 'none' : '';
   };
+
+  // --- Reusable Accessible Session-Type Heading Dropdown ---
+  function renderSessionHeadingDropdown(activeMode) {
+    var ariaLbl = escapeHtml(t('sessionTypeLabel'));
+    return '<div class="session-heading-dropdown">' +
+      '<select id="studentSessionType" class="session-heading-select" aria-label="' + ariaLbl + '">' +
+        '<option value="tahfidh"' + (activeMode === 'tahfidh' ? ' selected' : '') + '>' + escapeHtml(t('sessionTahfidh')) + '</option>' +
+        '<option value="exam"'    + (activeMode === 'exam'    ? ' selected' : '') + '>' + escapeHtml(t('sessionExam'))    + '</option>' +
+        '<option value="dars"'    + (activeMode === 'dars'    ? ' selected' : '') + '>' + escapeHtml(t('sessionDars'))    + '</option>' +
+      '</select>' +
+      '<span class="session-heading-chevron" aria-hidden="true">▾</span>' +
+    '</div>';
+  }
+
+  function bindSessionHeadingDropdown() {
+    var sel = qs('studentSessionType');
+    if (!sel) return;
+    sel.onchange = function() {
+      var nextMode = this.value;
+      var clsDef = getClassSessionDefault(classId, currentDate);
+      hasStudentModeOverride = (nextMode !== clsDef);
+      sessionType = nextMode;
+      renderCourseSection();
+      renderLastReadBanners();
+    };
+  }
 
   // --- Toggle tahfidh / murajaah section ---
   window.toggleSection = function(sec) {
@@ -383,7 +408,7 @@
     var html = `
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-          <div style="font-size:1.05rem; font-weight:900;">📝 ${escapeHtml(isAr ? 'بيانات الاختبار' : 'Quran Exam')}</div>
+          ${renderSessionHeadingDropdown('exam')}
           <button type="button" id="startLiveExamBtn" class="btn btn-primary" style="font-size:0.82rem; padding:0.45rem 0.85rem;">
             📖 ${escapeHtml(t('startLiveExam'))}
           </button>
@@ -604,6 +629,7 @@
       };
     }
 
+    bindSessionHeadingDropdown();
     refreshExamScorePreview();
     if (typeof applyLang === 'function') applyLang();
     if (ex && typeof ex.promptJuzOrderIfUnset === 'function') {
@@ -618,8 +644,8 @@
     qs('courseSection').onclick = null;
     qs('courseSection').innerHTML = `
       <section class="card">
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
-          <div style="font-size:1.05rem; font-weight:900;">📖 ${escapeHtml(t('sessionDars'))}</div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          ${renderSessionHeadingDropdown('dars')}
           <span class="session-badge-dars">${escapeHtml(isAr ? 'درس / محاضرة' : 'Lesson / Lecture')}</span>
         </div>
         <div class="form-group">
@@ -631,6 +657,7 @@
           <textarea id="darsNote" class="form-input" rows="3" placeholder="${escapeHtml(isAr ? 'ملاحظات حول الدرس ومشاركة الطالب...' : 'Notes about the lesson and student participation...')}">${escapeHtml(darsState.note)}</textarea>
         </div>
       </section>`;
+    bindSessionHeadingDropdown();
     if (typeof applyLang === 'function') applyLang();
   }
 
@@ -651,9 +678,9 @@
     if (course === 'hifdh') {
       html += `
       <section class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <div style="font-size:1.05rem; font-weight:900;" data-i18n="tahfidh">الحفظ</div>
-          <button id="tahfidhToggleBtn" class="btn btn-primary" style="font-size:0.78rem; padding:0.35rem 0.8rem;" onclick="toggleSection('tahfidh')">${t('tahfidhToggle')}</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          ${renderSessionHeadingDropdown('tahfidh')}
+          <button id="tahfidhToggleBtn" class="btn btn-primary" style="font-size:0.78rem; padding:0.35rem 0.8rem; flex-shrink:0;" onclick="toggleSection('tahfidh')">${t('tahfidhToggle')}</button>
         </div>
         <div id="tahfidhLastBannerWrap"></div>
         <div id="tahfidhFields">
@@ -702,9 +729,9 @@
     if (course === 'hifdh' || course === 'murajaah') {
       html += `
       <section class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <div style="font-size:1.05rem; font-weight:900;" data-i18n="murajaah">المراجعة</div>
-          <button id="murajaahToggleBtn" class="btn btn-primary" style="font-size:0.78rem; padding:0.35rem 0.8rem;" onclick="toggleSection('murajaah')">${t('murajaahToggle')}</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          ${course === 'murajaah' ? renderSessionHeadingDropdown('tahfidh') : '<div style="font-size:1.05rem; font-weight:900;" data-i18n="murajaah">المراجعة</div>'}
+          <button id="murajaahToggleBtn" class="btn btn-primary" style="font-size:0.78rem; padding:0.35rem 0.8rem; flex-shrink:0;" onclick="toggleSection('murajaah')">${t('murajaahToggle')}</button>
         </div>
         <div id="murajaahLastBannerWrap"></div>
         <div id="murajaahFields">
@@ -753,7 +780,10 @@
     if (course === 'talqin') {
       html += `
       <section class="card">
-        <div style="font-size:1.05rem; font-weight:900; margin-bottom:12px;" data-i18n="courseTalqin">تلقين</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+          ${renderSessionHeadingDropdown('tahfidh')}
+          <span class="badge" style="font-size:0.75rem;" data-i18n="courseTalqin">تلقين</span>
+        </div>
         <div class="form-group">
           <label class="form-label" data-i18n="startedFrom">بدأ من</label>
           <input id="talqinFrom" class="form-input" />
@@ -772,7 +802,10 @@
     if (course === 'qaida') {
       html += `
       <section class="card">
-        <div style="font-size:1.05rem; font-weight:900; margin-bottom:12px;" data-i18n="courseQaida">القاعدة</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+          ${renderSessionHeadingDropdown('tahfidh')}
+          <span class="badge" style="font-size:0.75rem;" data-i18n="courseQaida">القاعدة</span>
+        </div>
         <div class="form-group">
           <label class="form-label" data-i18n="bookName">اسم الكتاب</label>
           <input id="qaidaBook" class="form-input" />
@@ -804,6 +837,7 @@
       qs('mSurahFromWrap').innerHTML = surahSearchInput('mSurahFrom', '');
       qs('mSurahToWrap').innerHTML   = surahSearchInput('mSurahTo',   '');
     }
+    bindSessionHeadingDropdown();
     if (typeof applyLang === 'function') applyLang();
   }
 
@@ -813,14 +847,12 @@
     var off = halaqah ? getOffDayInfo(halaqah, dateStr) : { isOff: false };
     var offCard     = qs('offDayCard');
     var attCard     = qs('attendanceCard');
-    var sessionCard = qs('studentSessionCard');
     var courseSec   = qs('courseSection');
     var saveCard    = qs('saveCard');
 
     // Allow viewing/editing an explicit exam even if opened directly
     if (off.isOff && !paramExamId) {
       if (attCard)     attCard.style.display     = 'none';
-      if (sessionCard) sessionCard.style.display = 'none';
       if (courseSec)   courseSec.style.display   = 'none';
       if (saveCard)    saveCard.style.display    = 'none';
 
@@ -872,7 +904,6 @@
 
     if (offCard)     offCard.style.display     = 'none';
     if (attCard)     attCard.style.display     = '';
-    if (sessionCard) sessionCard.style.display = '';
     if (saveCard)    saveCard.style.display    = '';
     return false;
   }
@@ -930,12 +961,14 @@
 
     if (forcedMode) {
       sessionType = forcedMode;
+      hasStudentModeOverride = (forcedMode !== classDefault);
     } else if (rec && (rec.sessionType === 'exam' || rec.sessionType === 'dars' || rec.sessionType === 'tahfidh')) {
       sessionType = rec.sessionType;
+      hasStudentModeOverride = (rec.sessionType !== classDefault);
     } else {
       sessionType = classDefault;
+      hasStudentModeOverride = false;
     }
-    if (qs('studentSessionType')) qs('studentSessionType').value = sessionType;
 
     // Load associated exam or lesson for this date if any
     var examsForDate = typeof getStudentExams === 'function' ? getStudentExams(studentId, currentDate, currentDate) : [];
@@ -1208,6 +1241,7 @@
     qs('recordDate').onchange = function() {
       currentDate = this.value;
       paramExamId = '';
+      hasStudentModeOverride = false;
       syncRecordHijriLabel(currentDate);
       if (classId && typeof finalizeAutoAbsences === 'function') {
         finalizeAutoAbsences(classId, currentDate, currentDate);
@@ -1220,18 +1254,11 @@
     qs('classSessionDefault').onchange = function() {
       var mode = this.value;
       setClassSessionDefault(classId, currentDate, mode);
-      sessionType = mode;
-      if (qs('studentSessionType')) qs('studentSessionType').value = mode;
-      renderCourseSection();
-      renderLastReadBanners();
-    };
-  }
-
-  if (qs('studentSessionType')) {
-    qs('studentSessionType').onchange = function() {
-      sessionType = this.value;
-      renderCourseSection();
-      renderLastReadBanners();
+      if (!hasStudentModeOverride) {
+        sessionType = mode;
+        renderCourseSection();
+        renderLastReadBanners();
+      }
     };
   }
 
