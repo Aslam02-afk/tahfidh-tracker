@@ -413,6 +413,43 @@ html[dir="rtl"] .icon-back {
 
 .standalone-search-wrap .form-input {
   padding-inline-start: 2.55rem;
+  padding-inline-end: 3.1rem;
+}
+
+.search-bar-add-btn {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid rgba(12, 45, 84, 0.14);
+  background: var(--grad-navy-soft);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 2px 6px rgba(12, 45, 84, 0.18);
+  transition: transform 140ms ease, opacity 140ms ease, background-color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.search-bar-add-btn:hover {
+  opacity: 0.94;
+}
+
+.search-bar-add-btn:active {
+  transform: translateY(-50%) scale(0.93);
+}
+
+html.dark .search-bar-add-btn {
+  background: linear-gradient(135deg, #B7902E 0%, #D4AF37 100%);
+  color: #071A33;
+  border-color: rgba(212, 175, 55, 0.45);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
 .standalone-date-bar {
@@ -2587,7 +2624,7 @@ html.dark .live-more-lines-btn {
   gap: 6px;
 }
 
-/* -------- Swipe-Left-to-Delete Student Cards (class.html) -------- */
+/* -------- Swipe-Left (Delete), Swipe-Right (Details), Starred Gold & Drag Reorder (class.html) -------- */
 .swipe-student-row {
   position: relative;
   overflow: hidden;
@@ -2596,29 +2633,53 @@ html.dark .live-more-lines-btn {
   touch-action: pan-y;
 }
 
-.swipe-delete-bg {
+.swipe-student-row.is-dragging {
+  overflow: visible;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.swipe-delete-bg,
+.swipe-details-bg {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: #DC2626;
-  color: #FFFFFF;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   direction: ltr;
   padding: 0 22px;
   border-radius: var(--radius);
   opacity: 0;
+  pointer-events: none;
   transition: opacity 120ms ease, background-color 140ms ease;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.swipe-delete-bg {
+  background: #DC2626;
+  color: #FFFFFF;
+  justify-content: flex-end;
 }
 
 .swipe-delete-bg.threshold-reached {
   background: #B91C1C;
 }
 
-.swipe-delete-indicator {
+.swipe-details-bg {
+  background: linear-gradient(135deg, #0C2D54 0%, #164875 100%);
+  color: #F3D98B;
+  justify-content: flex-start;
+  border: 1px solid rgba(183, 144, 46, 0.35);
+}
+
+.swipe-details-bg.threshold-reached {
+  background: linear-gradient(135deg, #164875 0%, #0C2D54 100%);
+  border-color: #D4AF37;
+}
+
+.swipe-delete-indicator,
+.swipe-details-indicator {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2626,12 +2687,20 @@ html.dark .live-more-lines-btn {
   gap: 3px;
   font-size: 0.72rem;
   font-weight: 800;
-  color: #FFFFFF;
   transform: scale(0.88);
   transition: transform 140ms ease;
 }
 
-.swipe-delete-bg.threshold-reached .swipe-delete-indicator {
+.swipe-delete-indicator {
+  color: #FFFFFF;
+}
+
+.swipe-details-indicator {
+  color: #F3D98B;
+}
+
+.swipe-delete-bg.threshold-reached .swipe-delete-indicator,
+.swipe-details-bg.threshold-reached .swipe-details-indicator {
   transform: scale(1.08);
 }
 
@@ -2643,6 +2712,7 @@ html.dark .live-more-lines-btn {
   will-change: transform;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .swipe-student-card.swiping {
@@ -2651,4 +2721,51 @@ html.dark .live-more-lines-btn {
 
 .swipe-student-card.spring-back {
   transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Starred Student Card — Full Gold Border & Highlight */
+.student-card--starred,
+html.dark .student-card--starred {
+  border: 1.5px solid #D4AF37 !important;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.24), 0 4px 14px rgba(212, 175, 55, 0.14) !important;
+}
+
+.student-star-btn {
+  background: none;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  border-radius: 8px;
+  transition: transform 140ms ease, color 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.student-star-btn:active {
+  transform: scale(0.86);
+}
+
+.student-star-btn.is-starred {
+  color: #D4AF37;
+}
+
+/* Long-Press Drag-to-Reorder States */
+body.tt-reordering,
+body.tt-reordering * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+.swipe-student-row.is-dragging .swipe-student-card {
+  box-shadow: 0 16px 34px rgba(12, 45, 84, 0.22), 0 0 0 2px #D4AF37 !important;
+  border-color: #D4AF37 !important;
+  cursor: grabbing;
+}
+
+html.dark .swipe-student-row.is-dragging .swipe-student-card {
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55), 0 0 0 2px #D4AF37 !important;
 }

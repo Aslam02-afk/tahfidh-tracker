@@ -221,12 +221,38 @@ test('Swipe-to-delete student cards, detail edit/delete actions, and vector SVG 
   const classJs = fs.readFileSync(path.join(ROOT, 'js/class.js'), 'utf8');
   assert.ok(classJs.includes('swipe-student-row'), 'class.js should wrap student cards in swipeable rows');
   assert.ok(classJs.includes('swipe-delete-bg'), 'class.js should render red delete background layer');
+  assert.ok(classJs.includes('swipe-details-bg'), 'class.js should render navy/gold details background layer');
+  assert.ok(classJs.includes('student-card--starred'), 'class.js should apply gold border class on starred student cards');
+  assert.ok(classJs.includes('reorderClassStudents'), 'class.js should persist drag-reordered students');
   assert.ok(!classJs.includes('data-action="edit-student"'), 'class.js student cards must not show inline edit icon');
   assert.ok(!classJs.includes('data-action="delete-student"'), 'class.js student cards must not show inline delete icon');
+
+  const classHtml = fs.readFileSync(path.join(ROOT, 'class.html'), 'utf8');
+  assert.ok(classHtml.includes('id="addStudentBarBtn"'), 'class.html should embed add-student button in search bar');
+  assert.ok(!classHtml.includes('position:fixed; bottom:5.6rem'), 'class.html must not render the old floating bottom + button');
 
   const detailJs = fs.readFileSync(path.join(ROOT, 'js/student-detail.js'), 'utf8');
   assert.ok(detailJs.includes('data-action="edit-student"'), 'student-detail.js must expose Edit Student');
   assert.ok(detailJs.includes('data-action="delete-student"'), 'student-detail.js must expose Delete Student');
+
+  // Verify reorderClassStudents persists custom student order cleanly across reloads
+  const { ctx } = loadAppContext();
+  ctx.saveClass({ id: 'h-ord-1', name: 'Class 1' });
+  ctx.saveClass({ id: 'h-ord-2', name: 'Class 2' });
+  ctx.saveStudent({ id: 's-1', classId: 'h-ord-1', name: 'Ali' });
+  ctx.saveStudent({ id: 's-2', classId: 'h-ord-1', name: 'Bilal' });
+  ctx.saveStudent({ id: 's-3', classId: 'h-ord-1', name: 'Umar' });
+  ctx.saveStudent({ id: 's-other', classId: 'h-ord-2', name: 'Zayd' });
+
+  const okReorder = ctx.reorderClassStudents('h-ord-1', ['s-3', 's-1', 's-2']);
+  assert.equal(okReorder, true);
+  assert.deepEqual(ctx.getStudentsByClass('h-ord-1').map((s) => s.id), ['s-3', 's-1', 's-2']);
+  assert.deepEqual(ctx.getStudentsByClass('h-ord-1').map((s) => s.order), [0, 1, 2]);
+  assert.deepEqual(ctx.getStudentsByClass('h-ord-2').map((s) => s.id), ['s-other']);
+
+  // Filtered subset reorder swaps only the matching slots without losing hidden students
+  ctx.reorderClassStudents('h-ord-1', ['s-2', 's-3']);
+  assert.deepEqual(ctx.getStudentsByClass('h-ord-1').map((s) => s.id), ['s-2', 's-1', 's-3']);
 
   // Verify all HTML pages load js/icons.js and contain zero UI emoji icons
   const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{23F0}-\u{23FF}\u{2B50}\u{2705}\u{274C}\u{26A0}\u{2728}]/u;

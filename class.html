@@ -385,21 +385,18 @@
     </div>
   </div>
 
-  <!-- Standalone Search Student Input -->
+  <!-- Standalone Search Student Input with Integrated Add-Student Action -->
   <div class="standalone-search-wrap">
     <label class="sr-only" for="searchInput" data-i18n="searchStudent">بحث عن طالب</label>
     <input id="searchInput" class="form-input" data-i18n-ph="searchPlaceholder" placeholder="اكتب اسم الطالب..." />
     <img src="icons/search icon.svg" class="standalone-search-icon" alt="">
+    <button type="button" id="addStudentBarBtn" class="search-bar-add-btn" aria-label="إضافة طالب" title="إضافة طالب">
+      <span data-tt-icon="user-plus" data-tt-size="18"></span>
+    </button>
   </div>
 
   <div id="studentsContainer"></div>
 </main>
-
-<button class="btn btn-primary" aria-label="Add student"
-  onclick="location.href='add-student.html?classId='+new URLSearchParams(location.search).get('classId')"
-  style="position:fixed; bottom:5.6rem; left:1.25rem; width:58px; height:58px; border-radius:18px; padding:0; display:flex; align-items:center; justify-content:center; box-shadow:0 12px 24px rgba(0,0,0,0.2);">
-  <img src="icons/add icon.svg" style="width:28px; height:28px; filter:brightness(0) invert(1);" alt="Add">
-</button>
 
 <footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
 

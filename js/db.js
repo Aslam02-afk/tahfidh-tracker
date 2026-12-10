@@ -323,7 +323,48 @@ function getStudentById(studentId) {
 }
 
 function getStudentsByClass(classId) {
-  return dbLoad().students.filter(s => s.classId === classId);
+  const list = dbLoad().students.filter(s => s.classId === classId);
+  const hasExplicitOrder = list.some(s => typeof s.order === 'number' && Number.isFinite(s.order));
+  if (!hasExplicitOrder) return list;
+  return list
+    .map((s, idx) => ({ s, idx }))
+    .sort((a, b) => {
+      const ao = (typeof a.s.order === 'number' && Number.isFinite(a.s.order)) ? a.s.order : (1e9 + a.idx);
+      const bo = (typeof b.s.order === 'number' && Number.isFinite(b.s.order)) ? b.s.order : (1e9 + b.idx);
+      return ao !== bo ? ao - bo : a.idx - b.idx;
+    })
+    .map(item => item.s);
+}
+
+function reorderClassStudents(classId, orderedStudentIds) {
+  if (!classId || !Array.isArray(orderedStudentIds) || !orderedStudentIds.length) return false;
+  const data = dbLoad();
+  const classStudents = data.students.filter(s => s.classId === classId);
+  if (classStudents.length < 2) return false;
+
+  const byId = new Map(classStudents.map(s => [s.id, s]));
+  const validOrdered = orderedStudentIds.filter(id => byId.has(id));
+  if (!validOrdered.length) return false;
+
+  const validSet = new Set(validOrdered);
+  // Support full-list reorder and filtered-subset reorder cleanly without losing students
+  let reorderedClass;
+  if (validOrdered.length === classStudents.length) {
+    reorderedClass = validOrdered.map(id => byId.get(id));
+  } else {
+    const orderedQueue = validOrdered.map(id => byId.get(id));
+    let qIdx = 0;
+    reorderedClass = classStudents.map(s => (validSet.has(s.id) ? orderedQueue[qIdx++] : s));
+  }
+
+  reorderedClass.forEach((s, index) => {
+    s.order = index;
+  });
+
+  // Write back in exact slot order within data.students so both array order and .order stay synced
+  let cIdx = 0;
+  data.students = data.students.map(s => (s.classId === classId ? reorderedClass[cIdx++] : s));
+  return dbSave(data);
 }
 
 function saveStudent(student) {
