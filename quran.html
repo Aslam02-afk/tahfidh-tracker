@@ -7,6 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0C2D54" />
   <title>القرآن الكريم – Tahfidh Tracker</title>
+  <link rel="preload" href="kfgqpc_hafs_smart_font/HafsSmart_08.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/quran.css" />
   <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
@@ -103,7 +104,13 @@
             <span class="mushaf-loading-dot"></span>
           </div>
         </div>
-        <div id="mushafPage" style="display:none;"></div>
+        <div class="mushaf-viewport" id="mushafViewport" style="display:none;" dir="ltr">
+          <div class="mushaf-track" id="mushafTrack">
+            <div class="mushaf-pane mushaf-pane-side" id="mushafPaneNext" aria-hidden="true"></div>
+            <div class="mushaf-pane mushaf-pane-active" id="mushafPage"></div>
+            <div class="mushaf-pane mushaf-pane-side" id="mushafPanePrev" aria-hidden="true"></div>
+          </div>
+        </div>
       </div>
 
       <!-- Subtle bottom scroll fade (only visible when more content exists below viewport) -->
