@@ -65,6 +65,22 @@ function renderRecordBlock(r, course, isAr) {
     return block;
   }
 
+  if (r.sessionType === 'exam' && r.examSummary) {
+    const ex = r.examSummary;
+    const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
+    block += (isAr ? '🏆 اختبار: ' : '🏆 Exam: ') + (ex.scopeLabel || '') + ' — ' + ex.percentage + '% (' + gTxt + ')\n';
+    if (r.teacherComments) block += '📝 ' + (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
+    block += '\n';
+    return block;
+  }
+
+  if (r.sessionType === 'dars' && r.dars) {
+    block += (isAr ? '📖 درس / محاضرة: ' : '📖 Lesson / Lecture: ') + (r.dars.topic || '—') + '\n';
+    if (r.dars.note || r.teacherComments) block += '📝 ' + (r.dars.note || r.teacherComments) + '\n';
+    block += '\n';
+    return block;
+  }
+
   if (course === 'talqin') {
     const tq = r.talqin || {};
     if (tq.startedFrom || tq.endedAt) {
@@ -411,6 +427,8 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     : tScores.length ? avgT : avgM;
   const weekRating = scoreToRating(summaryAvg);
 
+  const periodExams = typeof getStudentExams === 'function' ? getStudentExams(studentId, fromDate, toDate) : [];
+
   let text = '';
   if (isAr) {
     text += 'تقرير الحفظ\n\n';
@@ -418,6 +436,13 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     text += t('rptIntro') + '\n\n';
     text += 'الطالب: ' + student.name + '\n';
     text += 'الفترة: ' + fromLabel + ' – ' + toLabel + '\n\n';
+    if (periodExams.length) {
+      text += '🏆 الاختبارات خلال الفترة:\n';
+      periodExams.forEach(ex => {
+        text += '• ' + (ex.scopeLabel || '') + ' — ' + ex.percentage + '% (' + (ex.gradeAr || '') + ')' + (ex.note ? ' — ' + ex.note : '') + '\n';
+      });
+      text += '\n';
+    }
     if (!timeline.length) {
       text += t('rptNoRecords') + '\n\n';
     } else {
@@ -445,6 +470,13 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     text += t('rptIntro') + '\n\n';
     text += 'Student: ' + student.name + '\n';
     text += 'Period: ' + fromLabel + ' – ' + toLabel + '\n\n';
+    if (periodExams.length) {
+      text += '🏆 Exams Taken During Period:\n';
+      periodExams.forEach(ex => {
+        text += '• ' + (ex.scopeLabel || '') + ' — ' + ex.percentage + '% (' + (ex.gradeEn || '') + ')' + (ex.note ? ' — ' + ex.note : '') + '\n';
+      });
+      text += '\n';
+    }
     if (!timeline.length) {
       text += t('rptNoRecords') + '\n\n';
     } else {
@@ -786,8 +818,24 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     ? "async function shareReport(){var btn=document.getElementById('shareBtn');btn.disabled=true;btn.textContent='⏳...';try{var canvas=await html2canvas(document.querySelector('.page'),{scale:2,useCORS:true,backgroundColor:'#fff'});var imgData=canvas.toDataURL('image/jpeg',0.92);var pdf=new window.jspdf.jsPDF({orientation:'p',unit:'mm',format:'a4'});var pw=pdf.internal.pageSize.getWidth();var ph=pdf.internal.pageSize.getHeight();var ih=(canvas.height*pw)/canvas.width;var y=0;while(y<ih){if(y>0)pdf.addPage();pdf.addImage(imgData,'JPEG',0,-y,pw,ih);y+=ph;}var blob=pdf.output('blob');var file=new File([blob],'tahfidh-report.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{pdf.save('tahfidh-report.pdf');}}catch(e){alert(e.message);}finally{btn.disabled=false;btn.textContent='" + (isAr ? '📤 مشاركة' : '📤 Share') + "';}}"
     : "async function shareReport(){var btn=document.getElementById('shareBtn');btn.disabled=true;btn.textContent='⏳...';try{var canvas=await html2canvas(document.querySelector('.page'),{scale:2,useCORS:true,backgroundColor:'#F8FAFC'});canvas.toBlob(async function(blob){var file=new File([blob],'tahfidh-report.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tahfidh-report.png';a.click();}btn.disabled=false;btn.textContent='" + (isAr ? '📤 مشاركة' : '📤 Share') + "';},'image/png');}catch(e){alert(e.message);btn.disabled=false;btn.textContent='" + (isAr ? '📤 مشاركة' : '📤 Share') + "';}}";
 
+  const periodExamsHtml = (function() {
+    const pExams = typeof getStudentExams === 'function' ? getStudentExams(studentId, fromDate, toDate) : [];
+    if (!pExams.length) return '';
+    return '<div style="margin:12px 0 18px;padding:12px 14px;border-radius:12px;background:rgba(183,144,46,0.12);border:1.5px solid #B7902E;">'
+      + '<div style="font-weight:900;font-size:0.9rem;color:#0C2D54;margin-bottom:6px;">🏆 ' + escapeHtml(isAr ? 'الاختبارات خلال الفترة' : 'Exams Taken During Period') + '</div>'
+      + pExams.map(ex => {
+          const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
+          return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:0.84rem;border-top:1px solid rgba(183,144,46,0.22);">'
+            + '<span><b>' + escapeHtml(ex.scopeLabel || '—') + '</b> (' + escapeHtml(fmtDate(ex.date)) + ')</span>'
+            + '<span style="font-weight:800;color:#047857;background:#D1FAE5;padding:2px 9px;border-radius:999px;">' + escapeHtml(ex.percentage) + '% · ' + escapeHtml(gTxt) + '</span>'
+            + '</div>';
+        }).join('')
+      + '</div>';
+  })();
+
   // Legend HTML
-  const legendHtml = '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;font-size:0.8rem;">'
+  const legendHtml = periodExamsHtml
+    + '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;font-size:0.8rem;">'
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEE2E2;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'غائب' : 'Absent') + '</span>'
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#F3E8FF;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'معذور' : 'Excused') + '</span>'
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEFCE8;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'لم يؤدِ / لا سجل' : 'Not taken / No record') + '</span>'

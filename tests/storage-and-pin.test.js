@@ -150,7 +150,7 @@ function loadClientContext() {
   return { ctx, localStorage, sessionStorage, fakeIdb };
 }
 
-test('migrateDb upgrades legacy unversioned DB to schemaVersion 1 without losing data', () => {
+test('migrateDb upgrades legacy unversioned DB to current schemaVersion (v2) without losing data', () => {
   const { ctx, localStorage } = loadClientContext();
 
   const legacyDb = {
@@ -169,19 +169,21 @@ test('migrateDb upgrades legacy unversioned DB to schemaVersion 1 without losing
   // Automatic migration on dbLoad()
   localStorage.setItem('tahfidh_tracker_db', JSON.stringify(legacyDb));
   const loaded = JSON.parse(JSON.stringify(ctx.dbLoad()));
-  assert.equal(loaded.schemaVersion, 1);
+  assert.equal(loaded.schemaVersion, 2);
   assert.equal(loaded.halaqah.length, 1);
   assert.deepEqual(loaded.halaqah[0].holidays, []);
   assert.equal(loaded.students[0].name, 'Bilal');
   assert.equal(loaded.students[0].feePayments.length, 1);
   assert.deepEqual(loaded.students[0].attendance, {});
+  assert.deepEqual(loaded.students[0].exams, []);
+  assert.deepEqual(loaded.students[0].lessons, []);
   assert.equal(loaded.records.length, 1);
 
   // Automatic migration on importDB()
   const importedOk = ctx.importDB(JSON.stringify(legacyDb));
   assert.equal(importedOk, true);
   const persisted = JSON.parse(localStorage.getItem('tahfidh_tracker_db'));
-  assert.equal(persisted.schemaVersion, 1);
+  assert.equal(persisted.schemaVersion, 2);
 
   // Never downgrades a future schemaVersion
   const futureDb = Object.assign({}, legacyDb, { schemaVersion: 99, customFutureField: 'keep-me' });

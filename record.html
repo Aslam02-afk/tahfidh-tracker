@@ -74,10 +74,22 @@
 
 <main class="main-content">
 
-  <!-- Date picker — always accessible even on holidays/weekends -->
+  <!-- Date picker & Class Session Default — always accessible -->
   <section class="card">
-    <label class="form-label" style="display:block; font-weight:800; margin-bottom:8px;" data-i18n="selectDate">اختر التاريخ</label>
-    <input type="date" id="recordDate" class="form-input" />
+    <div class="grid-2">
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="recordDate" style="display:block; font-weight:800; margin-bottom:6px;" data-i18n="selectDate">اختر التاريخ</label>
+        <input type="date" id="recordDate" class="form-input" />
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label class="form-label" for="classSessionDefault" style="display:block; font-weight:800; margin-bottom:6px;" data-i18n="sessionDefaultLabel">نوع الجلسة الافتراضي للحلقة</label>
+        <select id="classSessionDefault" class="form-input form-select session-mode-select">
+          <option value="tahfidh" data-i18n="sessionTahfidh">تحفيظ (حفظ ومراجعة)</option>
+          <option value="exam" data-i18n="sessionExam">اختبار</option>
+          <option value="dars" data-i18n="sessionDars">درس / محاضرة</option>
+        </select>
+      </div>
+    </div>
   </section>
 
   <!-- Holiday / Weekend Off-Day State (replaces form when selected date is off) -->
@@ -97,7 +109,19 @@
     </div>
   </section>
 
-  <!-- Course-specific section (rendered by records.js; includes Hifdh & Murajaah section notes) -->
+  <!-- Per-Student Session Type Override -->
+  <section class="card" id="studentSessionCard">
+    <div class="session-type-bar">
+      <label class="form-label" for="studentSessionType" style="margin:0; font-weight:900; font-size:0.95rem;" data-i18n="sessionTypeLabel">نوع الجلسة لهذا الطالب</label>
+      <select id="studentSessionType" class="form-input form-select session-mode-select" style="width:auto; min-width:190px; flex:1; max-width:260px;">
+        <option value="tahfidh" data-i18n="sessionTahfidh">تحفيظ (حفظ ومراجعة)</option>
+        <option value="exam" data-i18n="sessionExam">اختبار</option>
+        <option value="dars" data-i18n="sessionDars">درس / محاضرة</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- Course-specific / Exam / Custom Dars section (rendered by records.js) -->
   <div id="courseSection"></div>
 
   <!-- Save -->
@@ -114,6 +138,7 @@
 <script src="js/i18n.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/nav.js"></script>
+<script src="js/exam.js"></script>
 <script src="js/records.js"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

@@ -1,0 +1,601 @@
+// js/exam.js — Weighted 70/20/10 Exam Rubric, Exact Grading Scale & Interactive Offline Quran Exam Assistant
+(function initTahfidhExam(globalScope) {
+  const MAX_HIFDH   = 70;
+  const MAX_TAJWEED = 20;
+  const MAX_FLUENCY = 10;
+
+  const DEDUCTIONS = {
+    forgotAyah:   5,
+    promptNeeded: 2,
+    wordMistake:  1,
+    tajweedMajor: 2,
+    tajweedMinor: 1,
+    fluencyMajor: 1,
+    fluencyMinor: 0.5
+  };
+
+  function clamp(val, min, max) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return min;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  function roundHalf(val) {
+    return Math.round(Number(val) * 10) / 10;
+  }
+
+  /**
+   * Exact Tahfidh Tracker Grading Scale:
+   * 95-100: Exceptional (A+) / ممتاز مرتفع
+   * 90-94:  Very Excellent (A) / ممتاز
+   * 85-89:  Superior Good (B+) / جيد جداً مرتفع
+   * 80-84:  Very Good (B) / جيد جداً
+   * 75-79:  Above Average (C) / جيد مرتفع
+   * 70-74:  Good (C) / جيد
+   * 60-69:  Pass / مقبول
+   * 0-59:   Fail / راسب
+   */
+  function getExamGrade(percentage) {
+    const score = clamp(percentage, 0, 100);
+    if (score >= 95) {
+      return { key: 'exceptional',    letter: 'A+', en: 'Exceptional',    ar: 'ممتاز مرتفع',    color: '#047857', bg: '#D1FAE5' };
+    }
+    if (score >= 90) {
+      return { key: 'very_excellent', letter: 'A',  en: 'Very Excellent', ar: 'ممتاز',           color: '#15803D', bg: '#DCFCE7' };
+    }
+    if (score >= 85) {
+      return { key: 'superior_good',  letter: 'B+', en: 'Superior Good',  ar: 'جيد جداً مرتفع', color: '#0369A1', bg: '#E0F2FE' };
+    }
+    if (score >= 80) {
+      return { key: 'very_good',      letter: 'B',  en: 'Very Good',      ar: 'جيد جداً',        color: '#1D4ED8', bg: '#DBEAFE' };
+    }
+    if (score >= 75) {
+      return { key: 'above_average',  letter: 'C',  en: 'Above Average',  ar: 'جيد مرتفع',       color: '#6D28D9', bg: '#EDE9FE' };
+    }
+    if (score >= 70) {
+      return { key: 'good',           letter: 'C',  en: 'Good',           ar: 'جيد',             color: '#B45309', bg: '#FEF3C7' };
+    }
+    if (score >= 60) {
+      return { key: 'pass',           letter: 'D',  en: 'Pass',           ar: 'مقبول',           color: '#C2410C', bg: '#FFEDD5' };
+    }
+    return   { key: 'fail',           letter: 'F',  en: 'Fail',           ar: 'راسب',            color: '#B91C1C', bg: '#FEE2E2' };
+  }
+
+  function formatGradeBadgeText(grade, isAr) {
+    if (!grade) return '';
+    if (isAr) return grade.ar + (grade.letter && grade.letter !== 'D' && grade.letter !== 'F' ? ' (' + grade.letter + ')' : '');
+    return grade.en + (grade.letter && grade.letter !== 'D' && grade.letter !== 'F' ? ' (' + grade.letter + ')' : '');
+  }
+
+  function createEmptyMistakes() {
+    return {
+      forgotAyah:   0,
+      promptNeeded: 0,
+      wordMistake:  0,
+      tajweedMajor: 0,
+      tajweedMinor: 0,
+      fluencyMajor: 0,
+      fluencyMinor: 0,
+      hifdhAdj:     0,
+      tajweedAdj:   0,
+      fluencyAdj:   0
+    };
+  }
+
+  /**
+   * Pure 70 / 20 / 10 weighted deduction calculator.
+   * Each category is clamped independently to [0, MAX] so mistakes in one
+   * category never spill over into another category.
+   */
+  function calculateRubricScore(mistakesInput) {
+    const m = Object.assign(createEmptyMistakes(), mistakesInput || {});
+    const hifdhDeduct =
+      (Math.max(0, Number(m.forgotAyah)   || 0) * DEDUCTIONS.forgotAyah) +
+      (Math.max(0, Number(m.promptNeeded) || 0) * DEDUCTIONS.promptNeeded) +
+      (Math.max(0, Number(m.wordMistake)  || 0) * DEDUCTIONS.wordMistake);
+    const tajweedDeduct =
+      (Math.max(0, Number(m.tajweedMajor) || 0) * DEDUCTIONS.tajweedMajor) +
+      (Math.max(0, Number(m.tajweedMinor) || 0) * DEDUCTIONS.tajweedMinor);
+    const fluencyDeduct =
+      (Math.max(0, Number(m.fluencyMajor) || 0) * DEDUCTIONS.fluencyMajor) +
+      (Math.max(0, Number(m.fluencyMinor) || 0) * DEDUCTIONS.fluencyMinor);
+
+    const hifdhScore   = roundHalf(clamp(MAX_HIFDH   - hifdhDeduct   + (Number(m.hifdhAdj)   || 0), 0, MAX_HIFDH));
+    const tajweedScore = roundHalf(clamp(MAX_TAJWEED - tajweedDeduct + (Number(m.tajweedAdj) || 0), 0, MAX_TAJWEED));
+    const fluencyScore = roundHalf(clamp(MAX_FLUENCY - fluencyDeduct + (Number(m.fluencyAdj) || 0), 0, MAX_FLUENCY));
+    const percentage   = roundHalf(clamp(hifdhScore + tajweedScore + fluencyScore, 0, 100));
+    const grade        = getExamGrade(percentage);
+
+    return {
+      hifdhScore:   hifdhScore,
+      tajweedScore: tajweedScore,
+      fluencyScore: fluencyScore,
+      percentage:   percentage,
+      grade:        grade
+    };
+  }
+
+  function formatScopeLabel(opts, isAr) {
+    const o = opts || {};
+    const mode = o.scopeMode || 'single';
+    const juzList = Array.isArray(o.juzList)
+      ? o.juzList.map(Number).filter(n => n >= 1 && n <= 30).sort((a, b) => a - b)
+      : [];
+
+    if (mode === 'single') {
+      const j = juzList[0] || Number(o.singleJuz) || 30;
+      return isAr ? ('الجزء ' + j) : ('Juz ' + j);
+    }
+    if (mode === 'multi') {
+      if (!juzList.length) return isAr ? 'أجزاء متعددة' : 'Multiple Juz';
+      return isAr ? ('الأجزاء ' + juzList.join('، ')) : ('Juz ' + juzList.join(', '));
+    }
+    // Custom
+    const customTitle = String(o.customTitle || '').trim();
+    const sFrom = String(o.customSurahFrom || '').trim();
+    const sTo   = String(o.customSurahTo   || '').trim();
+    const aFrom = o.customAyahFrom ? String(o.customAyahFrom).trim() : '';
+    const aTo   = o.customAyahTo   ? String(o.customAyahTo).trim()   : '';
+    if (customTitle) return customTitle;
+    if (sFrom) {
+      if (sTo && sTo !== sFrom) {
+        return sFrom + (aFrom ? ' (' + aFrom + ')' : '') + ' → ' + sTo + (aTo ? ' (' + aTo + ')' : '');
+      }
+      return sFrom + ((aFrom || aTo) ? (' (' + (aFrom || '1') + '–' + (aTo || aFrom || '') + ')') : '');
+    }
+    return isAr ? 'اختبار مخصص' : 'Custom Exam';
+  }
+
+  // ── Offline Quran Loader (kfgqpc_hafs_smart_data/hafs_smart_v8.json) ──────
+  let cachedVerses = null;
+  let loadingPromise = null;
+
+  async function loadOfflineQuran() {
+    if (cachedVerses) return cachedVerses;
+    if (loadingPromise) return loadingPromise;
+
+    loadingPromise = (async function () {
+      const res = await fetch('kfgqpc_hafs_smart_data/hafs_smart_v8.json');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      const raw = Array.isArray(json) ? json : (json.verses || json.data || Object.values(json));
+      cachedVerses = raw
+        .filter(v => v && v.sura_no && v.aya_no && v.aya_text)
+        .map((v, idx) => ({
+          idx: idx,
+          sura_no: Number(v.sura_no),
+          aya_no: Number(v.aya_no),
+          jozz: Number(v.jozz) || 1,
+          page: Number(v.page) || 1,
+          sura_name_ar: v.sura_name_ar || '',
+          sura_name_en: v.sura_name_en || '',
+          aya_text: v.aya_text
+        }));
+      return cachedVerses;
+    })();
+
+    try {
+      return await loadingPromise;
+    } catch (err) {
+      loadingPromise = null;
+      throw err;
+    }
+  }
+
+  function findSurahNumber(surahName) {
+    const clean = String(surahName || '').trim();
+    if (!clean) return null;
+    if (typeof SURAHS !== 'undefined' && Array.isArray(SURAHS)) {
+      const idx = SURAHS.indexOf(clean);
+      if (idx >= 0) return idx + 1;
+    }
+    return null;
+  }
+
+  function filterVersesByScope(verses, scopeOpts) {
+    if (!Array.isArray(verses) || !verses.length) return [];
+    const o = scopeOpts || {};
+    const mode = o.scopeMode || 'single';
+
+    if (mode === 'single') {
+      const j = (Array.isArray(o.juzList) && o.juzList[0]) ? Number(o.juzList[0]) : (Number(o.singleJuz) || 30);
+      return verses.filter(v => v.jozz === j);
+    }
+
+    if (mode === 'multi') {
+      const set = new Set((Array.isArray(o.juzList) ? o.juzList : []).map(Number).filter(n => n >= 1 && n <= 30));
+      if (!set.size) return verses;
+      return verses.filter(v => set.has(v.jozz));
+    }
+
+    // Custom Surah / Ayah range
+    const sFromNo = findSurahNumber(o.customSurahFrom);
+    const sToNo   = findSurahNumber(o.customSurahTo) || sFromNo;
+    if (!sFromNo) return verses;
+    const minS = Math.min(sFromNo, sToNo);
+    const maxS = Math.max(sFromNo, sToNo);
+    const aFrom = Number(o.customAyahFrom) || 1;
+    const aTo   = Number(o.customAyahTo)   || 999;
+
+    return verses.filter(v => {
+      if (v.sura_no < minS || v.sura_no > maxS) return false;
+      if (v.sura_no === minS && v.aya_no < aFrom) return false;
+      if (v.sura_no === maxS && v.aya_no > aTo) return false;
+      return true;
+    });
+  }
+
+  /**
+   * Picks N evenly-spread random starting Ayat + following verses inside the selected scope.
+   */
+  function pickExamPassages(allVerses, scopeOpts, count, followCount) {
+    const pool = filterVersesByScope(allVerses, scopeOpts);
+    if (!pool.length) return [];
+
+    const totalPassages = Math.max(1, Math.min(10, Number(count) || 5));
+    const following = Math.max(2, Math.min(10, Number(followCount) || 5));
+    const segSize = Math.max(1, Math.floor(pool.length / totalPassages));
+    const passages = [];
+
+    for (let i = 0; i < totalPassages; i++) {
+      const segStart = Math.min(pool.length - 1, i * segSize);
+      const segEnd   = (i === totalPassages - 1) ? pool.length : Math.min(pool.length, (i + 1) * segSize);
+      const span = Math.max(1, segEnd - segStart);
+      const pickPos = segStart + Math.floor(Math.random() * span);
+      const startVerse = pool[pickPos];
+      const globalIdx  = startVerse.idx;
+      const slice = allVerses.slice(globalIdx, Math.min(allVerses.length, globalIdx + following + 1));
+
+      passages.push({
+        number: i + 1,
+        startSurahAr: startVerse.sura_name_ar,
+        startSurahEn: startVerse.sura_name_en,
+        startSurahNo: startVerse.sura_no,
+        startAyahNo:  startVerse.aya_no,
+        juz:          startVerse.jozz,
+        page:         startVerse.page,
+        verses:       slice
+      });
+    }
+    return passages;
+  }
+
+  // ── Interactive Live Exam Assistant Modal ────────────────────────────────
+  function openLiveExamModal(config) {
+    if (typeof document === 'undefined' || !document.body) return;
+    const cfg = config || {};
+    const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
+
+    const existing = document.getElementById('liveExamModal');
+    if (existing) existing.remove();
+
+    const state = {
+      scopeMode:       cfg.scopeMode || 'single',
+      juzList:         Array.isArray(cfg.juzList) ? cfg.juzList.slice() : [30],
+      customSurahFrom: cfg.customSurahFrom || '',
+      customAyahFrom:  cfg.customAyahFrom || '',
+      customSurahTo:   cfg.customSurahTo || '',
+      customAyahTo:    cfg.customAyahTo || '',
+      customTitle:     cfg.customTitle || '',
+      passageCount:    Number(cfg.passageCount) || 5,
+      mistakes:        Object.assign(createEmptyMistakes(), cfg.mistakes || {}),
+      passages:        [],
+      activeIndex:     0,
+      loading:         true,
+      loadError:       ''
+    };
+
+    const scopeLabel = formatScopeLabel(state, isAr);
+    const modal = document.createElement('div');
+    modal.id = 'liveExamModal';
+    modal.className = 'tt-modal show';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'liveExamTitle');
+
+    modal.innerHTML =
+      '<div class="tt-modal-box live-exam-box">' +
+        '<div class="tt-modal-header" style="margin-bottom:8px;">' +
+          '<div>' +
+            '<div class="tt-modal-title" id="liveExamTitle">' + escapeHtml(isAr ? 'مساعد الاختبار المباشر' : 'Live Quran Exam Assistant') + '</div>' +
+            '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">' +
+              escapeHtml((cfg.studentName ? cfg.studentName + ' — ' : '') + scopeLabel) +
+            '</div>' +
+          '</div>' +
+          '<button type="button" class="tt-icon-btn" id="liveExamCloseBtn" aria-label="' + (isAr ? 'إغلاق' : 'Close') + '">✕</button>' +
+        '</div>' +
+
+        // Top controls: Passage count + Regenerate
+        '<div class="live-exam-controls">' +
+          '<label style="display:flex; align-items:center; gap:6px; font-size:0.8rem; font-weight:700;">' +
+            '<span>' + escapeHtml(isAr ? 'عدد المواضع:' : 'Passages:') + '</span>' +
+            '<select id="liveExamCountSel" class="form-input form-select" style="width:auto; padding:4px 10px; font-size:0.82rem;">' +
+              [3, 4, 5, 6, 7].map(n => '<option value="' + n + '"' + (n === state.passageCount ? ' selected' : '') + '>' + n + '</option>').join('') +
+            '</select>' +
+          '</label>' +
+          '<button type="button" class="btn btn-secondary" id="liveExamRegenAllBtn" style="padding:5px 10px; font-size:0.78rem;">' +
+            '🎲 ' + escapeHtml(isAr ? 'توليد مواضع جديدة' : 'New Passages') +
+          '</button>' +
+        '</div>' +
+
+        // Passage tabs
+        '<div id="liveExamPassageTabs" class="live-exam-tabs"></div>' +
+
+        // Quran passage viewer
+        '<div id="liveExamViewer" class="live-exam-viewer"></div>' +
+
+        // Live Score Header
+        '<div id="liveExamScoreBar" class="live-exam-scorebar"></div>' +
+
+        // One-tap Mistake Deduction Controls (70 / 20 / 10)
+        '<div id="liveExamRubricWrap" class="live-exam-rubric"></div>' +
+
+        // Footer Actions
+        '<div class="tt-actions" style="margin-top:12px;">' +
+          '<button type="button" class="btn btn-secondary" id="liveExamCancelBtn">' + escapeHtml(isAr ? 'إغلاق' : 'Cancel') + '</button>' +
+          '<button type="button" class="btn btn-success" id="liveExamApplyBtn">' + escapeHtml(isAr ? 'اعتماد الدرجة وحفظ الاختبار' : 'Apply & Save Exam') + '</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+
+    function renderScoreAndRubric() {
+      const calc = calculateRubricScore(state.mistakes);
+      const gradeTxt = formatGradeBadgeText(calc.grade, isAr);
+
+      const bar = modal.querySelector('#liveExamScoreBar');
+      if (bar) {
+        bar.innerHTML =
+          '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">' +
+            '<div style="display:flex; align-items:baseline; gap:8px;">' +
+              '<span style="font-size:1.5rem; font-weight:900; color:var(--primary);">' + calc.percentage + '%</span>' +
+              '<span class="exam-grade-pill" style="background:' + calc.grade.bg + '; color:' + calc.grade.color + ';">' + escapeHtml(gradeTxt) + '</span>' +
+            '</div>' +
+            '<div style="display:flex; gap:6px; font-size:0.74rem; font-weight:800; flex-wrap:wrap;">' +
+              '<span class="exam-mini-chip">' + escapeHtml(isAr ? 'الحفظ' : 'Hifdh') + ': ' + calc.hifdhScore + '/70</span>' +
+              '<span class="exam-mini-chip">' + escapeHtml(isAr ? 'التجويد' : 'Tajweed') + ': ' + calc.tajweedScore + '/20</span>' +
+              '<span class="exam-mini-chip">' + escapeHtml(isAr ? 'الطلاقة' : 'Fluency') + ': ' + calc.fluencyScore + '/10</span>' +
+            '</div>' +
+          '</div>';
+      }
+
+      const m = state.mistakes;
+      const wrap = modal.querySelector('#liveExamRubricWrap');
+      if (wrap) {
+        wrap.innerHTML =
+          // Hifdh 70
+          '<div class="live-rubric-group">' +
+            '<div class="live-rubric-hdr">' +
+              '<span>' + escapeHtml(isAr ? 'الحفظ (70 درجة)' : 'Hifdh (70 pts)') + '</span>' +
+              '<span class="live-rubric-stepper">' +
+                '<button type="button" class="live-step-btn" data-adj="hifdhAdj" data-delta="-1" aria-label="Decrease Hifdh">−</button>' +
+                '<b>' + calc.hifdhScore + '</b>' +
+                '<button type="button" class="live-step-btn" data-adj="hifdhAdj" data-delta="1" aria-label="Increase Hifdh">+</button>' +
+              '</span>' +
+            '</div>' +
+            '<div class="live-deduct-row">' +
+              '<button type="button" class="live-deduct-btn" data-mistake="forgotAyah">' +
+                escapeHtml(isAr ? 'نسيان آية' : 'Forgot Ayah') + ' <b>−5</b>' +
+                (m.forgotAyah ? ' <span class="live-deduct-cnt">' + m.forgotAyah + '</span>' : '') +
+              '</button>' +
+              '<button type="button" class="live-deduct-btn" data-mistake="promptNeeded">' +
+                escapeHtml(isAr ? 'فتح / تلقين' : 'Prompt') + ' <b>−2</b>' +
+                (m.promptNeeded ? ' <span class="live-deduct-cnt">' + m.promptNeeded + '</span>' : '') +
+              '</button>' +
+              '<button type="button" class="live-deduct-btn" data-mistake="wordMistake">' +
+                escapeHtml(isAr ? 'خطأ كلمة' : 'Word') + ' <b>−1</b>' +
+                (m.wordMistake ? ' <span class="live-deduct-cnt">' + m.wordMistake + '</span>' : '') +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+
+          // Tajweed 20
+          '<div class="live-rubric-group">' +
+            '<div class="live-rubric-hdr">' +
+              '<span>' + escapeHtml(isAr ? 'التجويد (20 درجة)' : 'Tajweed (20 pts)') + '</span>' +
+              '<span class="live-rubric-stepper">' +
+                '<button type="button" class="live-step-btn" data-adj="tajweedAdj" data-delta="-1" aria-label="Decrease Tajweed">−</button>' +
+                '<b>' + calc.tajweedScore + '</b>' +
+                '<button type="button" class="live-step-btn" data-adj="tajweedAdj" data-delta="1" aria-label="Increase Tajweed">+</button>' +
+              '</span>' +
+            '</div>' +
+            '<div class="live-deduct-row">' +
+              '<button type="button" class="live-deduct-btn" data-mistake="tajweedMajor">' +
+                escapeHtml(isAr ? 'لحن جلي / تجويد' : 'Tajweed Major') + ' <b>−2</b>' +
+                (m.tajweedMajor ? ' <span class="live-deduct-cnt">' + m.tajweedMajor + '</span>' : '') +
+              '</button>' +
+              '<button type="button" class="live-deduct-btn" data-mistake="tajweedMinor">' +
+                escapeHtml(isAr ? 'ملاحظة تجويد' : 'Tajweed Minor') + ' <b>−1</b>' +
+                (m.tajweedMinor ? ' <span class="live-deduct-cnt">' + m.tajweedMinor + '</span>' : '') +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+
+          // Fluency 10
+          '<div class="live-rubric-group">' +
+            '<div class="live-rubric-hdr">' +
+              '<span>' + escapeHtml(isAr ? 'الطلاقة وجودة التلاوة (10 درجات)' : 'Fluency & Recitation (10 pts)') + '</span>' +
+              '<span class="live-rubric-stepper">' +
+                '<button type="button" class="live-step-btn" data-adj="fluencyAdj" data-delta="-0.5" aria-label="Decrease Fluency">−</button>' +
+                '<b>' + calc.fluencyScore + '</b>' +
+                '<button type="button" class="live-step-btn" data-adj="fluencyAdj" data-delta="0.5" aria-label="Increase Fluency">+</button>' +
+              '</span>' +
+            '</div>' +
+            '<div class="live-deduct-row">' +
+              '<button type="button" class="live-deduct-btn" data-mistake="fluencyMajor">' +
+                escapeHtml(isAr ? 'تردد كبير' : 'Hesitation') + ' <b>−1</b>' +
+                (m.fluencyMajor ? ' <span class="live-deduct-cnt">' + m.fluencyMajor + '</span>' : '') +
+              '</button>' +
+              '<button type="button" class="live-deduct-btn" data-mistake="fluencyMinor">' +
+                escapeHtml(isAr ? 'تردد خفيف' : 'Slight Pause') + ' <b>−0.5</b>' +
+                (m.fluencyMinor ? ' <span class="live-deduct-cnt">' + m.fluencyMinor + '</span>' : '') +
+              '</button>' +
+              '<button type="button" class="live-deduct-btn live-reset-btn" data-reset-mistakes="1">' +
+                '↺ ' + escapeHtml(isAr ? 'تصفير' : 'Reset') +
+              '</button>' +
+            '</div>' +
+          '</div>';
+      }
+    }
+
+    function renderPassages() {
+      const tabsEl = modal.querySelector('#liveExamPassageTabs');
+      const viewEl = modal.querySelector('#liveExamViewer');
+
+      if (state.loading) {
+        if (tabsEl) tabsEl.innerHTML = '';
+        if (viewEl) {
+          viewEl.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-muted); font-weight:700;">' +
+            escapeHtml(isAr ? 'جاري تحميل آيات المصحف (يعمل دون إنترنت)...' : 'Loading offline Quran text...') +
+          '</div>';
+        }
+        return;
+      }
+
+      if (state.loadError || !state.passages.length) {
+        if (tabsEl) tabsEl.innerHTML = '';
+        if (viewEl) {
+          viewEl.innerHTML = '<div style="text-align:center; padding:18px; color:#DC2626; font-size:0.84rem; font-weight:700;">' +
+            escapeHtml(state.loadError || (isAr ? 'لا توجد آيات مطابقة للنطاق المحدد' : 'No verses matched the selected scope')) +
+          '</div>';
+        }
+        return;
+      }
+
+      if (tabsEl) {
+        tabsEl.innerHTML = state.passages.map((p, idx) =>
+          '<button type="button" class="live-passage-tab' + (idx === state.activeIndex ? ' active' : '') + '" data-passage-idx="' + idx + '">' +
+            escapeHtml((isAr ? 'موضع ' : 'Q') + (idx + 1)) +
+          '</button>'
+        ).join('');
+      }
+
+      const cur = state.passages[state.activeIndex] || state.passages[0];
+      const surahTitle = cur.startSurahAr + (isAr ? '' : (cur.startSurahEn ? ' (' + cur.startSurahEn + ')' : ''));
+      const versesHtml = cur.verses.map((v, i) =>
+        '<span class="' + (i === 0 ? 'live-ayah-start' : 'live-ayah-follow') + '">' +
+          escapeHtml(v.aya_text) + ' ' +
+        '</span>'
+      ).join('');
+
+      if (viewEl) {
+        viewEl.innerHTML =
+          '<div class="live-passage-meta">' +
+            '<span><b>' + escapeHtml(surahTitle) + '</b> — ' +
+              escapeHtml(isAr ? ('آية ' + cur.startAyahNo + ' · جزء ' + cur.juz + ' · ص ' + cur.page) : ('Ayah ' + cur.startAyahNo + ' · Juz ' + cur.juz + ' · p.' + cur.page)) +
+            '</span>' +
+            '<button type="button" class="btn btn-secondary" data-regen-one="1" style="padding:3px 8px; font-size:0.72rem;">↻ ' + escapeHtml(isAr ? 'تبديل' : 'Swap') + '</button>' +
+          '</div>' +
+          '<div class="live-mushaf-text" dir="rtl" lang="ar">' + versesHtml + '</div>';
+      }
+    }
+
+    async function generatePassages() {
+      state.loading = true;
+      state.loadError = '';
+      renderPassages();
+      try {
+        const allVerses = await loadOfflineQuran();
+        state.passages = pickExamPassages(allVerses, state, state.passageCount, 5);
+        state.activeIndex = 0;
+        state.loading = false;
+        renderPassages();
+      } catch (err) {
+        state.loading = false;
+        state.loadError = (isAr ? 'تعذّر تحميل بيانات المصحف: ' : 'Failed to load Quran data: ') + (err && err.message ? err.message : err);
+        renderPassages();
+      }
+    }
+
+    function closeModal() {
+      modal.remove();
+    }
+
+    modal.addEventListener('click', async function (e) {
+      if (e.target === modal) { closeModal(); return; }
+      const tabBtn = e.target.closest('[data-passage-idx]');
+      if (tabBtn) {
+        state.activeIndex = Number(tabBtn.dataset.passageIdx) || 0;
+        renderPassages();
+        return;
+      }
+      const mistakeBtn = e.target.closest('[data-mistake]');
+      if (mistakeBtn) {
+        const key = mistakeBtn.dataset.mistake;
+        state.mistakes[key] = (Number(state.mistakes[key]) || 0) + 1;
+        renderScoreAndRubric();
+        return;
+      }
+      const adjBtn = e.target.closest('[data-adj]');
+      if (adjBtn) {
+        const key = adjBtn.dataset.adj;
+        const delta = Number(adjBtn.dataset.delta) || 0;
+        state.mistakes[key] = roundHalf((Number(state.mistakes[key]) || 0) + delta);
+        renderScoreAndRubric();
+        return;
+      }
+      if (e.target.closest('[data-reset-mistakes]')) {
+        state.mistakes = createEmptyMistakes();
+        renderScoreAndRubric();
+        return;
+      }
+      if (e.target.closest('[data-regen-one]')) {
+        try {
+          const allVerses = await loadOfflineQuran();
+          const one = pickExamPassages(allVerses, state, 1, 5);
+          if (one.length) {
+            one[0].number = state.activeIndex + 1;
+            state.passages[state.activeIndex] = one[0];
+            renderPassages();
+          }
+        } catch (_) {}
+      }
+    });
+
+    modal.querySelector('#liveExamCloseBtn').onclick = closeModal;
+    modal.querySelector('#liveExamCancelBtn').onclick = closeModal;
+    modal.querySelector('#liveExamRegenAllBtn').onclick = generatePassages;
+    modal.querySelector('#liveExamCountSel').onchange = function () {
+      state.passageCount = Number(this.value) || 5;
+      generatePassages();
+    };
+    modal.querySelector('#liveExamApplyBtn').onclick = function () {
+      const calc = calculateRubricScore(state.mistakes);
+      const passageSummaries = state.passages.map(p => ({
+        surahAr: p.startSurahAr,
+        surahEn: p.startSurahEn,
+        ayah: p.startAyahNo,
+        juz: p.juz,
+        page: p.page
+      }));
+      closeModal();
+      if (typeof cfg.onApply === 'function') {
+        cfg.onApply({
+          mistakes: Object.assign({}, state.mistakes),
+          calc: calc,
+          passages: passageSummaries,
+          autoSave: true
+        });
+      }
+    };
+
+    renderScoreAndRubric();
+    generatePassages();
+  }
+
+  globalScope.TahfidhExam = {
+    MAX_HIFDH: MAX_HIFDH,
+    MAX_TAJWEED: MAX_TAJWEED,
+    MAX_FLUENCY: MAX_FLUENCY,
+    DEDUCTIONS: DEDUCTIONS,
+    getExamGrade: getExamGrade,
+    formatGradeBadgeText: formatGradeBadgeText,
+    createEmptyMistakes: createEmptyMistakes,
+    calculateRubricScore: calculateRubricScore,
+    formatScopeLabel: formatScopeLabel,
+    loadOfflineQuran: loadOfflineQuran,
+    filterVersesByScope: filterVersesByScope,
+    pickExamPassages: pickExamPassages,
+    openLiveExamModal: openLiveExamModal
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

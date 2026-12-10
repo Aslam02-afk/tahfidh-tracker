@@ -1,12 +1,17 @@
-// js/records.js
+// js/records.js — Daily Attendance, Session Type (Tahfidh / Exam / Custom Dars) & Live Exam Integration
 (function () {
-  var studentId = getQueryParam("studentId");
-  var classId   = getQueryParam("classId");
-  var student   = getStudentById(studentId);
+  var studentId    = getQueryParam("studentId");
+  var classId      = getQueryParam("classId");
+  var paramMode    = getQueryParam("mode");
+  var paramExamId  = getQueryParam("examId");
+  var paramDate    = getQueryParam("date");
+  var student      = getStudentById(studentId);
   if (!classId && student) classId = student.classId;
-  var halaqah   = getHalaqahById(classId);
-  var today     = halaqah ? getNowInTimezone(halaqah.timezone).dateStr : localDateStr();
-  var course    = student ? (student.course || 'hifdh') : 'hifdh';
+  var halaqah      = getHalaqahById(classId);
+  var today        = halaqah ? getNowInTimezone(halaqah.timezone).dateStr : localDateStr();
+  var course       = student ? (student.course || 'hifdh') : 'hifdh';
+
+  var SESSION_DEFAULTS_KEY = 'tahfidh_session_defaults_v1';
 
   // Finalize any ended past regular class days before loading records
   if (classId && typeof finalizeAutoAbsences === 'function') {
@@ -17,15 +22,73 @@
     qs("studentNameDisplay").textContent = student.name;
   }
 
-  // State
-  var currentDate  = today;
-  var currentAtt   = 'present';
-  var tahfidhOn    = true;
-  var murajaahOn   = true;
+  // ── Class-level default session mode per (classId, date) ──────────────────
+  function loadSessionDefaultsMap() {
+    try {
+      var parsed = JSON.parse(localStorage.getItem(SESSION_DEFAULTS_KEY) || '{}');
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function getClassSessionDefault(cid, dateStr) {
+    var map = loadSessionDefaultsMap();
+    var val = map[cid + ':' + dateStr];
+    return (val === 'exam' || val === 'dars' || val === 'tahfidh') ? val : 'tahfidh';
+  }
+
+  function setClassSessionDefault(cid, dateStr, mode) {
+    if (!cid || !dateStr) return;
+    try {
+      var map = loadSessionDefaultsMap();
+      map[cid + ':' + dateStr] = mode;
+      // Keep map compact (last 60 class-date entries)
+      var keys = Object.keys(map);
+      if (keys.length > 60) {
+        keys.slice(0, keys.length - 60).forEach(function (k) { delete map[k]; });
+      }
+      localStorage.setItem(SESSION_DEFAULTS_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  // ── Page State ────────────────────────────────────────────────────────────
+  var currentDate     = (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) ? paramDate : today;
+  var currentAtt      = 'present';
+  var sessionType     = (paramMode === 'exam' || paramMode === 'dars' || paramMode === 'tahfidh')
+    ? paramMode
+    : getClassSessionDefault(classId, currentDate);
+  var tahfidhOn       = true;
+  var murajaahOn      = true;
   var lastHifdhRef    = null;
   var lastMurajaahRef = null;
 
-  // --- Grade calculation ---
+  // Exam Form State
+  var examState = {
+    id:              paramExamId || '',
+    scopeMode:       'single', // 'single' | 'multi' | 'custom'
+    singleJuz:       30,
+    multiJuz:        [30],
+    customTitle:     '',
+    customSurahFrom: '',
+    customAyahFrom:  '',
+    customSurahTo:   '',
+    customAyahTo:    '',
+    scoringMode:     'rubric', // 'rubric' | 'manual'
+    manualPercent:   100,
+    mistakes:        window.TahfidhExam ? window.TahfidhExam.createEmptyMistakes() : {},
+    passages:        [],
+    note:            ''
+  };
+
+  // Custom Dars State
+  var darsState = {
+    id:    '',
+    topic: '',
+    note:  ''
+  };
+
+  // --- Grade calculation (daily Tahfidh/Murajaah) ---
   function calcGrade(errors) {
     var score = Math.max(0, 100 - errors * 5);
     var rating;
@@ -53,6 +116,7 @@
         if (r.studentId !== studentId) return false;
         if (beforeDate && r.date >= beforeDate) return false;
         if (r.attendance === 'absent' || r.attendance === 'excused') return false;
+        if (r.sessionType === 'exam' || r.sessionType === 'dars') return false;
         if (secType === 'tahfidh') {
           return r.tahfidhEnabled !== false && !r.noHifdh && r.tahfidh && (r.tahfidh.surahTo || r.tahfidh.surahFrom);
         }
@@ -64,9 +128,9 @@
   }
 
   function renderLastReadBanners() {
+    if (sessionType !== 'tahfidh') return;
     var isAr = getLang() === 'ar';
 
-    // 1. Hifdh Last Read banner
     var tWrap = qs('tahfidhLastBannerWrap');
     if (tWrap) {
       var lastT = findLatestSectionRecord('tahfidh', currentDate);
@@ -96,7 +160,6 @@
       }
     }
 
-    // 2. Murajaah Last Read banner
     var mWrap = qs('murajaahLastBannerWrap');
     if (mWrap) {
       var lastM = findLatestSectionRecord('murajaah', currentDate);
@@ -173,11 +236,11 @@
         autoTag.style.display = 'none';
       }
     }
-    // Hide course sections when absent or excused, show otherwise
+    var isAway = (status === 'absent' || status === 'excused');
     var courseSection = document.getElementById('courseSection');
-    if (courseSection) {
-      courseSection.style.display = (status === 'absent' || status === 'excused') ? 'none' : '';
-    }
+    var sessionCard   = document.getElementById('studentSessionCard');
+    if (courseSection) courseSection.style.display = isAway ? 'none' : '';
+    if (sessionCard)   sessionCard.style.display   = isAway ? 'none' : '';
   };
 
   // --- Toggle tahfidh / murajaah section ---
@@ -199,7 +262,7 @@
     }
   };
 
-  // --- Mistakes counter ---
+  // --- Mistakes counter (Tahfidh / Murajaah) ---
   window.changeErr = function(sec, delta) {
     var id = sec === 'tahfidh' ? 'tErrors' : 'mErrors';
     var next = Math.max(0, (parseInt(qs(id).textContent, 10) || 0) + delta);
@@ -217,8 +280,347 @@
       : '';
   }
 
-  // --- Render course-specific section ---
+  // ── Exam Form Helpers ────────────────────────────────────────────────────
+  function syncExamInputsToState() {
+    if (qs('examSingleJuz'))   examState.singleJuz       = Number(qs('examSingleJuz').value) || 30;
+    if (qs('examCustomTitle')) examState.customTitle     = qs('examCustomTitle').value.trim();
+    if (qs('examSurahFrom'))   examState.customSurahFrom = qs('examSurahFrom').value.trim();
+    if (qs('examAyahFrom'))    examState.customAyahFrom  = qs('examAyahFrom').value.trim();
+    if (qs('examSurahTo'))     examState.customSurahTo   = qs('examSurahTo').value.trim();
+    if (qs('examAyahTo'))      examState.customAyahTo    = qs('examAyahTo').value.trim();
+    if (qs('examManualPct'))   examState.manualPercent   = Number(qs('examManualPct').value);
+    if (qs('examNote'))        examState.note            = qs('examNote').value;
+  }
+
+  function getEffectiveExamResult() {
+    var ex = window.TahfidhExam;
+    if (!ex) return { hifdhScore: 70, tajweedScore: 20, fluencyScore: 10, percentage: 100, grade: { key: 'exceptional', letter: 'A+', en: 'Exceptional', ar: 'ممتاز مرتفع', color: '#047857', bg: '#D1FAE5' } };
+    if (examState.scoringMode === 'manual') {
+      var pct = Math.max(0, Math.min(100, Math.round((Number(examState.manualPercent) || 0) * 10) / 10));
+      return {
+        hifdhScore:   null,
+        tajweedScore: null,
+        fluencyScore: null,
+        percentage:   pct,
+        grade:        ex.getExamGrade(pct)
+      };
+    }
+    return ex.calculateRubricScore(examState.mistakes);
+  }
+
+  function refreshExamScorePreview() {
+    var isAr = getLang() !== 'en';
+    var calc = getEffectiveExamResult();
+    var ex = window.TahfidhExam;
+    var pctEl = qs('examLivePct');
+    var grdEl = qs('examLiveGrade');
+    var brkEl = qs('examLiveBreakdown');
+    if (pctEl) pctEl.textContent = calc.percentage + '%';
+    if (grdEl && ex) {
+      grdEl.textContent = ex.formatGradeBadgeText(calc.grade, isAr);
+      grdEl.style.background = calc.grade.bg;
+      grdEl.style.color = calc.grade.color;
+    }
+    if (brkEl) {
+      if (examState.scoringMode === 'manual') {
+        brkEl.innerHTML = '<span class="exam-mini-chip">' + escapeHtml(isAr ? 'إدخال يدوي مباشر' : 'Direct Manual Percentage') + '</span>';
+      } else {
+        brkEl.innerHTML =
+          '<span class="exam-mini-chip">' + escapeHtml(isAr ? 'الحفظ' : 'Hifdh') + ': ' + calc.hifdhScore + '/70</span> ' +
+          '<span class="exam-mini-chip">' + escapeHtml(isAr ? 'التجويد' : 'Tajweed') + ': ' + calc.tajweedScore + '/20</span> ' +
+          '<span class="exam-mini-chip">' + escapeHtml(isAr ? 'الطلاقة' : 'Fluency') + ': ' + calc.fluencyScore + '/10</span>';
+      }
+    }
+    var rH = qs('rubricHifdhVal');
+    var rT = qs('rubricTajweedVal');
+    var rF = qs('rubricFluencyVal');
+    if (rH && calc.hifdhScore != null)   rH.textContent = calc.hifdhScore + '/70';
+    if (rT && calc.tajweedScore != null) rT.textContent = calc.tajweedScore + '/20';
+    if (rF && calc.fluencyScore != null) rF.textContent = calc.fluencyScore + '/10';
+
+    // Update mistake badge counts
+    ['forgotAyah','promptNeeded','wordMistake','tajweedMajor','tajweedMinor','fluencyMajor','fluencyMinor'].forEach(function(k) {
+      var badge = qs('cnt_' + k);
+      if (badge) {
+        var n = Number(examState.mistakes[k]) || 0;
+        badge.textContent = n;
+        badge.style.display = n > 0 ? 'inline-block' : 'none';
+      }
+    });
+  }
+
+  function renderExamSection() {
+    var isAr = getLang() !== 'en';
+    var juzOptions = '';
+    for (var j = 1; j <= 30; j++) {
+      juzOptions += '<option value="' + j + '"' + (j === examState.singleJuz ? ' selected' : '') + '>' +
+        (isAr ? ('الجزء ' + j) : ('Juz ' + j)) + '</option>';
+    }
+    var multiChips = '';
+    for (var m = 1; m <= 30; m++) {
+      var isSel = examState.multiJuz.indexOf(m) >= 0;
+      multiChips += '<button type="button" class="juz-chip' + (isSel ? ' active' : '') + '" data-multi-juz="' + m + '">' + m + '</button>';
+    }
+
+    var html = `
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          <div style="font-size:1.05rem; font-weight:900;">📝 ${escapeHtml(isAr ? 'بيانات الاختبار' : 'Quran Exam')}</div>
+          <button type="button" id="startLiveExamBtn" class="btn btn-primary" style="font-size:0.82rem; padding:0.45rem 0.85rem;">
+            📖 ${escapeHtml(t('startLiveExam'))}
+          </button>
+        </div>
+
+        <!-- Juz / Scope Mode Tabs -->
+        <div style="display:flex; gap:6px; margin-bottom:12px;">
+          <button type="button" class="btn ${examState.scopeMode === 'single' ? 'btn-primary' : 'btn-secondary'}" style="flex:1; padding:0.45rem 0.3rem; font-size:0.78rem;" data-exam-scope="single">${escapeHtml(isAr ? 'جزء واحد' : 'Single Juz')}</button>
+          <button type="button" class="btn ${examState.scopeMode === 'multi' ? 'btn-primary' : 'btn-secondary'}" style="flex:1; padding:0.45rem 0.3rem; font-size:0.78rem;" data-exam-scope="multi">${escapeHtml(isAr ? 'أجزاء متعددة' : 'Multiple Juz')}</button>
+          <button type="button" class="btn ${examState.scopeMode === 'custom' ? 'btn-primary' : 'btn-secondary'}" style="flex:1; padding:0.45rem 0.3rem; font-size:0.78rem;" data-exam-scope="custom">${escapeHtml(isAr ? 'نطاق مخصص' : 'Custom Range')}</button>
+        </div>
+
+        <div id="examScopeSingle" style="display:${examState.scopeMode === 'single' ? 'block' : 'none'}; margin-bottom:12px;">
+          <label class="form-label" for="examSingleJuz">${escapeHtml(isAr ? 'اختر الجزء (1–30)' : 'Select Juz (1–30)')}</label>
+          <select id="examSingleJuz" class="form-input form-select">${juzOptions}</select>
+        </div>
+
+        <div id="examScopeMulti" style="display:${examState.scopeMode === 'multi' ? 'block' : 'none'}; margin-bottom:12px;">
+          <label class="form-label">${escapeHtml(isAr ? 'اختر الأجزاء (اضغط للتحديد)' : 'Select Multiple Juz (tap to toggle)')}</label>
+          <div class="juz-chip-grid" id="examMultiJuzGrid">${multiChips}</div>
+        </div>
+
+        <div id="examScopeCustom" style="display:${examState.scopeMode === 'custom' ? 'block' : 'none'}; margin-bottom:12px;">
+          <div class="form-group">
+            <label class="form-label" for="examCustomTitle">${escapeHtml(isAr ? 'عنوان الاختبار (اختياري)' : 'Custom Exam Title (optional)')}</label>
+            <input id="examCustomTitle" class="form-input" value="${escapeHtml(examState.customTitle)}" placeholder="${escapeHtml(isAr ? 'مثال: اختبار نصف سورة البقرة' : 'e.g., Half Surah Al-Baqarah')}" />
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">${escapeHtml(t('fromSurah'))}</label>
+              <div id="examSurahFromWrap"></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="examAyahFrom">${escapeHtml(t('fromAyah'))}</label>
+              <input id="examAyahFrom" type="number" min="1" class="form-input" value="${escapeHtml(examState.customAyahFrom)}" placeholder="1" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">${escapeHtml(t('toSurah'))}</label>
+              <div id="examSurahToWrap"></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="examAyahTo">${escapeHtml(t('toAyah'))}</label>
+              <input id="examAyahTo" type="number" min="1" class="form-input" value="${escapeHtml(examState.customAyahTo)}" placeholder="50" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Score & Grade Summary -->
+        <div class="live-exam-scorebar">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span id="examLivePct" style="font-size:1.55rem; font-weight:900; color:var(--primary);">100%</span>
+              <span id="examLiveGrade" class="exam-grade-pill"></span>
+            </div>
+            <div id="examLiveBreakdown" style="display:flex; gap:4px; font-size:0.74rem; font-weight:800; flex-wrap:wrap;"></div>
+          </div>
+        </div>
+
+        <!-- Rubric vs Manual Percentage Toggle -->
+        <div style="display:flex; gap:6px; margin-bottom:12px;">
+          <button type="button" class="btn ${examState.scoringMode === 'rubric' ? 'btn-primary' : 'btn-secondary'}" style="flex:1; font-size:0.78rem; padding:0.45rem;" data-score-mode="rubric">
+            ${escapeHtml(isAr ? 'تقييم تفصيلي (70 / 20 / 10)' : 'Weighted Rubric (70 / 20 / 10)')}
+          </button>
+          <button type="button" class="btn ${examState.scoringMode === 'manual' ? 'btn-primary' : 'btn-secondary'}" style="flex:1; font-size:0.78rem; padding:0.45rem;" data-score-mode="manual">
+            ${escapeHtml(isAr ? 'إدخال النسبة يدوياً (%)' : 'Direct Manual (%)')}
+          </button>
+        </div>
+
+        <!-- Weighted Rubric 70/20/10 -->
+        <div id="examRubricFields" style="display:${examState.scoringMode === 'rubric' ? 'flex' : 'none'}; flex-direction:column; gap:8px; margin-bottom:12px;">
+          <div class="live-rubric-group">
+            <div class="live-rubric-hdr">
+              <span>${escapeHtml(isAr ? 'الحفظ (70%)' : 'Hifdh (70%)')}</span>
+              <span class="live-rubric-stepper">
+                <button type="button" class="live-step-btn" data-f-adj="hifdhAdj" data-delta="-1" aria-label="Decrease Hifdh">−</button>
+                <b id="rubricHifdhVal">70/70</b>
+                <button type="button" class="live-step-btn" data-f-adj="hifdhAdj" data-delta="1" aria-label="Increase Hifdh">+</button>
+              </span>
+            </div>
+            <div class="live-deduct-row">
+              <button type="button" class="live-deduct-btn" data-f-mistake="forgotAyah">${escapeHtml(isAr ? 'نسيان آية' : 'Forgot Ayah')} <b>−5</b> <span id="cnt_forgotAyah" class="live-deduct-cnt" style="display:none;">0</span></button>
+              <button type="button" class="live-deduct-btn" data-f-mistake="promptNeeded">${escapeHtml(isAr ? 'فتح / تلقين' : 'Prompt')} <b>−2</b> <span id="cnt_promptNeeded" class="live-deduct-cnt" style="display:none;">0</span></button>
+              <button type="button" class="live-deduct-btn" data-f-mistake="wordMistake">${escapeHtml(isAr ? 'خطأ كلمة' : 'Word')} <b>−1</b> <span id="cnt_wordMistake" class="live-deduct-cnt" style="display:none;">0</span></button>
+            </div>
+          </div>
+
+          <div class="live-rubric-group">
+            <div class="live-rubric-hdr">
+              <span>${escapeHtml(isAr ? 'التجويد (20%)' : 'Tajweed (20%)')}</span>
+              <span class="live-rubric-stepper">
+                <button type="button" class="live-step-btn" data-f-adj="tajweedAdj" data-delta="-1" aria-label="Decrease Tajweed">−</button>
+                <b id="rubricTajweedVal">20/20</b>
+                <button type="button" class="live-step-btn" data-f-adj="tajweedAdj" data-delta="1" aria-label="Increase Tajweed">+</button>
+              </span>
+            </div>
+            <div class="live-deduct-row">
+              <button type="button" class="live-deduct-btn" data-f-mistake="tajweedMajor">${escapeHtml(isAr ? 'تجويد جلي' : 'Tajweed −2')} <b>−2</b> <span id="cnt_tajweedMajor" class="live-deduct-cnt" style="display:none;">0</span></button>
+              <button type="button" class="live-deduct-btn" data-f-mistake="tajweedMinor">${escapeHtml(isAr ? 'تجويد خفي' : 'Tajweed −1')} <b>−1</b> <span id="cnt_tajweedMinor" class="live-deduct-cnt" style="display:none;">0</span></button>
+            </div>
+          </div>
+
+          <div class="live-rubric-group">
+            <div class="live-rubric-hdr">
+              <span>${escapeHtml(isAr ? 'الطلاقة والتلاوة (10%)' : 'Fluency & Recitation (10%)')}</span>
+              <span class="live-rubric-stepper">
+                <button type="button" class="live-step-btn" data-f-adj="fluencyAdj" data-delta="-0.5" aria-label="Decrease Fluency">−</button>
+                <b id="rubricFluencyVal">10/10</b>
+                <button type="button" class="live-step-btn" data-f-adj="fluencyAdj" data-delta="0.5" aria-label="Increase Fluency">+</button>
+              </span>
+            </div>
+            <div class="live-deduct-row">
+              <button type="button" class="live-deduct-btn" data-f-mistake="fluencyMajor">${escapeHtml(isAr ? 'تردد كبير' : 'Hesitation')} <b>−1</b> <span id="cnt_fluencyMajor" class="live-deduct-cnt" style="display:none;">0</span></button>
+              <button type="button" class="live-deduct-btn" data-f-mistake="fluencyMinor">${escapeHtml(isAr ? 'تردد خفيف' : 'Slight Pause')} <b>−0.5</b> <span id="cnt_fluencyMinor" class="live-deduct-cnt" style="display:none;">0</span></button>
+              <button type="button" class="live-deduct-btn live-reset-btn" id="examResetRubricBtn">↺ ${escapeHtml(isAr ? 'تصفير' : 'Reset')}</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Direct Manual Percentage -->
+        <div id="examManualFields" style="display:${examState.scoringMode === 'manual' ? 'block' : 'none'}; margin-bottom:12px;">
+          <label class="form-label" for="examManualPct">${escapeHtml(isAr ? 'النسبة المئوية (0–100)' : 'Percentage Score (0–100)')}</label>
+          <input id="examManualPct" type="number" min="0" max="100" step="0.5" class="form-input" value="${escapeHtml(examState.manualPercent)}" />
+        </div>
+
+        <!-- Exam Note (always visible & saved) -->
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="examNote" data-i18n="sessionNoteLabel">${escapeHtml(t('sessionNoteLabel'))}</label>
+          <textarea id="examNote" class="form-input" rows="3" placeholder="${escapeHtml(isAr ? 'ملاحظات حول أداء الطالب في الاختبار...' : 'Notes on student exam performance...')}">${escapeHtml(examState.note)}</textarea>
+        </div>
+      </section>`;
+
+    qs('courseSection').innerHTML = html;
+    if (qs('examSurahFromWrap')) qs('examSurahFromWrap').innerHTML = surahSearchInput('examSurahFrom', examState.customSurahFrom);
+    if (qs('examSurahToWrap'))   qs('examSurahToWrap').innerHTML   = surahSearchInput('examSurahTo',   examState.customSurahTo);
+
+    // Wire Exam Form interactions
+    var secEl = qs('courseSection');
+    secEl.onclick = function(e) {
+      var scopeBtn = e.target.closest('[data-exam-scope]');
+      if (scopeBtn) {
+        syncExamInputsToState();
+        examState.scopeMode = scopeBtn.dataset.examScope;
+        renderExamSection();
+        return;
+      }
+      var multiBtn = e.target.closest('[data-multi-juz]');
+      if (multiBtn) {
+        var jNum = Number(multiBtn.dataset.multiJuz);
+        var idx = examState.multiJuz.indexOf(jNum);
+        if (idx >= 0) {
+          if (examState.multiJuz.length > 1) examState.multiJuz.splice(idx, 1);
+        } else {
+          examState.multiJuz.push(jNum);
+          examState.multiJuz.sort(function(a, b) { return a - b; });
+        }
+        multiBtn.classList.toggle('active', examState.multiJuz.indexOf(jNum) >= 0);
+        return;
+      }
+      var modeBtn = e.target.closest('[data-score-mode]');
+      if (modeBtn) {
+        syncExamInputsToState();
+        examState.scoringMode = modeBtn.dataset.scoreMode;
+        renderExamSection();
+        return;
+      }
+      var mBtn = e.target.closest('[data-f-mistake]');
+      if (mBtn) {
+        var k = mBtn.dataset.fMistake;
+        examState.mistakes[k] = (Number(examState.mistakes[k]) || 0) + 1;
+        refreshExamScorePreview();
+        return;
+      }
+      var aBtn = e.target.closest('[data-f-adj]');
+      if (aBtn) {
+        var ak = aBtn.dataset.fAdj;
+        var delta = Number(aBtn.dataset.delta) || 0;
+        examState.mistakes[ak] = Math.round(((Number(examState.mistakes[ak]) || 0) + delta) * 10) / 10;
+        refreshExamScorePreview();
+        return;
+      }
+      if (e.target.closest('#examResetRubricBtn')) {
+        examState.mistakes = window.TahfidhExam.createEmptyMistakes();
+        refreshExamScorePreview();
+        return;
+      }
+      if (e.target.closest('#startLiveExamBtn')) {
+        syncExamInputsToState();
+        if (!window.TahfidhExam) return;
+        window.TahfidhExam.openLiveExamModal({
+          studentName:     student ? student.name : '',
+          scopeMode:       examState.scopeMode,
+          juzList:         examState.scopeMode === 'multi' ? examState.multiJuz : [examState.singleJuz],
+          customTitle:     examState.customTitle,
+          customSurahFrom: examState.customSurahFrom,
+          customAyahFrom:  examState.customAyahFrom,
+          customSurahTo:   examState.customSurahTo,
+          customAyahTo:    examState.customAyahTo,
+          mistakes:        examState.mistakes,
+          onApply: function(result) {
+            examState.scoringMode = 'rubric';
+            examState.mistakes    = result.mistakes;
+            examState.passages    = result.passages || [];
+            renderExamSection();
+            if (result.autoSave) {
+              saveCurrentSession();
+            }
+          }
+        });
+      }
+    };
+
+    if (qs('examManualPct')) {
+      qs('examManualPct').oninput = function() {
+        examState.manualPercent = Number(this.value);
+        refreshExamScorePreview();
+      };
+    }
+
+    refreshExamScorePreview();
+    if (typeof applyLang === 'function') applyLang();
+  }
+
+  function renderDarsSection() {
+    var isAr = getLang() !== 'en';
+    qs('courseSection').onclick = null;
+    qs('courseSection').innerHTML = `
+      <section class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+          <div style="font-size:1.05rem; font-weight:900;">📖 ${escapeHtml(t('sessionDars'))}</div>
+          <span class="session-badge-dars">${escapeHtml(isAr ? 'درس / محاضرة' : 'Lesson / Lecture')}</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="darsTopic" data-i18n="darsTopicLabel">${escapeHtml(t('darsTopicLabel'))}</label>
+          <input id="darsTopic" type="text" class="form-input" value="${escapeHtml(darsState.topic)}" placeholder="${escapeHtml(t('darsTopicPh'))}" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="darsNote" data-i18n="sessionNoteLabel">${escapeHtml(t('sessionNoteLabel'))}</label>
+          <textarea id="darsNote" class="form-input" rows="3" placeholder="${escapeHtml(isAr ? 'ملاحظات حول الدرس ومشاركة الطالب...' : 'Notes about the lesson and student participation...')}">${escapeHtml(darsState.note)}</textarea>
+        </div>
+      </section>`;
+    if (typeof applyLang === 'function') applyLang();
+  }
+
+  // --- Render Tahfidh / Exam / Custom Dars section ---
   function renderCourseSection() {
+    if (sessionType === 'exam') {
+      renderExamSection();
+      return;
+    }
+    if (sessionType === 'dars') {
+      renderDarsSection();
+      return;
+    }
+
+    qs('courseSection').onclick = null;
     var html = '';
 
     if (course === 'hifdh') {
@@ -252,9 +654,9 @@
             <div class="card" style="padding:0.75rem;">
               <div style="font-weight:700; margin-bottom:8px;" data-i18n="mistakes">الأخطاء</div>
               <div style="display:flex; align-items:center; gap:12px;">
-                <button onclick="changeErr('tahfidh',-1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;">−</button>
+                <button onclick="changeErr('tahfidh',-1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Decrease mistakes">−</button>
                 <div id="tErrors" style="font-size:1.3rem; font-weight:900; min-width:24px; text-align:center;">0</div>
-                <button onclick="changeErr('tahfidh',1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;">+</button>
+                <button onclick="changeErr('tahfidh',1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Increase mistakes">+</button>
               </div>
             </div>
             <div class="card" style="padding:0.75rem;">
@@ -303,9 +705,9 @@
             <div class="card" style="padding:0.75rem;">
               <div style="font-weight:700; margin-bottom:8px;" data-i18n="mistakes">الأخطاء</div>
               <div style="display:flex; align-items:center; gap:12px;">
-                <button onclick="changeErr('murajaah',-1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;">−</button>
+                <button onclick="changeErr('murajaah',-1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Decrease mistakes">−</button>
                 <div id="mErrors" style="font-size:1.3rem; font-weight:900; min-width:24px; text-align:center;">0</div>
-                <button onclick="changeErr('murajaah',1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;">+</button>
+                <button onclick="changeErr('murajaah',1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Increase mistakes">+</button>
               </div>
             </div>
             <div class="card" style="padding:0.75rem;">
@@ -360,6 +762,10 @@
             <input id="qaidaTo" type="number" class="form-input" min="1" />
           </div>
         </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" data-i18n="sessionNoteLabel">ملاحظات</label>
+          <textarea id="qaidaNotes" class="form-input" rows="2"></textarea>
+        </div>
       </section>`;
     }
 
@@ -380,15 +786,18 @@
   function applyOffDayState(dateStr) {
     halaqah = getHalaqahById(classId) || halaqah;
     var off = halaqah ? getOffDayInfo(halaqah, dateStr) : { isOff: false };
-    var offCard   = qs('offDayCard');
-    var attCard   = qs('attendanceCard');
-    var courseSec = qs('courseSection');
-    var saveCard  = qs('saveCard');
+    var offCard     = qs('offDayCard');
+    var attCard     = qs('attendanceCard');
+    var sessionCard = qs('studentSessionCard');
+    var courseSec   = qs('courseSection');
+    var saveCard    = qs('saveCard');
 
-    if (off.isOff) {
-      if (attCard)   attCard.style.display   = 'none';
-      if (courseSec) courseSec.style.display = 'none';
-      if (saveCard)  saveCard.style.display  = 'none';
+    // Allow viewing/editing an explicit exam even if opened directly
+    if (off.isOff && !paramExamId) {
+      if (attCard)     attCard.style.display     = 'none';
+      if (sessionCard) sessionCard.style.display = 'none';
+      if (courseSec)   courseSec.style.display   = 'none';
+      if (saveCard)    saveCard.style.display    = 'none';
 
       var isAr   = getLang() === 'ar';
       var locale = isAr ? 'ar-SA' : 'en-US';
@@ -436,14 +845,53 @@
       return true;
     }
 
-    if (offCard)   offCard.style.display   = 'none';
-    if (attCard)   attCard.style.display   = '';
-    if (saveCard)  saveCard.style.display  = '';
+    if (offCard)     offCard.style.display     = 'none';
+    if (attCard)     attCard.style.display     = '';
+    if (sessionCard) sessionCard.style.display = '';
+    if (saveCard)    saveCard.style.display    = '';
     return false;
   }
 
+  function populateExamStateFromObject(exObj) {
+    if (!exObj) {
+      examState = {
+        id: '',
+        scopeMode: 'single',
+        singleJuz: 30,
+        multiJuz: [30],
+        customTitle: '',
+        customSurahFrom: '',
+        customAyahFrom: '',
+        customSurahTo: '',
+        customAyahTo: '',
+        scoringMode: 'rubric',
+        manualPercent: 100,
+        mistakes: window.TahfidhExam ? window.TahfidhExam.createEmptyMistakes() : {},
+        passages: [],
+        note: ''
+      };
+      return;
+    }
+    examState = {
+      id:              exObj.id || '',
+      scopeMode:       exObj.scopeMode || 'single',
+      singleJuz:       (Array.isArray(exObj.juzList) && exObj.juzList[0]) ? Number(exObj.juzList[0]) : 30,
+      multiJuz:        (Array.isArray(exObj.juzList) && exObj.juzList.length) ? exObj.juzList.slice() : [30],
+      customTitle:     exObj.customTitle || '',
+      customSurahFrom: exObj.customSurahFrom || '',
+      customAyahFrom:  exObj.customAyahFrom || '',
+      customSurahTo:   exObj.customSurahTo || '',
+      customAyahTo:    exObj.customAyahTo || '',
+      scoringMode:     exObj.mode === 'manual' ? 'manual' : 'rubric',
+      manualPercent:   typeof exObj.percentage === 'number' ? exObj.percentage : 100,
+      mistakes:        Object.assign(window.TahfidhExam ? window.TahfidhExam.createEmptyMistakes() : {}, exObj.mistakes || {}),
+      passages:        Array.isArray(exObj.passages) ? exObj.passages.slice() : [],
+      note:            exObj.note || ''
+    };
+  }
+
   // --- Load record values into fields ---
-  function loadRecord(rec) {
+  function loadRecord(rec, forcedMode) {
     tahfidhOn  = true;
     murajaahOn = true;
 
@@ -451,44 +899,63 @@
       return;
     }
 
+    // Determine effective session mode: explicit override > saved record mode > class default
+    var classDefault = getClassSessionDefault(classId, currentDate);
+    if (qs('classSessionDefault')) qs('classSessionDefault').value = classDefault;
+
+    if (forcedMode) {
+      sessionType = forcedMode;
+    } else if (rec && (rec.sessionType === 'exam' || rec.sessionType === 'dars' || rec.sessionType === 'tahfidh')) {
+      sessionType = rec.sessionType;
+    } else {
+      sessionType = classDefault;
+    }
+    if (qs('studentSessionType')) qs('studentSessionType').value = sessionType;
+
+    // Load associated exam or lesson for this date if any
+    var examsForDate = typeof getStudentExams === 'function' ? getStudentExams(studentId, currentDate, currentDate) : [];
+    var targetExam = paramExamId
+      ? (typeof getStudentExams === 'function' ? getStudentExams(studentId).find(function(x) { return x.id === paramExamId; }) : null)
+      : ((rec && rec.examId && examsForDate.find(function(x) { return x.id === rec.examId; })) || examsForDate[0] || null);
+    populateExamStateFromObject(targetExam);
+
+    var lessonsForDate = typeof getStudentLessons === 'function' ? getStudentLessons(studentId, currentDate, currentDate) : [];
+    var targetLesson = (rec && rec.lessonId && lessonsForDate.find(function(x) { return x.id === rec.lessonId; })) || lessonsForDate[0] || null;
+    darsState = {
+      id:    targetLesson ? targetLesson.id : '',
+      topic: (rec && rec.dars && rec.dars.topic) || (targetLesson && targetLesson.topic) || '',
+      note:  (rec && rec.dars && rec.dars.note)  || (targetLesson && targetLesson.note)  || (rec && rec.teacherComments) || ''
+    };
+
+    renderCourseSection();
     renderLastReadBanners();
 
     if (!rec) {
       setAtt('present', false);
-      if (course === 'hifdh') {
-        if (qs('tSurahFrom')) qs('tSurahFrom').value = '';
-        if (qs('tSurahTo'))   qs('tSurahTo').value   = '';
-        if (qs('tAyahFrom'))  qs('tAyahFrom').value  = '';
-        if (qs('tAyahTo'))    qs('tAyahTo').value    = '';
-        if (qs('tNotes'))     qs('tNotes').value     = '';
-        if (qs('tErrors'))    { qs('tErrors').textContent = '0'; updateGrade('tahfidh', 0); }
-        var tb = qs('tahfidhToggleBtn');
-        if (tb) { qs('tahfidhFields').style.display = ''; qs('tahfidhOffMsg').style.display = 'none'; tb.className = 'btn btn-primary'; tb.textContent = t('tahfidhToggle'); }
-      }
-      if (course === 'hifdh' || course === 'murajaah') {
-        if (qs('mSurahFrom')) qs('mSurahFrom').value = '';
-        if (qs('mSurahTo'))   qs('mSurahTo').value   = '';
-        if (qs('mAyahFrom'))  qs('mAyahFrom').value  = '';
-        if (qs('mAyahTo'))    qs('mAyahTo').value    = '';
-        if (qs('mNotes'))     qs('mNotes').value     = '';
-        if (qs('mErrors'))    { qs('mErrors').textContent = '0'; updateGrade('murajaah', 0); }
-        var mb = qs('murajaahToggleBtn');
-        if (mb) { qs('murajaahFields').style.display = ''; qs('murajaahOffMsg').style.display = 'none'; mb.className = 'btn btn-primary'; mb.textContent = t('murajaahToggle'); }
-      }
-      if (course === 'talqin') {
-        if (qs('talqinFrom'))  qs('talqinFrom').value  = '';
-        if (qs('talqinTo'))    qs('talqinTo').value    = '';
-        if (qs('talqinNotes')) qs('talqinNotes').value = '';
-      }
-      if (course === 'qaida') {
-        if (qs('qaidaBook'))  qs('qaidaBook').value  = '';
-        if (qs('qaidaFrom'))  qs('qaidaFrom').value  = '';
-        if (qs('qaidaTo'))    qs('qaidaTo').value    = '';
+      if (sessionType === 'tahfidh') {
+        if (course === 'hifdh') {
+          if (qs('tSurahFrom')) qs('tSurahFrom').value = '';
+          if (qs('tSurahTo'))   qs('tSurahTo').value   = '';
+          if (qs('tAyahFrom'))  qs('tAyahFrom').value  = '';
+          if (qs('tAyahTo'))    qs('tAyahTo').value    = '';
+          if (qs('tNotes'))     qs('tNotes').value     = '';
+          if (qs('tErrors'))    { qs('tErrors').textContent = '0'; updateGrade('tahfidh', 0); }
+        }
+        if (course === 'hifdh' || course === 'murajaah') {
+          if (qs('mSurahFrom')) qs('mSurahFrom').value = '';
+          if (qs('mSurahTo'))   qs('mSurahTo').value   = '';
+          if (qs('mAyahFrom'))  qs('mAyahFrom').value  = '';
+          if (qs('mAyahTo'))    qs('mAyahTo').value    = '';
+          if (qs('mNotes'))     qs('mNotes').value     = '';
+          if (qs('mErrors'))    { qs('mErrors').textContent = '0'; updateGrade('murajaah', 0); }
+        }
       }
       return;
     }
 
     setAtt(rec.attendance || 'present', Boolean(rec.autoAbsent));
+
+    if (sessionType !== 'tahfidh') return;
 
     if (course === 'hifdh') {
       tahfidhOn = rec.tahfidhEnabled !== false && !rec.noHifdh;
@@ -507,8 +974,6 @@
         var tErr = rec.tahfidh.errors || 0;
         if (qs('tErrors')) { qs('tErrors').textContent = tErr; updateGrade('tahfidh', tErr); }
         if (qs('tNotes'))  qs('tNotes').value = rec.tahfidh.notes || '';
-      } else {
-        if (qs('tNotes')) qs('tNotes').value = '';
       }
     }
 
@@ -529,8 +994,6 @@
         var mErr = rec.murajaah.errors || 0;
         if (qs('mErrors')) { qs('mErrors').textContent = mErr; updateGrade('murajaah', mErr); }
         if (qs('mNotes'))  qs('mNotes').value = rec.murajaah.notes || '';
-      } else {
-        if (qs('mNotes')) qs('mNotes').value = '';
       }
     }
 
@@ -544,35 +1007,15 @@
       if (qs('qaidaBook'))  qs('qaidaBook').value  = rec.qaida.bookName  || '';
       if (qs('qaidaFrom'))  qs('qaidaFrom').value  = rec.qaida.fromPage  || '';
       if (qs('qaidaTo'))    qs('qaidaTo').value    = rec.qaida.toPage    || '';
+      if (qs('qaidaNotes')) qs('qaidaNotes').value = rec.teacherComments || '';
     }
   }
 
-  // --- Date picker ---
-  qs('recordDate').value = today;
-  qs('recordDate').onchange = function() {
-    currentDate = this.value;
-    if (classId && typeof finalizeAutoAbsences === 'function') {
-      finalizeAutoAbsences(classId, currentDate, currentDate);
-    }
-    loadRecord(getDailyRecord(studentId, currentDate));
-  };
-
-  // --- Init ---
-  renderCourseSection();
-  loadRecord(getDailyRecord(studentId, today));
-
-  // --- Save ---
-  qs('btnSave').onclick = function() {
-    var existingRec       = getDailyRecord(studentId, currentDate);
-    var isAway            = (currentAtt === 'absent' || currentAtt === 'excused');
-    var effectiveTahfidh  = !isAway && course === 'hifdh' && tahfidhOn;
-    var effectiveMurajaah = !isAway && (course === 'hifdh' || course === 'murajaah') && murajaahOn;
-
-    var tErr = (effectiveTahfidh && qs('tErrors')) ? (parseInt(qs('tErrors').textContent, 10) || 0) : 0;
-    var mErr = (effectiveMurajaah && qs('mErrors')) ? (parseInt(qs('mErrors').textContent, 10) || 0) : 0;
-
-    var g_t = effectiveTahfidh  ? calcGrade(tErr) : { score: null, rating: '' };
-    var g_m = effectiveMurajaah ? calcGrade(mErr) : { score: null, rating: '' };
+  // --- Save Session (Tahfidh / Exam / Custom Dars) ---
+  function saveCurrentSession() {
+    var existingRec = getDailyRecord(studentId, currentDate);
+    var isAway      = (currentAtt === 'absent' || currentAtt === 'excused');
+    var isAr        = getLang() !== 'en';
 
     var record = {
       studentId:       studentId,
@@ -580,57 +1023,191 @@
       date:            currentDate,
       attendance:      currentAtt,
       autoAbsent:      false,
-      // Preserve any historical standalone teacherComments without requiring the removed bottom field
+      sessionType:     isAway ? 'tahfidh' : sessionType,
       teacherComments: (existingRec && existingRec.teacherComments) ? existingRec.teacherComments : '',
-      noHifdh:         !effectiveTahfidh,
-      tahfidhEnabled:  effectiveTahfidh,
-      murajaahEnabled: effectiveMurajaah
+      noHifdh:         true,
+      tahfidhEnabled:  false,
+      murajaahEnabled: false
     };
 
-    if (course === 'hifdh') {
-      record.tahfidh = {
-        surahFrom: effectiveTahfidh && qs('tSurahFrom') ? qs('tSurahFrom').value : '',
-        ayahFrom:  effectiveTahfidh && qs('tAyahFrom')  ? qs('tAyahFrom').value  : '',
-        surahTo:   effectiveTahfidh && qs('tSurahTo')   ? qs('tSurahTo').value   : '',
-        ayahTo:    effectiveTahfidh && qs('tAyahTo')    ? qs('tAyahTo').value    : '',
-        errors:    effectiveTahfidh ? tErr : 0,
-        score:     g_t.score,
-        rating:    g_t.rating,
-        notes:     effectiveTahfidh && qs('tNotes') ? qs('tNotes').value : ''
-      };
-    }
+    if (!isAway && sessionType === 'exam') {
+      syncExamInputsToState();
+      var ex = window.TahfidhExam;
+      var calc = getEffectiveExamResult();
+      var juzList = examState.scopeMode === 'multi'
+        ? examState.multiJuz.slice()
+        : (examState.scopeMode === 'single' ? [examState.singleJuz] : []);
+      var scopeLabel = ex ? ex.formatScopeLabel({
+        scopeMode:       examState.scopeMode,
+        juzList:         juzList,
+        singleJuz:       examState.singleJuz,
+        customTitle:     examState.customTitle,
+        customSurahFrom: examState.customSurahFrom,
+        customAyahFrom:  examState.customAyahFrom,
+        customSurahTo:   examState.customSurahTo,
+        customAyahTo:    examState.customAyahTo
+      }, isAr) : ('Juz ' + examState.singleJuz);
 
-    if (course === 'hifdh' || course === 'murajaah') {
-      record.murajaah = {
-        surahFrom: effectiveMurajaah && qs('mSurahFrom') ? qs('mSurahFrom').value : '',
-        ayahFrom:  effectiveMurajaah && qs('mAyahFrom')  ? qs('mAyahFrom').value  : '',
-        surahTo:   effectiveMurajaah && qs('mSurahTo')   ? qs('mSurahTo').value   : '',
-        ayahTo:    effectiveMurajaah && qs('mAyahTo')    ? qs('mAyahTo').value    : '',
-        errors:    effectiveMurajaah ? mErr : 0,
-        score:     g_m.score,
-        rating:    g_m.rating,
-        notes:     effectiveMurajaah && qs('mNotes') ? qs('mNotes').value : ''
-      };
-    }
+      var savedExam = upsertStudentExam(studentId, {
+        id:              examState.id || undefined,
+        classId:         classId,
+        date:            currentDate,
+        scopeMode:       examState.scopeMode,
+        juzList:         juzList,
+        scopeLabel:      scopeLabel,
+        customTitle:     examState.customTitle,
+        customSurahFrom: examState.customSurahFrom,
+        customAyahFrom:  examState.customAyahFrom,
+        customSurahTo:   examState.customSurahTo,
+        customAyahTo:    examState.customAyahTo,
+        mode:            examState.scoringMode,
+        hifdhScore:      calc.hifdhScore,
+        tajweedScore:    calc.tajweedScore,
+        fluencyScore:    calc.fluencyScore,
+        percentage:      calc.percentage,
+        gradeKey:        calc.grade.key,
+        gradeLetter:     calc.grade.letter,
+        gradeEn:         calc.grade.en,
+        gradeAr:         calc.grade.ar,
+        mistakes:        Object.assign({}, examState.mistakes),
+        passages:        examState.passages || [],
+        note:            String(examState.note || '').trim()
+      });
+      if (!savedExam) return;
 
-    if (course === 'talqin') {
-      record.talqin = {
-        startedFrom: !isAway && qs('talqinFrom')  ? qs('talqinFrom').value  : '',
-        endedAt:     !isAway && qs('talqinTo')    ? qs('talqinTo').value    : '',
-        notes:       !isAway && qs('talqinNotes') ? qs('talqinNotes').value : ''
+      record.examId = savedExam.id;
+      record.examSummary = {
+        scopeLabel:  savedExam.scopeLabel,
+        percentage:  savedExam.percentage,
+        gradeAr:     savedExam.gradeAr,
+        gradeEn:     savedExam.gradeEn,
+        gradeLetter: savedExam.gradeLetter
       };
-    }
+      record.teacherComments = savedExam.note || '';
+    } else if (!isAway && sessionType === 'dars') {
+      var topicVal = qs('darsTopic') ? qs('darsTopic').value.trim() : '';
+      var noteVal  = qs('darsNote')  ? qs('darsNote').value.trim()  : '';
+      if (!topicVal) {
+        showToast(isAr ? 'يرجى كتابة موضوع الدرس أو المحاضرة' : 'Please enter the lesson or lecture topic', 'warn');
+        if (qs('darsTopic')) qs('darsTopic').focus();
+        return;
+      }
+      var savedLesson = upsertStudentLesson(studentId, {
+        id:      darsState.id || undefined,
+        classId: classId,
+        date:    currentDate,
+        topic:   topicVal,
+        note:    noteVal
+      });
+      if (!savedLesson) return;
 
-    if (course === 'qaida') {
-      record.qaida = {
-        bookName: !isAway && qs('qaidaBook')  ? qs('qaidaBook').value          : '',
-        fromPage: !isAway && qs('qaidaFrom')  ? (Number(qs('qaidaFrom').value) || 0) : 0,
-        toPage:   !isAway && qs('qaidaTo')    ? (Number(qs('qaidaTo').value)   || 0) : 0
-      };
+      record.lessonId = savedLesson.id;
+      record.dars = { topic: topicVal, note: noteVal };
+      record.teacherComments = noteVal;
+    } else {
+      var effectiveTahfidh  = !isAway && course === 'hifdh' && tahfidhOn;
+      var effectiveMurajaah = !isAway && (course === 'hifdh' || course === 'murajaah') && murajaahOn;
+
+      var tErr = (effectiveTahfidh && qs('tErrors')) ? (parseInt(qs('tErrors').textContent, 10) || 0) : 0;
+      var mErr = (effectiveMurajaah && qs('mErrors')) ? (parseInt(qs('mErrors').textContent, 10) || 0) : 0;
+
+      var g_t = effectiveTahfidh  ? calcGrade(tErr) : { score: null, rating: '' };
+      var g_m = effectiveMurajaah ? calcGrade(mErr) : { score: null, rating: '' };
+
+      record.noHifdh         = !effectiveTahfidh;
+      record.tahfidhEnabled  = effectiveTahfidh;
+      record.murajaahEnabled = effectiveMurajaah;
+
+      if (course === 'hifdh') {
+        record.tahfidh = {
+          surahFrom: effectiveTahfidh && qs('tSurahFrom') ? qs('tSurahFrom').value : '',
+          ayahFrom:  effectiveTahfidh && qs('tAyahFrom')  ? qs('tAyahFrom').value  : '',
+          surahTo:   effectiveTahfidh && qs('tSurahTo')   ? qs('tSurahTo').value   : '',
+          ayahTo:    effectiveTahfidh && qs('tAyahTo')    ? qs('tAyahTo').value    : '',
+          errors:    effectiveTahfidh ? tErr : 0,
+          score:     g_t.score,
+          rating:    g_t.rating,
+          notes:     effectiveTahfidh && qs('tNotes') ? qs('tNotes').value : ''
+        };
+      }
+
+      if (course === 'hifdh' || course === 'murajaah') {
+        record.murajaah = {
+          surahFrom: effectiveMurajaah && qs('mSurahFrom') ? qs('mSurahFrom').value : '',
+          ayahFrom:  effectiveMurajaah && qs('mAyahFrom')  ? qs('mAyahFrom').value  : '',
+          surahTo:   effectiveMurajaah && qs('mSurahTo')   ? qs('mSurahTo').value   : '',
+          ayahTo:    effectiveMurajaah && qs('mAyahTo')    ? qs('mAyahTo').value    : '',
+          errors:    effectiveMurajaah ? mErr : 0,
+          score:     g_m.score,
+          rating:    g_m.rating,
+          notes:     effectiveMurajaah && qs('mNotes') ? qs('mNotes').value : ''
+        };
+      }
+
+      if (course === 'talqin') {
+        record.talqin = {
+          startedFrom: !isAway && qs('talqinFrom')  ? qs('talqinFrom').value  : '',
+          endedAt:     !isAway && qs('talqinTo')    ? qs('talqinTo').value    : '',
+          notes:       !isAway && qs('talqinNotes') ? qs('talqinNotes').value : ''
+        };
+      }
+
+      if (course === 'qaida') {
+        record.qaida = {
+          bookName: !isAway && qs('qaidaBook')  ? qs('qaidaBook').value          : '',
+          fromPage: !isAway && qs('qaidaFrom')  ? (Number(qs('qaidaFrom').value) || 0) : 0,
+          toPage:   !isAway && qs('qaidaTo')    ? (Number(qs('qaidaTo').value)   || 0) : 0
+        };
+        if (qs('qaidaNotes')) record.teacherComments = qs('qaidaNotes').value.trim();
+      }
     }
 
     if (!upsertDailyRecord(record)) return;
-    alert(t('savedAlert'));
-    history.back();
-  };
+    showToast(t('savedAlert'), 'ok', 1500);
+    setTimeout(function () { history.back(); }, 600);
+  }
+
+  // --- Wire Dropdowns & Date Picker ---
+  if (qs('recordDate')) {
+    qs('recordDate').value = currentDate;
+    qs('recordDate').onchange = function() {
+      currentDate = this.value;
+      paramExamId = '';
+      if (classId && typeof finalizeAutoAbsences === 'function') {
+        finalizeAutoAbsences(classId, currentDate, currentDate);
+      }
+      loadRecord(getDailyRecord(studentId, currentDate));
+    };
+  }
+
+  if (qs('classSessionDefault')) {
+    qs('classSessionDefault').onchange = function() {
+      var mode = this.value;
+      setClassSessionDefault(classId, currentDate, mode);
+      sessionType = mode;
+      if (qs('studentSessionType')) qs('studentSessionType').value = mode;
+      renderCourseSection();
+      renderLastReadBanners();
+    };
+  }
+
+  if (qs('studentSessionType')) {
+    qs('studentSessionType').onchange = function() {
+      sessionType = this.value;
+      renderCourseSection();
+      renderLastReadBanners();
+    };
+  }
+
+  // --- Init ---
+  if (paramExamId && typeof getStudentExams === 'function') {
+    var foundEx = getStudentExams(studentId).find(function(x) { return x.id === paramExamId; });
+    if (foundEx && foundEx.date) {
+      currentDate = foundEx.date;
+      if (qs('recordDate')) qs('recordDate').value = currentDate;
+    }
+  }
+  loadRecord(getDailyRecord(studentId, currentDate), paramMode || (paramExamId ? 'exam' : null));
+
+  qs('btnSave').onclick = saveCurrentSession;
 })();

@@ -3,7 +3,7 @@ const DB_KEY                 = "tahfidh_tracker_db";
 const DB_BACKUP_KEY          = "tahfidh_tracker_db_backup";   // auto-backup copy
 const DB_BACKUP_TS           = "tahfidh_tracker_backup_ts";   // last backup timestamp
 const DB_REMIND_KEY          = "tahfidh_tracker_remind_ts";   // last reminder timestamp
-const CURRENT_SCHEMA_VERSION = 1;
+const CURRENT_SCHEMA_VERSION = 2;
 
 function _isValidDbShape(parsed) {
   return !!(
@@ -41,6 +41,22 @@ const DB_MIGRATIONS = {
     const records = (Array.isArray(data.records) ? data.records : []).map(r => Object.assign({}, r));
     return Object.assign({}, data, {
       schemaVersion: 1,
+      halaqah,
+      students,
+      records
+    });
+  },
+  2: function migrateToV2(data) {
+    const halaqah = (Array.isArray(data.halaqah) ? data.halaqah : []).map(h => Object.assign({}, h));
+    const students = (Array.isArray(data.students) ? data.students : []).map(s => {
+      const next = Object.assign({}, s);
+      if (!Array.isArray(next.exams)) next.exams = [];
+      if (!Array.isArray(next.lessons)) next.lessons = [];
+      return next;
+    });
+    const records = (Array.isArray(data.records) ? data.records : []).map(r => Object.assign({}, r));
+    return Object.assign({}, data, {
+      schemaVersion: 2,
       halaqah,
       students,
       records
@@ -298,6 +314,135 @@ function deleteStudent(studentId) {
   if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isSupported()) {
     TahfidhPhotoStore.deletePhoto(TahfidhPhotoStore.makeStudentRef(studentId)).catch(() => {});
   }
+  return dbSave(data);
+}
+
+// ===== Student Exams & Custom Dars / Lessons (Schema v2) =====
+function getStudentExams(studentId, fromDate, toDate) {
+  const s = getStudentById(studentId);
+  const list = (s && Array.isArray(s.exams)) ? s.exams.slice() : [];
+  return list
+    .filter(e => {
+      if (!e || !e.date) return false;
+      if (fromDate && e.date < fromDate) return false;
+      if (toDate && e.date > toDate) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const d = String(b.date || '').localeCompare(String(a.date || ''));
+      if (d !== 0) return d;
+      return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+    });
+}
+
+function upsertStudentExam(studentId, examObj) {
+  const data = dbLoad();
+  const s = data.students.find(x => x.id === studentId);
+  if (!s) return null;
+  if (!Array.isArray(s.exams)) s.exams = [];
+
+  const nowIso = new Date().toISOString();
+  const examId = (examObj && examObj.id) ? String(examObj.id) : ('ex_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
+  const cleanExam = Object.assign({}, examObj, {
+    id: examId,
+    studentId: studentId,
+    classId: examObj.classId || s.classId || '',
+    date: examObj.date || localDateStr(),
+    updatedAt: nowIso
+  });
+
+  const idx = s.exams.findIndex(x => x && x.id === examId);
+  if (idx >= 0) {
+    cleanExam.createdAt = s.exams[idx].createdAt || nowIso;
+    s.exams[idx] = cleanExam;
+  } else {
+    cleanExam.createdAt = nowIso;
+    s.exams.unshift(cleanExam);
+  }
+
+  // Keep legacy summary fields synced with latest exam for backward compatibility
+  const latest = s.exams.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+  if (latest) {
+    s.examJuz     = latest.scopeLabel || (Array.isArray(latest.juzList) && latest.juzList.length ? latest.juzList.join(', ') : '');
+    s.examPercent = typeof latest.percentage === 'number' ? latest.percentage : null;
+    s.examNotes   = latest.note || '';
+  }
+
+  return dbSave(data) ? cleanExam : null;
+}
+
+function deleteStudentExam(studentId, examId) {
+  const data = dbLoad();
+  const s = data.students.find(x => x.id === studentId);
+  if (!s || !Array.isArray(s.exams)) return false;
+  s.exams = s.exams.filter(x => x && x.id !== examId);
+  // Also unlink from any daily record referencing this examId
+  data.records.forEach(r => {
+    if (r && r.studentId === studentId && r.examId === examId) {
+      delete r.examId;
+      delete r.examSummary;
+    }
+  });
+  const latest = s.exams.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+  if (latest) {
+    s.examJuz     = latest.scopeLabel || '';
+    s.examPercent = typeof latest.percentage === 'number' ? latest.percentage : null;
+    s.examNotes   = latest.note || '';
+  } else {
+    s.examJuz = '';
+    s.examPercent = null;
+    s.examNotes = '';
+  }
+  return dbSave(data);
+}
+
+function getStudentLessons(studentId, fromDate, toDate) {
+  const s = getStudentById(studentId);
+  const list = (s && Array.isArray(s.lessons)) ? s.lessons.slice() : [];
+  return list
+    .filter(l => {
+      if (!l || !l.date) return false;
+      if (fromDate && l.date < fromDate) return false;
+      if (toDate && l.date > toDate) return false;
+      return true;
+    })
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+}
+
+function upsertStudentLesson(studentId, lessonObj) {
+  const data = dbLoad();
+  const s = data.students.find(x => x.id === studentId);
+  if (!s) return null;
+  if (!Array.isArray(s.lessons)) s.lessons = [];
+
+  const nowIso = new Date().toISOString();
+  const lessonId = (lessonObj && lessonObj.id) ? String(lessonObj.id) : ('ls_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
+  const cleanLesson = Object.assign({}, lessonObj, {
+    id: lessonId,
+    studentId: studentId,
+    classId: lessonObj.classId || s.classId || '',
+    date: lessonObj.date || localDateStr(),
+    topic: String((lessonObj && lessonObj.topic) || '').trim(),
+    note: String((lessonObj && lessonObj.note) || '').trim(),
+    updatedAt: nowIso
+  });
+
+  const idx = s.lessons.findIndex(x => x && x.id === lessonId);
+  if (idx >= 0) {
+    cleanLesson.createdAt = s.lessons[idx].createdAt || nowIso;
+    s.lessons[idx] = cleanLesson;
+  } else {
+    cleanLesson.createdAt = nowIso;
+    s.lessons.unshift(cleanLesson);
+  }
+  return dbSave(data) ? cleanLesson : null;
+}
+
+function deleteStudentLesson(studentId, lessonId) {
+  const data = dbLoad();
+  const s = data.students.find(x => x.id === studentId);
+  if (!s || !Array.isArray(s.lessons)) return false;
+  s.lessons = s.lessons.filter(x => x && x.id !== lessonId);
   return dbSave(data);
 }
 

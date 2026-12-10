@@ -1669,3 +1669,325 @@ html.dark .tt-pin-switch input:checked + .tt-pin-slider {
   font-weight: 800;
   direction: ltr;
 }
+
+/* -------- Session Dropdown, Exam Rubric & Live Exam Assistant -------- */
+.session-type-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.session-mode-select {
+  font-weight: 800;
+  font-size: 0.92rem;
+  border: 1.5px solid rgba(183, 144, 46, 0.45);
+  background: var(--surface-subtle);
+}
+
+.exam-grade-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.exam-mini-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--text-main);
+}
+
+.juz-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.juz-chip {
+  padding: 6px 2px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--surface-subtle);
+  color: var(--text-main);
+  font-weight: 800;
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-align: center;
+}
+
+.juz-chip.active {
+  background: var(--color-primary);
+  color: #FFFFFF;
+  border-color: var(--color-primary);
+}
+
+html.dark .juz-chip.active {
+  background: var(--color-secondary);
+  color: #0C2D54;
+  border-color: var(--color-secondary);
+}
+
+.session-badge-exam {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(183, 144, 46, 0.18);
+  color: #8A6A1C;
+}
+
+.session-badge-dars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(124, 58, 237, 0.12);
+  color: #6D28D9;
+}
+
+html.dark .session-badge-exam {
+  background: rgba(183, 144, 46, 0.28);
+  color: #F3D98B;
+}
+
+html.dark .session-badge-dars {
+  background: rgba(139, 92, 246, 0.25);
+  color: #DDD6FE;
+}
+
+/* Live Exam Modal */
+.live-exam-box {
+  max-width: 560px;
+  width: 96vw;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.live-exam-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.live-exam-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.live-passage-tab {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-subtle);
+  background: var(--surface-subtle);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.live-passage-tab.active {
+  background: var(--color-primary);
+  color: #FFFFFF;
+  border-color: var(--color-primary);
+}
+
+.live-exam-viewer {
+  background: var(--color-bg-quran);
+  border: 1.5px solid rgba(183, 144, 46, 0.42);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+html.dark .live-exam-viewer {
+  background: #141B24;
+  border-color: rgba(183, 144, 46, 0.35);
+}
+
+.live-passage-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.live-mushaf-text {
+  font-family: 'KFGQPC Hafs', 'Traditional Arabic', serif;
+  font-size: 1.48rem;
+  line-height: 2.05;
+  text-align: justify;
+  color: #111827;
+  max-height: 210px;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+html.dark .live-mushaf-text {
+  color: #F7F0E7;
+}
+
+.live-ayah-start {
+  background: rgba(183, 144, 46, 0.22);
+  border-radius: 6px;
+  padding: 0 3px;
+}
+
+.live-exam-scorebar {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+  margin-bottom: 10px;
+}
+
+.live-exam-rubric {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.live-rubric-group {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.live-rubric-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.live-rubric-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.live-step-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text-main);
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.live-deduct-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.live-deduct-btn {
+  flex: 1;
+  min-width: 96px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  background: rgba(220, 38, 38, 0.07);
+  color: var(--text-main);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.live-deduct-btn b {
+  color: #DC2626;
+}
+
+html.dark .live-deduct-btn {
+  background: rgba(220, 38, 38, 0.16);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+html.dark .live-deduct-btn b {
+  color: #FCA5A5;
+}
+
+.live-deduct-cnt {
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 0.68rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.live-reset-btn {
+  flex: 0 0 auto;
+  min-width: auto;
+  border-color: var(--border);
+  background: var(--card-bg);
+}
+
+.export-option-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.export-opt-btn {
+  padding: 10px 6px;
+  border-radius: 12px;
+  border: 1.5px solid var(--color-border-subtle);
+  background: var(--surface-subtle);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.export-opt-btn.active {
+  border-color: var(--color-primary);
+  background: rgba(12, 45, 84, 0.1);
+  color: var(--color-primary);
+}
+
+html.dark .export-opt-btn.active {
+  border-color: var(--color-secondary);
+  background: rgba(183, 144, 46, 0.22);
+  color: #F3D98B;
+}

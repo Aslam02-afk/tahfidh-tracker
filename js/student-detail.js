@@ -1,4 +1,4 @@
-// js/student-detail.js
+// js/student-detail.js — Student Profile, Exam Record Tab, Weekly/Monthly Exam Badges & Export Integration
 (function () {
   const classId   = getQueryParam('classId');
   const studentId = getQueryParam('studentId');
@@ -16,7 +16,7 @@
   };
 
   window.showTab = function(name) {
-    ['overview', 'records', 'progress'].forEach(function(tab) {
+    ['overview', 'records', 'exams', 'progress'].forEach(function(tab) {
       var content = document.getElementById('tab-' + tab);
       var btn     = document.getElementById('tabBtn-' + tab);
       if (content) content.style.display = tab === name ? '' : 'none';
@@ -34,17 +34,44 @@
     return `<span style="background:${bg}; color:${color}; padding:3px 10px; border-radius:6px; font-size:0.78rem; font-weight:700;">${text}</span>`;
   }
 
+  function getWeekStartStr() {
+    const d   = new Date();
+    const day = d.getDay();
+    const diff = (day >= 6) ? 0 : day + 1;
+    const s = new Date(d);
+    s.setDate(d.getDate() - diff);
+    return localDateStr(s);
+  }
+
+  function getGradeStyle(exam) {
+    if (window.TahfidhExam && typeof exam.percentage === 'number') {
+      return window.TahfidhExam.getExamGrade(exam.percentage);
+    }
+    return { color: '#047857', bg: '#D1FAE5', letter: exam.gradeLetter || '', ar: exam.gradeAr || '', en: exam.gradeEn || '' };
+  }
+
+  function renderPeriodExamHighlight(exams, label, isAr) {
+    if (!exams.length) return '';
+    return `
+      <div style="background:rgba(183,144,46,0.12); border:1px solid rgba(183,144,46,0.4); border-radius:12px; padding:10px 12px; margin-bottom:8px;">
+        <div style="font-size:0.78rem; font-weight:800; color:var(--primary); margin-bottom:6px;">🏆 ${escapeHtml(label)}</div>
+        ${exams.map(ex => {
+          const g = getGradeStyle(ex);
+          const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
+          return `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:4px 0;">
+              <span style="font-size:0.84rem; font-weight:800;">${escapeHtml(ex.scopeLabel || '—')}</span>
+              <span class="exam-grade-pill" style="background:${g.bg}; color:${g.color};">
+                ${escapeHtml(ex.percentage)}% · ${escapeHtml(gTxt)}
+              </span>
+            </div>`;
+        }).join('')}
+      </div>`;
+  }
+
   function getReportStatusBadge(student) {
     const today     = localDateStr();
-    const weekStart = (function() {
-      const d   = new Date();
-      const day = d.getDay();
-      const diff = (day >= 6) ? 0 : day + 1;
-      const s = new Date(d);
-      s.setDate(d.getDate() - diff);
-      return localDateStr(s);
-    })();
-
+    const weekStart = getWeekStartStr();
     const weeklySent  = student.lastWeeklyReport  && student.lastWeeklyReport  >= weekStart;
     const monthlySent = student.lastMonthlyReport && student.lastMonthlyReport >= today.slice(0, 7);
     const isAr        = getLang() === 'ar';
@@ -98,6 +125,13 @@
       .filter(r => r.studentId === studentId)
       .sort((a, b) => b.date.localeCompare(a.date));
 
+    const allExams   = typeof getStudentExams === 'function' ? getStudentExams(studentId) : [];
+    const today      = localDateStr();
+    const weekStart  = getWeekStartStr();
+    const monthStart = today.slice(0, 7) + '-01';
+    const weekExams  = allExams.filter(e => e.date >= weekStart && e.date <= today);
+    const monthExams = allExams.filter(e => e.date >= monthStart && e.date <= today);
+
     // --- Header card ---
     const studentIconSrc   = (student.gender === 'أنثى' || student.gender === 'Female') ? 'icons/female teacher icon.svg' : 'icons/male teacher icon.svg';
     const validPhoto       = safePhotoUrl(student.studentPhoto);
@@ -120,29 +154,40 @@
         <div style="margin-top:6px;">
           <span style="background:rgba(255,255,255,0.2); padding:3px 12px; border-radius:8px; font-size:0.8rem;">${escapeHtml(t(courseKey))}</span>
         </div>
-        <button type="button" class="btn btn-success" style="margin-top:14px; padding:0.7rem 2rem; font-size:0.95rem; display:inline-flex; align-items:center; gap:8px;"
-          data-action="take-record">
-          <img src="icons/file icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
-          ${escapeHtml(t('takeRecord'))}
-        </button>
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:14px;">
+          <button type="button" class="btn btn-success" style="padding:0.65rem 1.35rem; font-size:0.9rem; display:inline-flex; align-items:center; gap:6px;"
+            data-action="take-record">
+            <img src="icons/file icon.svg" style="width:17px; height:17px; filter:brightness(0) invert(1);" alt="">
+            ${escapeHtml(t('takeRecord'))}
+          </button>
+          <button type="button" class="btn btn-secondary" style="padding:0.65rem 1.15rem; font-size:0.9rem; display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,0.16); color:#fff; border-color:rgba(255,255,255,0.35);"
+            data-action="add-exam">
+            🏆 ${escapeHtml(isAr ? 'تسجيل اختبار' : 'New Exam')}
+          </button>
+        </div>
       </section>`;
 
-    // --- Tab bar ---
+    // --- 4-Tab Bar (Overview / Records / Exams / Progress) ---
     html += `
-      <div style="display:flex; background:var(--card-bg); border-bottom:2px solid var(--border); margin-bottom:4px;">
+      <div style="display:flex; background:var(--card-bg); border-bottom:2px solid var(--border); margin-bottom:4px; overflow-x:auto;">
         <button id="tabBtn-overview" onclick="showTab('overview')"
-          style="flex:1; padding:0.75rem; border:none; background:none; font-weight:700; font-size:0.85rem; cursor:pointer; color:var(--primary); border-bottom:2px solid var(--primary); margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:6px;">
-          <img src="icons/user icon.svg" style="width:16px; height:16px;" alt="">
+          style="flex:1; min-width:74px; padding:0.7rem 0.35rem; border:none; background:none; font-weight:700; font-size:0.8rem; cursor:pointer; color:var(--primary); border-bottom:2px solid var(--primary); margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
+          <img src="icons/user icon.svg" style="width:15px; height:15px;" alt="">
           <span>${escapeHtml(t('tabOverview'))}</span>
         </button>
         <button id="tabBtn-records" onclick="showTab('records')"
-          style="flex:1; padding:0.75rem; border:none; background:none; font-weight:700; font-size:0.85rem; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:6px;">
-          <img src="icons/history icon.svg" style="width:16px; height:16px;" alt="">
+          style="flex:1; min-width:74px; padding:0.7rem 0.35rem; border:none; background:none; font-weight:700; font-size:0.8rem; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
+          <img src="icons/history icon.svg" style="width:15px; height:15px;" alt="">
           <span>${escapeHtml(t('tabRecords'))}</span>
         </button>
+        <button id="tabBtn-exams" onclick="showTab('exams')"
+          style="flex:1; min-width:74px; padding:0.7rem 0.35rem; border:none; background:none; font-weight:700; font-size:0.8rem; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
+          <img src="icons/certificate icon.svg" style="width:15px; height:15px;" alt="">
+          <span>${escapeHtml(t('tabExams'))}${allExams.length ? ' (' + allExams.length + ')' : ''}</span>
+        </button>
         <button id="tabBtn-progress" onclick="showTab('progress')"
-          style="flex:1; padding:0.75rem; border:none; background:none; font-weight:700; font-size:0.85rem; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:6px;">
-          <img src="icons/chart icon.svg" style="width:16px; height:16px;" alt="">
+          style="flex:1; min-width:74px; padding:0.7rem 0.35rem; border:none; background:none; font-weight:700; font-size:0.8rem; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
+          <img src="icons/chart icon.svg" style="width:15px; height:15px;" alt="">
           <span>${escapeHtml(t('tabProgress'))}</span>
         </button>
       </div>`;
@@ -151,6 +196,14 @@
     // OVERVIEW TAB
     // ========================
     let ov = '';
+
+    // Weekly / Monthly Exam Indicators
+    if (weekExams.length || monthExams.length) {
+      ov += `<section class="card">
+        ${weekExams.length ? renderPeriodExamHighlight(weekExams, isAr ? 'اختبار هذا الأسبوع' : "This Week's Exam", isAr) : ''}
+        ${monthExams.length && monthExams.length !== weekExams.length ? renderPeriodExamHighlight(monthExams, isAr ? 'اختبارات هذا الشهر' : "This Month's Exams", isAr) : ''}
+      </section>`;
+    }
 
     ov += `
       <section class="card">
@@ -193,55 +246,40 @@
         </div>
       </section>`;
 
-    if (student.examJuz || student.examPercent || student.examNotes) {
-      ov += `
-        <section class="card">
-          <h3 style="margin-bottom:10px; font-size:1rem;">${escapeHtml(t('examInfo'))}</h3>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem;">
-            <div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px;">
-              <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('examJuz'))}</div>
-              <div style="font-weight:700; margin-top:2px;">${escapeHtml(student.examJuz || '—')}</div>
-            </div>
-            <div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px;">
-              <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('examPercent'))}</div>
-              <div style="font-weight:700; margin-top:2px;">${student.examPercent ? escapeHtml(student.examPercent) + '%' : '—'}</div>
-            </div>
-          </div>
-          ${student.examNotes ? `<div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px; margin-top:8px; font-size:0.85rem;">${escapeHtml(student.examNotes)}</div>` : ''}
-        </section>`;
-    }
-
-    // Report status badges
+    // Report & Export Actions
     const reportStatus = getReportStatusBadge(student);
 
     ov += `
       <section class="card">
         ${reportStatus}
-        <button type="button" class="btn btn-primary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
-          data-action="weekly-report">
-          <img src="icons/share icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
-          ${escapeHtml(t('sendWeeklyReport'))}
+        <button type="button" class="btn btn-primary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:0.98rem; display:flex; align-items:center; justify-content:center; gap:8px;"
+          data-action="open-export-modal">
+          <img src="icons/share icon.svg" style="width:19px; height:19px; filter:brightness(0) invert(1);" alt="">
+          ${escapeHtml(t('shareExportRecord'))}
         </button>
-        <button type="button" class="btn btn-secondary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
-          data-action="monthly-report">
-          <img src="icons/share icon.svg" style="width:20px; height:20px;" alt="">
-          ${escapeHtml(t('sendMonthlyReport'))}
-        </button>
-        <button type="button" class="btn btn-secondary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <button type="button" class="btn btn-secondary" style="padding:0.75rem 0.5rem; font-size:0.84rem;" data-action="weekly-report">
+            ${escapeHtml(t('sendWeeklyReport'))}
+          </button>
+          <button type="button" class="btn btn-secondary" style="padding:0.75rem 0.5rem; font-size:0.84rem;" data-action="monthly-report">
+            ${escapeHtml(t('sendMonthlyReport'))}
+          </button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-full" style="margin-bottom:8px; padding:0.82rem; font-size:0.95rem; display:flex; align-items:center; justify-content:center; gap:8px;"
           data-action="edit-student">
-          <img src="icons/edit icon.svg" style="width:20px; height:20px;" alt="">
+          <img src="icons/edit icon.svg" style="width:18px; height:18px;" alt="">
           ${escapeHtml(t('editStudent'))}
         </button>
         ${halaqah && halaqah.feesEnabled ? `
-        <button type="button" class="btn btn-secondary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;"
+        <button type="button" class="btn btn-secondary btn-full" style="padding:0.82rem; font-size:0.95rem; display:flex; align-items:center; justify-content:center; gap:8px;"
           data-action="open-fees">
-          <img src="icons/fee icon.svg" style="width:20px; height:20px;" alt="">
+          <img src="icons/fee icon.svg" style="width:18px; height:18px;" alt="">
           ${isAr ? 'سجل الرسوم' : 'Fees Record'}
         </button>` : ''}
       </section>`;
 
     // ========================
-    // RECORDS TAB
+    // RECORDS TAB (Tahfidh + Exam + Custom Dars timeline)
     // ========================
     let rec = '';
 
@@ -252,9 +290,22 @@
         const dayName = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { weekday: 'long' });
         const dateStr = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
         const isAway  = (r.attendance === 'absent' || r.attendance === 'excused');
+        let sessionBadge = '';
         let body = '';
 
-        if (!isAway) {
+        if (!isAway && r.sessionType === 'exam' && r.examSummary) {
+          const ex = r.examSummary;
+          const g = getGradeStyle(ex);
+          const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
+          sessionBadge = `<span class="session-badge-exam">🏆 ${escapeHtml(isAr ? 'اختبار' : 'Exam')}</span>`;
+          body += `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <b>${escapeHtml(ex.scopeLabel || '—')}</b>
+            <span class="exam-grade-pill" style="background:${g.bg}; color:${g.color};">${escapeHtml(ex.percentage)}% · ${escapeHtml(gTxt)}</span>
+          </div>`;
+        } else if (!isAway && r.sessionType === 'dars' && r.dars) {
+          sessionBadge = `<span class="session-badge-dars">📖 ${escapeHtml(isAr ? 'درس / محاضرة' : 'Custom Dars')}</span>`;
+          body += `<div><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(isAr ? 'الموضوع:' : 'Topic:')}</span> <b>${escapeHtml(r.dars.topic || '—')}</b></div>`;
+        } else if (!isAway) {
           if (course === 'hifdh' || course === 'murajaah') {
             if (course === 'hifdh' && r.tahfidh && !r.noHifdh && r.tahfidhEnabled !== false) {
               const tScore = r.tahfidh.score != null ? `<b style="color:var(--primary);"> ${escapeHtml(r.tahfidh.score)}/100</b>` : (r.tahfidh.rating ? ` <span style="color:var(--primary);">${escapeHtml(r.tahfidh.rating)}</span>` : '');
@@ -276,11 +327,66 @@
 
         rec += `
           <section class="card" style="margin-bottom:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
               <div style="font-weight:700; font-size:0.88rem;">${escapeHtml(dayName)}<br><span style="font-weight:400; color:var(--text-muted); font-size:0.78rem;">${escapeHtml(dateStr)}</span></div>
-              ${attBadge(r.attendance)}
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">${sessionBadge}${attBadge(r.attendance)}</div>
             </div>
             <div style="font-size:0.85rem; line-height:1.6;">${body || `<span style="color:var(--text-muted);">—</span>`}</div>
+          </section>`;
+      });
+    }
+
+    // ========================
+    // EXAMS TAB (Dedicated Exam Record)
+    // ========================
+    let examsHtml = `
+      <section class="card" style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" style="flex:1; min-width:140px;" data-action="add-exam">
+          🏆 ${escapeHtml(isAr ? 'تسجيل اختبار جديد' : 'Add New Exam')}
+        </button>
+        <button type="button" class="btn btn-secondary" style="flex:1; min-width:140px;" data-action="export-exams-only">
+          📤 ${escapeHtml(isAr ? 'تصدير سجل الاختبارات' : 'Export Exam Record')}
+        </button>
+      </section>`;
+
+    if (!allExams.length) {
+      examsHtml += `<section class="card"><div style="text-align:center; color:var(--text-muted); padding:2rem; font-size:0.88rem;">${escapeHtml(t('noExamsYet'))}</div></section>`;
+    } else {
+      allExams.forEach(ex => {
+        const g = getGradeStyle(ex);
+        const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
+        const dateStr = new Date(ex.date + 'T00:00:00').toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+        const safeExId = escapeHtml(ex.id);
+        const breakdown = ex.mode === 'manual'
+          ? `<span class="exam-mini-chip">${escapeHtml(isAr ? 'تقييم مباشر' : 'Manual %')}</span>`
+          : `<span class="exam-mini-chip">${escapeHtml(isAr ? 'الحفظ' : 'Hifdh')}: ${escapeHtml(ex.hifdhScore)}/70</span>
+             <span class="exam-mini-chip">${escapeHtml(isAr ? 'التجويد' : 'Tajweed')}: ${escapeHtml(ex.tajweedScore)}/20</span>
+             <span class="exam-mini-chip">${escapeHtml(isAr ? 'الطلاقة' : 'Fluency')}: ${escapeHtml(ex.fluencyScore)}/10</span>`;
+
+        examsHtml += `
+          <section class="card" style="margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+              <div>
+                <div style="font-weight:900; font-size:0.96rem;">🏆 ${escapeHtml(ex.scopeLabel || '—')}</div>
+                <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(dateStr)}</div>
+              </div>
+              <div style="text-align:end;">
+                <div style="font-size:1.3rem; font-weight:900; color:var(--primary);">${escapeHtml(ex.percentage)}%</div>
+                <span class="exam-grade-pill" style="background:${g.bg}; color:${g.color};">${escapeHtml(gTxt)}</span>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; font-size:0.74rem; font-weight:800;">
+              ${breakdown}
+            </div>
+            ${ex.note ? `<div style="margin-top:8px; padding:8px 10px; border-radius:10px; background:var(--surface-subtle); font-size:0.82rem; color:var(--text-muted);">📝 ${escapeHtml(ex.note)}</div>` : ''}
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <button type="button" class="btn btn-secondary" style="flex:1; padding:0.4rem 0.6rem; font-size:0.8rem;" data-action="edit-exam" data-exam-id="${safeExId}">
+                ✏️ ${escapeHtml(isAr ? 'تعديل' : 'Edit')}
+              </button>
+              <button type="button" class="btn btn-danger-soft" style="padding:0.4rem 0.75rem; font-size:0.8rem;" data-action="delete-exam" data-exam-id="${safeExId}" aria-label="${escapeHtml(isAr ? 'حذف الاختبار' : 'Delete exam')}">
+                <img src="icons/delete icon.svg" style="width:15px; height:15px;" alt="">
+              </button>
+            </div>
           </section>`;
       });
     }
@@ -296,6 +402,29 @@
     const lateCount    = allRecords.filter(r => r.attendance === 'late').length;
     const excusedCount = allRecords.filter(r => r.attendance === 'excused').length;
     const presentRate  = totalDays ? Math.round(presentCount / totalDays * 100) : 0;
+
+    if (allExams.length) {
+      const avgExam = Math.round((allExams.reduce((s, e) => s + (Number(e.percentage) || 0), 0) / allExams.length) * 10) / 10;
+      const avgG = window.TahfidhExam ? window.TahfidhExam.getExamGrade(avgExam) : { bg: '#D1FAE5', color: '#047857', ar: '', en: '' };
+      const avgTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(avgG, isAr) : '';
+      prog += `
+        <section class="card">
+          <h3 style="margin-bottom:10px; font-size:1rem;">🏆 ${escapeHtml(isAr ? 'ملخص الاختبارات' : 'Exam Summary')}</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div>
+              <div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(isAr ? 'عدد الاختبارات' : 'Total Exams')}</div>
+              <div style="font-size:1.35rem; font-weight:900;">${allExams.length}</div>
+            </div>
+            <div style="text-align:end;">
+              <div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(isAr ? 'متوسط النسبة' : 'Average Score')}</div>
+              <div style="display:flex; align-items:center; gap:6px; margin-top:2px;">
+                <b style="font-size:1.25rem; color:var(--primary);">${avgExam}%</b>
+                <span class="exam-grade-pill" style="background:${avgG.bg}; color:${avgG.color};">${escapeHtml(avgTxt)}</span>
+              </div>
+            </div>
+          </div>
+        </section>`;
+    }
 
     prog += `
       <section class="card">
@@ -338,15 +467,21 @@
             <div style="min-width:50px; font-size:0.75rem; color:var(--text-muted); padding-top:2px;">${escapeHtml(ds)}</div>
             <div style="flex:1; font-size:0.82rem; line-height:1.5;">`;
 
-          if (course === 'hifdh' && r.tahfidh && !r.noHifdh && r.tahfidhEnabled !== false && r.tahfidh.surahFrom) {
-            row += `<div><span style="color:var(--text-muted);">${escapeHtml(t('tahfidh'))}:</span> <b>${escapeHtml(r.tahfidh.surahFrom)}</b> → <b>${escapeHtml(r.tahfidh.surahTo || '—')}</b>`;
-            if (r.tahfidh.score != null) row += ` <b style="color:var(--primary);">${escapeHtml(r.tahfidh.score)}/100</b>`;
-            row += `</div>`;
-          }
-          if (r.murajaah && r.murajaahEnabled !== false && r.murajaah.surahFrom) {
-            row += `<div><span style="color:var(--text-muted);">${escapeHtml(t('murajaah'))}:</span> <b>${escapeHtml(r.murajaah.surahFrom)}</b> → <b>${escapeHtml(r.murajaah.surahTo || '—')}</b>`;
-            if (r.murajaah.score != null) row += ` <b style="color:var(--primary);">${escapeHtml(r.murajaah.score)}/100</b>`;
-            row += `</div>`;
+          if (r.sessionType === 'exam' && r.examSummary) {
+            row += `<div><span class="session-badge-exam">🏆 ${escapeHtml(r.examSummary.scopeLabel)} · ${escapeHtml(r.examSummary.percentage)}%</span></div>`;
+          } else if (r.sessionType === 'dars' && r.dars) {
+            row += `<div><span class="session-badge-dars">📖 ${escapeHtml(r.dars.topic || '')}</span></div>`;
+          } else {
+            if (course === 'hifdh' && r.tahfidh && !r.noHifdh && r.tahfidhEnabled !== false && r.tahfidh.surahFrom) {
+              row += `<div><span style="color:var(--text-muted);">${escapeHtml(t('tahfidh'))}:</span> <b>${escapeHtml(r.tahfidh.surahFrom)}</b> → <b>${escapeHtml(r.tahfidh.surahTo || '—')}</b>`;
+              if (r.tahfidh.score != null) row += ` <b style="color:var(--primary);">${escapeHtml(r.tahfidh.score)}/100</b>`;
+              row += `</div>`;
+            }
+            if (r.murajaah && r.murajaahEnabled !== false && r.murajaah.surahFrom) {
+              row += `<div><span style="color:var(--text-muted);">${escapeHtml(t('murajaah'))}:</span> <b>${escapeHtml(r.murajaah.surahFrom)}</b> → <b>${escapeHtml(r.murajaah.surahTo || '—')}</b>`;
+              if (r.murajaah.score != null) row += ` <b style="color:var(--primary);">${escapeHtml(r.murajaah.score)}/100</b>`;
+              row += `</div>`;
+            }
           }
           row += `</div></div>`;
           prog += row;
@@ -359,6 +494,7 @@
     html += `
       <div id="tab-overview">${ov}</div>
       <div id="tab-records"  style="display:none;">${rec}</div>
+      <div id="tab-exams"    style="display:none;">${examsHtml}</div>
       <div id="tab-progress" style="display:none;">${prog}</div>`;
 
     container.innerHTML = html;
@@ -369,7 +505,7 @@
 
   const detailContainer = qs('studentDetailContainer');
   if (detailContainer) {
-    detailContainer.addEventListener('click', function(e) {
+    detailContainer.addEventListener('click', async function(e) {
       const btn = e.target.closest('[data-action]');
       if (!btn) return;
       const action = btn.dataset.action;
@@ -377,6 +513,32 @@
       const encStudentId = encodeURIComponent(studentId || '');
       if (action === 'take-record') {
         location.href = `record.html?classId=${encClassId}&studentId=${encStudentId}`;
+      } else if (action === 'add-exam') {
+        location.href = `record.html?classId=${encClassId}&studentId=${encStudentId}&mode=exam`;
+      } else if (action === 'edit-exam') {
+        const exId = encodeURIComponent(btn.dataset.examId || '');
+        location.href = `record.html?classId=${encClassId}&studentId=${encStudentId}&mode=exam&examId=${exId}`;
+      } else if (action === 'delete-exam') {
+        const isAr = getLang() !== 'en';
+        const ok = await showConfirm(isAr ? 'هل تريد حذف سجل هذا الاختبار؟' : 'Delete this exam record?', {
+          title: isAr ? 'حذف الاختبار' : 'Delete Exam',
+          confirmText: isAr ? 'حذف' : 'Delete',
+          cancelText: isAr ? 'إلغاء' : 'Cancel',
+          danger: true
+        });
+        if (ok && deleteStudentExam(studentId, btn.dataset.examId)) {
+          showToast(isAr ? 'تم حذف الاختبار' : 'Exam deleted', 'ok');
+          renderDetail();
+          showTab('exams');
+        }
+      } else if (action === 'open-export-modal') {
+        if (window.TahfidhReportExport) {
+          window.TahfidhReportExport.openExportModal(studentId, classId, 'full');
+        }
+      } else if (action === 'export-exams-only') {
+        if (window.TahfidhReportExport) {
+          window.TahfidhReportExport.openExportModal(studentId, classId, 'exams');
+        }
       } else if (action === 'weekly-report') {
         showReportFormatModal('weekly', studentId, classId);
       } else if (action === 'monthly-report') {
