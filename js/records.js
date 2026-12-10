@@ -351,15 +351,33 @@
 
   function renderExamSection() {
     var isAr = getLang() !== 'en';
+    var ex = window.TahfidhExam;
+    var activeOrder = (typeof getEffectiveJuzNumberingOrder === 'function')
+      ? getEffectiveJuzNumberingOrder()
+      : 'standard';
+    var orderHint = activeOrder === 'reverse'
+      ? (isAr ? 'الترتيب العكسي للحفظ: الجزء 1 = عمّ ← الجزء 30 = الم' : "Reverse Order: Juz 1 = 'Amma (عمّ) → Juz 30 = Al-Baqarah (الم)")
+      : (isAr ? 'الترتيب العادي للمصحف: الجزء 1 = الم ← الجزء 30 = عمّ' : "Standard Order: Juz 1 = Al-Baqarah (الم) → Juz 30 = 'Amma (عمّ)");
+
     var juzOptions = '';
-    for (var j = 1; j <= 30; j++) {
-      juzOptions += '<option value="' + j + '"' + (j === examState.singleJuz ? ' selected' : '') + '>' +
-        (isAr ? ('الجزء ' + j) : ('Juz ' + j)) + '</option>';
+    for (var d = 1; d <= 30; d++) {
+      var mJuz = ex ? ex.toMushafJuz(d) : d;
+      var lbl = ex
+        ? ex.formatJuzLabel(mJuz, { isAr: isAr })
+        : (isAr ? ('الجزء ' + d) : ('Juz ' + d));
+      juzOptions += '<option value="' + mJuz + '"' + (mJuz === examState.singleJuz ? ' selected' : '') + '>' +
+        escapeHtml(lbl) + '</option>';
     }
     var multiChips = '';
-    for (var m = 1; m <= 30; m++) {
-      var isSel = examState.multiJuz.indexOf(m) >= 0;
-      multiChips += '<button type="button" class="juz-chip' + (isSel ? ' active' : '') + '" data-multi-juz="' + m + '">' + m + '</button>';
+    for (var md = 1; md <= 30; md++) {
+      var mmJuz = ex ? ex.toMushafJuz(md) : md;
+      var isSel = examState.multiJuz.indexOf(mmJuz) >= 0;
+      var jNameAr = ex ? ex.getJuzName(mmJuz).ar : '';
+      var chipTitle = ex ? ex.formatJuzLabel(mmJuz, { isAr: isAr }) : String(md);
+      multiChips += '<button type="button" class="juz-chip' + (isSel ? ' active' : '') + '" data-multi-juz="' + mmJuz + '" title="' + escapeHtml(chipTitle) + '">' +
+        '<div>' + md + '</div>' +
+        (jNameAr ? '<div style="font-size:0.58rem;font-weight:600;opacity:0.8;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(jNameAr) + '</div>' : '') +
+        '</button>';
     }
 
     var html = `
@@ -381,11 +399,13 @@
         <div id="examScopeSingle" style="display:${examState.scopeMode === 'single' ? 'block' : 'none'}; margin-bottom:12px;">
           <label class="form-label" for="examSingleJuz">${escapeHtml(isAr ? 'اختر الجزء (1–30)' : 'Select Juz (1–30)')}</label>
           <select id="examSingleJuz" class="form-input form-select">${juzOptions}</select>
+          <div style="font-size:0.72rem; color:var(--text-muted); margin-top:4px;">${escapeHtml(orderHint)}</div>
         </div>
 
         <div id="examScopeMulti" style="display:${examState.scopeMode === 'multi' ? 'block' : 'none'}; margin-bottom:12px;">
           <label class="form-label">${escapeHtml(isAr ? 'اختر الأجزاء (اضغط للتحديد)' : 'Select Multiple Juz (tap to toggle)')}</label>
           <div class="juz-chip-grid" id="examMultiJuzGrid">${multiChips}</div>
+          <div style="font-size:0.72rem; color:var(--text-muted); margin-top:6px;">${escapeHtml(orderHint)}</div>
         </div>
 
         <div id="examScopeCustom" style="display:${examState.scopeMode === 'custom' ? 'block' : 'none'}; margin-bottom:12px;">
@@ -586,6 +606,11 @@
 
     refreshExamScorePreview();
     if (typeof applyLang === 'function') applyLang();
+    if (ex && typeof ex.promptJuzOrderIfUnset === 'function') {
+      ex.promptJuzOrderIfUnset(function () {
+        renderExamSection();
+      });
+    }
   }
 
   function renderDarsSection() {
@@ -1077,6 +1102,8 @@
 
       record.examId = savedExam.id;
       record.examSummary = {
+        scopeMode:   savedExam.scopeMode,
+        juzList:     Array.isArray(savedExam.juzList) ? savedExam.juzList.slice() : [],
         scopeLabel:  savedExam.scopeLabel,
         percentage:  savedExam.percentage,
         gradeAr:     savedExam.gradeAr,

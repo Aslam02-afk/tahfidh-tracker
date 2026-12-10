@@ -1991,3 +1991,27 @@ html.dark .export-opt-btn.active {
   background: rgba(183, 144, 46, 0.22);
   color: #F3D98B;
 }
+
+.juz-order-option {
+  width: 100%;
+  text-align: start;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--color-border-subtle);
+  background: var(--surface-subtle);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.juz-order-option.active {
+  border-color: var(--color-primary);
+  background: rgba(12, 45, 84, 0.08);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+html.dark .juz-order-option.active {
+  border-color: var(--color-secondary);
+  background: rgba(183, 144, 46, 0.2);
+  box-shadow: 0 0 0 1px var(--color-secondary);
+}

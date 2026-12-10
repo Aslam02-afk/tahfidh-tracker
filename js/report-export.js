@@ -80,6 +80,19 @@
     return isAr ? 'السجل الشامل للطالب' : 'Full Student Record';
   }
 
+  function getExamScopeText(examObj, isAr, fallbackExams) {
+    if (!examObj) return '—';
+    let target = examObj;
+    if ((!target.juzList || !target.juzList.length) && target._examId && Array.isArray(fallbackExams)) {
+      const matched = fallbackExams.find(x => x.id === target._examId);
+      if (matched) target = matched;
+    }
+    if (globalScope.TahfidhExam && typeof globalScope.TahfidhExam.getExamDisplayScope === 'function') {
+      return globalScope.TahfidhExam.getExamDisplayScope(target, isAr);
+    }
+    return target.scopeLabel || '—';
+  }
+
   function formatReportMessage(report, isAr) {
     if (!report) return '';
     const title = getScopeTitle(report, isAr);
@@ -102,7 +115,7 @@
           : (isAr
               ? ('حفظ ' + ex.hifdhScore + '/70 · تجويد ' + ex.tajweedScore + '/20 · طلاقة ' + ex.fluencyScore + '/10')
               : ('Hifdh ' + ex.hifdhScore + '/70 · Tajweed ' + ex.tajweedScore + '/20 · Fluency ' + ex.fluencyScore + '/10'));
-        lines.push('• [' + fmtDateShort(ex.date, isAr) + '] ' + (ex.scopeLabel || '—') + ' — ' + ex.percentage + '% (' + gTxt + ')');
+        lines.push('• [' + fmtDateShort(ex.date, isAr) + '] ' + getExamScopeText(ex, isAr) + ' — ' + ex.percentage + '% (' + gTxt + ')');
         lines.push('  ' + breakdown);
         if (ex.note) lines.push('  📝 ' + ex.note);
       });
@@ -140,7 +153,8 @@
           }
           if (r.sessionType === 'exam' && r.examSummary) {
             const gTxt = isAr ? (r.examSummary.gradeAr || '') : (r.examSummary.gradeEn || '');
-            lines.push('• [' + d + '] 🏆 ' + (r.examSummary.scopeLabel || '') + ' — ' + r.examSummary.percentage + '% (' + gTxt + ')');
+            const exDisp = getExamScopeText(Object.assign({ _examId: r.examId }, r.examSummary), isAr, report.exams);
+            lines.push('• [' + d + '] 🏆 ' + exDisp + ' — ' + r.examSummary.percentage + '% (' + gTxt + ')');
             return;
           }
           if (r.sessionType === 'dars' && r.dars) {
@@ -217,7 +231,7 @@
         blocks.push({
           kind: 'exam',
           date: fmtDateShort(ex.date, isAr),
-          scope: ex.scopeLabel || '—',
+          scope: getExamScopeText(ex, isAr),
           pct: ex.percentage + '%',
           grade: gTxt,
           gradeBg: g.bg,
@@ -247,7 +261,8 @@
           } else if (r.sessionType === 'exam' && r.examSummary) {
             tag = isAr ? 'اختبار' : 'Exam';
             const gTxt = isAr ? (r.examSummary.gradeAr || '') : (r.examSummary.gradeEn || '');
-            summary = (r.examSummary.scopeLabel || '') + ' — ' + r.examSummary.percentage + '% (' + gTxt + ')';
+            const exDisp = getExamScopeText(Object.assign({ _examId: r.examId }, r.examSummary), isAr, report.exams);
+            summary = exDisp + ' — ' + r.examSummary.percentage + '% (' + gTxt + ')';
           } else if (r.sessionType === 'dars' && r.dars) {
             tag = isAr ? 'درس' : 'Dars';
             summary = (r.dars.topic || '') + (r.dars.note ? ' — ' + r.dars.note : '');

@@ -3,7 +3,31 @@ const DB_KEY                 = "tahfidh_tracker_db";
 const DB_BACKUP_KEY          = "tahfidh_tracker_db_backup";   // auto-backup copy
 const DB_BACKUP_TS           = "tahfidh_tracker_backup_ts";   // last backup timestamp
 const DB_REMIND_KEY          = "tahfidh_tracker_remind_ts";   // last reminder timestamp
+const JUZ_ORDER_KEY          = "juzNumberingOrder";           // "standard" | "reverse" | null
 const CURRENT_SCHEMA_VERSION = 2;
+
+function getJuzNumberingOrder() {
+  try {
+    const val = localStorage.getItem(JUZ_ORDER_KEY);
+    return (val === 'standard' || val === 'reverse') ? val : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function getEffectiveJuzNumberingOrder() {
+  return getJuzNumberingOrder() || 'standard';
+}
+
+function setJuzNumberingOrder(order) {
+  if (order !== 'standard' && order !== 'reverse') return false;
+  try {
+    localStorage.setItem(JUZ_ORDER_KEY, order);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 function _isValidDbShape(parsed) {
   return !!(

@@ -199,3 +199,85 @@ test('OfflinePdfWriter generates valid A4 PDF 1.4 binary and ReportExport format
   assert.match(msgEn, /96\.5%/);
   assert.match(msgEn, /Adab of Seeking Knowledge/);
 });
+
+test('Juz numbering preference defaults to null and toMushafJuz/formatJuzLabel handle standard and reverse modes accurately', () => {
+  const { ctx } = loadExamContext();
+  const { toMushafJuz, toDisplayJuz, formatJuzLabel, getExamDisplayScope, filterVersesByScope } = ctx.TahfidhExam;
+
+  // Preference is null until explicitly chosen
+  assert.equal(ctx.getJuzNumberingOrder(), null);
+  assert.equal(ctx.getEffectiveJuzNumberingOrder(), 'standard');
+
+  // Standard Mushaf order: Display 1 = canonical jozz 1 (الم), Display 30 = canonical jozz 30 (عمّ)
+  assert.equal(toMushafJuz(1, 'standard'), 1);
+  assert.equal(toMushafJuz(30, 'standard'), 30);
+  assert.equal(toDisplayJuz(1, 'standard'), 1);
+  assert.equal(toDisplayJuz(30, 'standard'), 30);
+  assert.equal(formatJuzLabel(1, { isAr: false, order: 'standard' }), 'Juz 1 — الم');
+  assert.equal(formatJuzLabel(1, { isAr: true,  order: 'standard' }), 'الجزء 1 — الم');
+  assert.equal(formatJuzLabel(30, { isAr: false, order: 'standard' }), 'Juz 30 — عمّ');
+  assert.equal(formatJuzLabel(30, { isAr: true,  order: 'standard' }), 'الجزء 30 — عمّ');
+
+  // Reverse / Memorization order: Display 1 = canonical jozz 30 (عمّ), Display 30 = canonical jozz 1 (الم)
+  assert.equal(toMushafJuz(1, 'reverse'), 30);
+  assert.equal(toMushafJuz(2, 'reverse'), 29);
+  assert.equal(toMushafJuz(30, 'reverse'), 1);
+  assert.equal(toDisplayJuz(30, 'reverse'), 1);
+  assert.equal(toDisplayJuz(29, 'reverse'), 2);
+  assert.equal(toDisplayJuz(1, 'reverse'), 30);
+  assert.equal(formatJuzLabel(30, { isAr: false, order: 'reverse' }), 'Juz 1 — عمّ');
+  assert.equal(formatJuzLabel(30, { isAr: true,  order: 'reverse' }), 'الجزء 1 — عمّ');
+  assert.equal(formatJuzLabel(1,  { isAr: false, order: 'reverse' }), 'Juz 30 — الم');
+  assert.equal(formatJuzLabel(1,  { isAr: true,  order: 'reverse' }), 'الجزء 30 — الم');
+
+  // Persisting preference switches active helpers & exported report dynamically without mutating stored canonical jozz
+  ctx.setJuzNumberingOrder('reverse');
+  assert.equal(ctx.getJuzNumberingOrder(), 'reverse');
+  assert.equal(toMushafJuz(1), 30);
+  assert.equal(formatJuzLabel(30, { isAr: false }), 'Juz 1 — عمّ');
+
+  // Verify verse filtering uses canonical jozz === 30 when Display Juz 1 is picked in reverse mode
+  const sampleVerses = [
+    { id: 1, jozz: 1,  sura_no: 1,  aya_no: 1, sura_name_ar: 'الفاتحة', aya_text: 'بِسْمِ اللَّهِ' },
+    { id: 2, jozz: 29, sura_no: 67, aya_no: 1, sura_name_ar: 'الملك',   aya_text: 'تَبَارَكَ الَّذِي' },
+    { id: 3, jozz: 30, sura_no: 78, aya_no: 1, sura_name_ar: 'النبأ',   aya_text: 'عَمَّ يَتَسَاءَلُونَ' }
+  ];
+  const reverseDisplay1Canonical = toMushafJuz(1); // 30
+  const filtered = JSON.parse(JSON.stringify(filterVersesByScope(sampleVerses, { scopeMode: 'single', juzList: [reverseDisplay1Canonical] })));
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].jozz, 30);
+  assert.equal(filtered[0].sura_name_ar, 'النبأ');
+
+  // Stored canonical exam with juzList: [30] dynamically formats according to active preference
+  const storedExam = { scopeMode: 'single', juzList: [30], scopeLabel: 'Juz 30 — عمّ' };
+  assert.equal(getExamDisplayScope(storedExam, false), 'Juz 1 — عمّ');
+  assert.equal(getExamDisplayScope(storedExam, true),  'الجزء 1 — عمّ');
+  assert.equal(getExamDisplayScope(storedExam, false, 'standard'), 'Juz 30 — عمّ');
+
+  // Multi-Juz canonical [29, 30] in reverse mode displays as Juz 1, 2
+  const multiExam = { scopeMode: 'multi', juzList: [29, 30] };
+  assert.equal(getExamDisplayScope(multiExam, false), 'Juz 1, 2');
+  assert.equal(getExamDisplayScope(multiExam, false, 'standard'), 'Juz 29, 30');
+
+  // Report exporter reflects active reverse preference in formatted message
+  ctx.saveClass({ id: 'c2', name: 'Halaqah B', teacher: 'Ustadh Ali' });
+  ctx.saveStudent({ id: 's2', classId: 'c2', name: 'Bilal', course: 'hifdh' });
+  ctx.upsertStudentExam('s2', {
+    date: '2026-12-10',
+    scopeMode: 'single',
+    juzList: [30],
+    scopeLabel: 'Juz 30 — عمّ',
+    mode: 'rubric',
+    hifdhScore: 70,
+    tajweedScore: 20,
+    fluencyScore: 10,
+    percentage: 100,
+    gradeKey: 'exceptional',
+    gradeLetter: 'A+',
+    gradeEn: 'Exceptional',
+    gradeAr: 'ممتاز مرتفع'
+  });
+  const revRpt = ctx.TahfidhReportExport.buildReportData('s2', 'c2', { scope: 'exams' });
+  const revMsg = ctx.TahfidhReportExport.formatReportMessage(revRpt, false);
+  assert.match(revMsg, /Juz 1 — عمّ/);
+});

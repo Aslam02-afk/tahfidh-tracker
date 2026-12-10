@@ -304,6 +304,7 @@ window.onSettingsTabActive = function(hash) {
   syncRateUIText();
   syncThankYouText();
   if (typeof syncPinLockUI === 'function') syncPinLockUI();
+  if (typeof syncJuzOrderUI === 'function') syncJuzOrderUI();
   if (hash) handleSettingsHash(hash);
 };
 
@@ -447,6 +448,37 @@ async function submitPinModal() {
   qs('pinModalSaveBtn')?.addEventListener('click', submitPinModal);
   qs('pinSetupModal')?.addEventListener('click', function(e) {
     if (e.target === qs('pinSetupModal')) closePinSetupModal();
+  });
+})();
+
+/* =========================
+   Juz Numbering Order Setting
+   ========================= */
+function syncJuzOrderUI() {
+  const cur = typeof getEffectiveJuzNumberingOrder === 'function' ? getEffectiveJuzNumberingOrder() : 'standard';
+  document.querySelectorAll('[data-juz-order]').forEach(function(btn) {
+    const active = btn.dataset.juzOrder === cur;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
+(function initJuzOrderSettings() {
+  syncJuzOrderUI();
+  document.querySelectorAll('[data-juz-order]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const order = btn.dataset.juzOrder;
+      if (typeof setJuzNumberingOrder === 'function' && setJuzNumberingOrder(order)) {
+        syncJuzOrderUI();
+        const isAr = getLang() !== 'en';
+        showToast(
+          order === 'reverse'
+            ? (isAr ? '✅ تم اختيار الترتيب العكسي (الجزء 1 = عمّ)' : "✅ Set to Reverse Order (Juz 1 = 'Amma)")
+            : (isAr ? '✅ تم اختيار الترتيب العادي (الجزء 1 = الم)' : '✅ Set to Standard Order (Juz 1 = Al-Baqarah)'),
+          'ok'
+        );
+      }
+    });
   });
 })();
 

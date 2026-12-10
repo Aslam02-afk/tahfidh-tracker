@@ -38,8 +38,21 @@ function murajaahOff(r)      { return r.murajaahEnabled === false; }
 function noTahfidhRating(r)  { return !r.tahfidh || !r.tahfidh.rating; }
 function noMurajaahRating(r) { return !r.murajaah || !r.murajaah.rating; }
 
+function _formatExamScope(examObj, isAr, fallbackExams) {
+  if (!examObj) return '—';
+  let target = examObj;
+  if ((!target.juzList || !target.juzList.length) && target._examId && Array.isArray(fallbackExams)) {
+    const matched = fallbackExams.find(x => x.id === target._examId);
+    if (matched) target = matched;
+  }
+  if (typeof window !== 'undefined' && window.TahfidhExam && typeof window.TahfidhExam.getExamDisplayScope === 'function') {
+    return window.TahfidhExam.getExamDisplayScope(target, isAr);
+  }
+  return target.scopeLabel || '—';
+}
+
 // ── WhatsApp text block per day ────────────────────────────────────────────
-function renderRecordBlock(r, course, isAr) {
+function renderRecordBlock(r, course, isAr, studentExams) {
   const absent      = isAbsent(r);
   const excused     = isExcused(r);
   const dayName     = getDayName(r.date);
@@ -66,9 +79,9 @@ function renderRecordBlock(r, course, isAr) {
   }
 
   if (r.sessionType === 'exam' && r.examSummary) {
-    const ex = r.examSummary;
+    const ex = Object.assign({ _examId: r.examId }, r.examSummary);
     const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
-    block += (isAr ? '🏆 اختبار: ' : '🏆 Exam: ') + (ex.scopeLabel || '') + ' — ' + ex.percentage + '% (' + gTxt + ')\n';
+    block += (isAr ? '🏆 اختبار: ' : '🏆 Exam: ') + _formatExamScope(ex, isAr, studentExams) + ' — ' + ex.percentage + '% (' + gTxt + ')\n';
     if (r.teacherComments) block += '📝 ' + (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
     block += '\n';
     return block;
@@ -439,7 +452,7 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     if (periodExams.length) {
       text += '🏆 الاختبارات خلال الفترة:\n';
       periodExams.forEach(ex => {
-        text += '• ' + (ex.scopeLabel || '') + ' — ' + ex.percentage + '% (' + (ex.gradeAr || '') + ')' + (ex.note ? ' — ' + ex.note : '') + '\n';
+        text += '• ' + _formatExamScope(ex, true) + ' — ' + ex.percentage + '% (' + (ex.gradeAr || '') + ')' + (ex.note ? ' — ' + ex.note : '') + '\n';
       });
       text += '\n';
     }
@@ -450,7 +463,7 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
         if (item.kind === 'holiday') {
           text += '🏖️ ' + formatHolidayRangeText(item.range, true) + '\n\n';
         } else {
-          text += renderRecordBlock(item.record, course, true);
+          text += renderRecordBlock(item.record, course, true, periodExams);
         }
       });
       if (course === 'hifdh' && tScores.length) {
@@ -473,7 +486,7 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     if (periodExams.length) {
       text += '🏆 Exams Taken During Period:\n';
       periodExams.forEach(ex => {
-        text += '• ' + (ex.scopeLabel || '') + ' — ' + ex.percentage + '% (' + (ex.gradeEn || '') + ')' + (ex.note ? ' — ' + ex.note : '') + '\n';
+        text += '• ' + _formatExamScope(ex, false) + ' — ' + ex.percentage + '% (' + (ex.gradeEn || '') + ')' + (ex.note ? ' — ' + ex.note : '') + '\n';
       });
       text += '\n';
     }
@@ -484,7 +497,7 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
         if (item.kind === 'holiday') {
           text += '🏖️ ' + formatHolidayRangeText(item.range, false) + '\n\n';
         } else {
-          text += renderRecordBlock(item.record, course, false);
+          text += renderRecordBlock(item.record, course, false, periodExams);
         }
       });
       if (course === 'hifdh' && tScores.length) {
@@ -826,7 +839,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
       + pExams.map(ex => {
           const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
           return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:0.84rem;border-top:1px solid rgba(183,144,46,0.22);">'
-            + '<span><b>' + escapeHtml(ex.scopeLabel || '—') + '</b> (' + escapeHtml(fmtDate(ex.date)) + ')</span>'
+            + '<span><b>' + escapeHtml(_formatExamScope(ex, isAr)) + '</b> (' + escapeHtml(fmtDate(ex.date)) + ')</span>'
             + '<span style="font-weight:800;color:#047857;background:#D1FAE5;padding:2px 9px;border-radius:999px;">' + escapeHtml(ex.percentage) + '% · ' + escapeHtml(gTxt) + '</span>'
             + '</div>';
         }).join('')

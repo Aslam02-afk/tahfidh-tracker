@@ -50,6 +50,19 @@
     return { color: '#047857', bg: '#D1FAE5', letter: exam.gradeLetter || '', ar: exam.gradeAr || '', en: exam.gradeEn || '' };
   }
 
+  function getExamScopeText(examObj, isAr, fallbackExams) {
+    if (!examObj) return '—';
+    let target = examObj;
+    if ((!target.juzList || !target.juzList.length) && target._examId && Array.isArray(fallbackExams)) {
+      const matched = fallbackExams.find(x => x.id === target._examId);
+      if (matched) target = matched;
+    }
+    if (window.TahfidhExam && typeof window.TahfidhExam.getExamDisplayScope === 'function') {
+      return window.TahfidhExam.getExamDisplayScope(target, isAr);
+    }
+    return target.scopeLabel || '—';
+  }
+
   function renderPeriodExamHighlight(exams, label, isAr) {
     if (!exams.length) return '';
     return `
@@ -60,7 +73,7 @@
           const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
           return `
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:4px 0;">
-              <span style="font-size:0.84rem; font-weight:800;">${escapeHtml(ex.scopeLabel || '—')}</span>
+              <span style="font-size:0.84rem; font-weight:800;">${escapeHtml(getExamScopeText(ex, isAr))}</span>
               <span class="exam-grade-pill" style="background:${g.bg}; color:${g.color};">
                 ${escapeHtml(ex.percentage)}% · ${escapeHtml(gTxt)}
               </span>
@@ -294,12 +307,12 @@
         let body = '';
 
         if (!isAway && r.sessionType === 'exam' && r.examSummary) {
-          const ex = r.examSummary;
+          const ex = Object.assign({ _examId: r.examId }, r.examSummary);
           const g = getGradeStyle(ex);
           const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
           sessionBadge = `<span class="session-badge-exam">🏆 ${escapeHtml(isAr ? 'اختبار' : 'Exam')}</span>`;
           body += `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <b>${escapeHtml(ex.scopeLabel || '—')}</b>
+            <b>${escapeHtml(getExamScopeText(ex, isAr, allExams))}</b>
             <span class="exam-grade-pill" style="background:${g.bg}; color:${g.color};">${escapeHtml(ex.percentage)}% · ${escapeHtml(gTxt)}</span>
           </div>`;
         } else if (!isAway && r.sessionType === 'dars' && r.dars) {
@@ -367,7 +380,7 @@
           <section class="card" style="margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div>
-                <div style="font-weight:900; font-size:0.96rem;">🏆 ${escapeHtml(ex.scopeLabel || '—')}</div>
+                <div style="font-weight:900; font-size:0.96rem;">🏆 ${escapeHtml(getExamScopeText(ex, isAr))}</div>
                 <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(dateStr)}</div>
               </div>
               <div style="text-align:end;">
@@ -468,7 +481,8 @@
             <div style="flex:1; font-size:0.82rem; line-height:1.5;">`;
 
           if (r.sessionType === 'exam' && r.examSummary) {
-            row += `<div><span class="session-badge-exam">🏆 ${escapeHtml(r.examSummary.scopeLabel)} · ${escapeHtml(r.examSummary.percentage)}%</span></div>`;
+            const exDisp = getExamScopeText(Object.assign({ _examId: r.examId }, r.examSummary), isAr, allExams);
+            row += `<div><span class="session-badge-exam">🏆 ${escapeHtml(exDisp)} · ${escapeHtml(r.examSummary.percentage)}%</span></div>`;
           } else if (r.sessionType === 'dars' && r.dars) {
             row += `<div><span class="session-badge-dars">📖 ${escapeHtml(r.dars.topic || '')}</span></div>`;
           } else {

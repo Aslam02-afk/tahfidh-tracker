@@ -4,6 +4,87 @@
   const MAX_TAJWEED = 20;
   const MAX_FLUENCY = 10;
 
+  // Traditional opening names indexed by canonical Mushaf jozz (1 = Al-Baqarah/الم ... 30 = 'Amma/عمّ)
+  const JUZ_NAMES = [
+    null,
+    { ar: 'الم',            en: 'Alif Lam Meem' },
+    { ar: 'سيقول',          en: 'Sayaqool' },
+    { ar: 'تلك الرسل',      en: 'Tilkal Rusul' },
+    { ar: 'لن تنالوا',      en: 'Lan Tanaloo' },
+    { ar: 'والمحصنات',      en: 'Wal Muhsanat' },
+    { ar: 'لا يحب الله',    en: 'La Yuhibbullah' },
+    { ar: 'وإذا سمعوا',     en: 'Wa Iza Samiu' },
+    { ar: 'ولو أننا',       en: 'Wa Lau Annana' },
+    { ar: 'قال الملأ',      en: 'Qalal Malao' },
+    { ar: 'واعلموا',        en: 'Wa A\'lamu' },
+    { ar: 'يعتذرون',        en: 'Yatazeroon' },
+    { ar: 'وما من دابة',    en: 'Wa Mamin Da\'bbah' },
+    { ar: 'وما أبرئ',       en: 'Wa Ma Ubarri\'u' },
+    { ar: 'ربما',           en: 'Rubama' },
+    { ar: 'سبحان الذي',     en: 'Subhanallazi' },
+    { ar: 'قال ألم',        en: 'Qal Alam' },
+    { ar: 'اقترب للناس',    en: 'Aqtaraba' },
+    { ar: 'قد أفلح',        en: 'Qad Aflaha' },
+    { ar: 'وقال الذين',     en: 'Wa Qalallazina' },
+    { ar: 'أمن خلق',        en: 'A\'man Khalaq' },
+    { ar: 'اتل ما أوحي',    en: 'Utlu Ma Oohi' },
+    { ar: 'ومن يقنت',       en: 'Wa Manyaqnut' },
+    { ar: 'وما لي',         en: 'Wa Mali' },
+    { ar: 'فمن أظلم',       en: 'Faman Azlam' },
+    { ar: 'إليه يرد',       en: 'Elahe Yuruddo' },
+    { ar: 'حم',             en: 'Ha\'a Meem' },
+    { ar: 'قال فما خطبكم',  en: 'Qala Fama Khatbukum' },
+    { ar: 'قد سمع الله',    en: 'Qad Sami Allah' },
+    { ar: 'تبارك',          en: 'Tabarak' },
+    { ar: 'عمّ',            en: 'Amma' }
+  ];
+
+  function resolveJuzOrder(orderOverride) {
+    if (orderOverride === 'standard' || orderOverride === 'reverse') return orderOverride;
+    if (typeof getEffectiveJuzNumberingOrder === 'function') return getEffectiveJuzNumberingOrder();
+    return 'standard';
+  }
+
+  /**
+   * Converts a user-facing display Juz number (1-30) to canonical Mushaf jozz (1=الم .. 30=عمّ).
+   * In "reverse" mode: display 1 -> Mushaf 30 (عمّ), display 30 -> Mushaf 1 (الم).
+   */
+  function toMushafJuz(displayJuz, orderOverride) {
+    const d = Math.max(1, Math.min(30, Math.round(Number(displayJuz) || 1)));
+    return resolveJuzOrder(orderOverride) === 'reverse' ? (31 - d) : d;
+  }
+
+  /**
+   * Converts a canonical Mushaf jozz (1=الم .. 30=عمّ) to the user's display Juz number (1-30).
+   */
+  function toDisplayJuz(mushafJuz, orderOverride) {
+    const m = Math.max(1, Math.min(30, Math.round(Number(mushafJuz) || 30)));
+    return resolveJuzOrder(orderOverride) === 'reverse' ? (31 - m) : m;
+  }
+
+  function getJuzName(mushafJuz) {
+    const m = Math.max(1, Math.min(30, Math.round(Number(mushafJuz) || 30)));
+    return JUZ_NAMES[m] || { ar: '', en: '' };
+  }
+
+  /**
+   * Formats a canonical Mushaf jozz (1-30) for UI display with its traditional opening word.
+   * Example (standard, mushafJuz=1):  "الجزء 1 — الم"  / "Juz 1 — الم"
+   * Example (reverse,  mushafJuz=30): "الجزء 1 — عمّ"  / "Juz 1 — عمّ"
+   */
+  function formatJuzLabel(mushafJuz, options) {
+    const opts = options || {};
+    const isAr = typeof opts.isAr === 'boolean'
+      ? opts.isAr
+      : (typeof getLang === 'function' ? getLang() !== 'en' : true);
+    const includeName = opts.includeName !== false;
+    const displayNum = toDisplayJuz(mushafJuz, opts.order);
+    const nameObj = getJuzName(mushafJuz);
+    const base = isAr ? ('الجزء ' + displayNum) : ('Juz ' + displayNum);
+    if (!includeName || !nameObj.ar) return base;
+    return base + ' — ' + nameObj.ar;
+  }
+
   const DEDUCTIONS = {
     forgotAyah:   5,
     promptNeeded: 2,
@@ -115,20 +196,27 @@
     };
   }
 
-  function formatScopeLabel(opts, isAr) {
+  function formatScopeLabel(opts, isAr, orderOverride) {
     const o = opts || {};
     const mode = o.scopeMode || 'single';
+    const order = resolveJuzOrder(orderOverride);
     const juzList = Array.isArray(o.juzList)
-      ? o.juzList.map(Number).filter(n => n >= 1 && n <= 30).sort((a, b) => a - b)
+      ? o.juzList.map(Number).filter(n => n >= 1 && n <= 30)
       : [];
 
     if (mode === 'single') {
-      const j = juzList[0] || Number(o.singleJuz) || 30;
-      return isAr ? ('الجزء ' + j) : ('Juz ' + j);
+      const mJuz = juzList[0] || Number(o.singleJuz) || 30;
+      return formatJuzLabel(mJuz, { isAr: isAr, order: order, includeName: true });
     }
     if (mode === 'multi') {
       if (!juzList.length) return isAr ? 'أجزاء متعددة' : 'Multiple Juz';
-      return isAr ? ('الأجزاء ' + juzList.join('، ')) : ('Juz ' + juzList.join(', '));
+      const displayNums = juzList
+        .map(m => toDisplayJuz(m, order))
+        .sort((a, b) => a - b);
+      if (displayNums.length === 1) {
+        return formatJuzLabel(juzList[0], { isAr: isAr, order: order, includeName: true });
+      }
+      return isAr ? ('الأجزاء ' + displayNums.join('، ')) : ('Juz ' + displayNums.join(', '));
     }
     // Custom
     const customTitle = String(o.customTitle || '').trim();
@@ -143,7 +231,88 @@
       }
       return sFrom + ((aFrom || aTo) ? (' (' + (aFrom || '1') + '–' + (aTo || aFrom || '') + ')') : '');
     }
+    if (o.scopeLabel) return String(o.scopeLabel);
     return isAr ? 'اختبار مخصص' : 'Custom Exam';
+  }
+
+  /**
+   * Formats any stored exam object dynamically according to the active juzNumberingOrder.
+   */
+  function getExamDisplayScope(examObj, isAr, orderOverride) {
+    if (!examObj) return '—';
+    if ((examObj.scopeMode === 'single' || examObj.scopeMode === 'multi') && Array.isArray(examObj.juzList) && examObj.juzList.length) {
+      return formatScopeLabel(examObj, isAr, orderOverride);
+    }
+    return examObj.scopeLabel || formatScopeLabel(examObj, isAr, orderOverride);
+  }
+
+  /**
+   * Non-blocking first-time modal asking which Juz numbering order the teacher follows
+   * when juzNumberingOrder has not yet been saved.
+   */
+  function promptJuzOrderIfUnset(onChosen) {
+    if (typeof document === 'undefined' || !document.body) return false;
+    if (typeof getJuzNumberingOrder === 'function' && getJuzNumberingOrder() !== null) {
+      return false;
+    }
+    if (document.getElementById('juzOrderPromptModal')) return true;
+
+    const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
+    const modal = document.createElement('div');
+    modal.id = 'juzOrderPromptModal';
+    modal.className = 'tt-modal show';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'juzOrderPromptTitle');
+
+    modal.innerHTML =
+      '<div class="tt-modal-box" style="max-width:400px;">' +
+        '<div class="tt-modal-header">' +
+          '<div class="tt-modal-title" id="juzOrderPromptTitle">📖 ' + escapeHtml(isAr ? 'اختر ترتيب ترقيم الأجزاء' : 'Choose Juz Numbering Order') + '</div>' +
+          '<button type="button" class="tt-icon-btn" id="juzPromptCloseBtn" aria-label="' + (isAr ? 'إغلاق' : 'Close') + '">✕</button>' +
+        '</div>' +
+        '<p style="font-size:0.84rem; color:var(--text-muted); line-height:1.6; margin:4px 0 12px;">' +
+          escapeHtml(isAr
+            ? 'كيف يتم ترقيم الأجزاء في حلقتك؟ يمكنك تغيير هذا الخيار لاحقاً من الإعدادات.'
+            : 'How does your class number Juz for exams? You can change this anytime in Settings.') +
+        '</p>' +
+        '<div style="display:flex; flex-direction:column; gap:10px;">' +
+          '<button type="button" class="juz-order-option" data-pick-juz-order="standard">' +
+            '<div style="font-weight:800; font-size:0.92rem;">' + escapeHtml(isAr ? 'الترتيب العادي للمصحف' : 'Standard Mushaf Order') + '</div>' +
+            '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">' + escapeHtml(isAr ? 'الجزء 1 = الم (البقرة) ← الجزء 30 = عمّ' : "Juz 1 = Al-Baqarah (الم) → Juz 30 = Juz 'Amma (عمّ)") + '</div>' +
+          '</button>' +
+          '<button type="button" class="juz-order-option" data-pick-juz-order="reverse">' +
+            '<div style="font-weight:800; font-size:0.92rem;">' + escapeHtml(isAr ? 'الترتيب العكسي للحفظ' : 'Reverse / Memorization Order') + '</div>' +
+            '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">' + escapeHtml(isAr ? 'الجزء 1 = عمّ ← الجزء 30 = الم (البقرة)' : "Juz 1 = Juz 'Amma (عمّ) → Juz 30 = Al-Baqarah (الم)") + '</div>' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+
+    function finish(choice) {
+      if (choice && typeof setJuzNumberingOrder === 'function') {
+        setJuzNumberingOrder(choice);
+        if (typeof showToast === 'function') {
+          showToast(
+            choice === 'reverse'
+              ? (isAr ? '✅ تم حفظ الترتيب العكسي (الجزء 1 = عمّ)' : "✅ Saved Reverse Order (Juz 1 = 'Amma)")
+              : (isAr ? '✅ تم حفظ الترتيب العادي (الجزء 1 = الم)' : '✅ Saved Standard Order (Juz 1 = Al-Baqarah)'),
+            'ok'
+          );
+        }
+      }
+      modal.remove();
+      if (choice && typeof onChosen === 'function') onChosen(choice);
+    }
+
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) { finish(null); return; }
+      const pick = e.target.closest('[data-pick-juz-order]');
+      if (pick) finish(pick.dataset.pickJuzOrder);
+    });
+    modal.querySelector('#juzPromptCloseBtn').onclick = function () { finish(null); };
+    return true;
   }
 
   // ── Offline Quran Loader (kfgqpc_hafs_smart_data/hafs_smart_v8.json) ──────
@@ -479,11 +648,14 @@
       ).join('');
 
       if (viewEl) {
+        const displayJuzNum = toDisplayJuz(cur.juz);
+        const juzNameObj = getJuzName(cur.juz);
+        const juzMeta = isAr
+          ? ('آية ' + cur.startAyahNo + ' · جزء ' + displayJuzNum + (juzNameObj.ar ? ' (' + juzNameObj.ar + ')' : '') + ' · ص ' + cur.page)
+          : ('Ayah ' + cur.startAyahNo + ' · Juz ' + displayJuzNum + (juzNameObj.ar ? ' (' + juzNameObj.ar + ')' : '') + ' · p.' + cur.page);
         viewEl.innerHTML =
           '<div class="live-passage-meta">' +
-            '<span><b>' + escapeHtml(surahTitle) + '</b> — ' +
-              escapeHtml(isAr ? ('آية ' + cur.startAyahNo + ' · جزء ' + cur.juz + ' · ص ' + cur.page) : ('Ayah ' + cur.startAyahNo + ' · Juz ' + cur.juz + ' · p.' + cur.page)) +
-            '</span>' +
+            '<span><b>' + escapeHtml(surahTitle) + '</b> — ' + escapeHtml(juzMeta) + '</span>' +
             '<button type="button" class="btn btn-secondary" data-regen-one="1" style="padding:3px 8px; font-size:0.72rem;">↻ ' + escapeHtml(isAr ? 'تبديل' : 'Swap') + '</button>' +
           '</div>' +
           '<div class="live-mushaf-text" dir="rtl" lang="ar">' + versesHtml + '</div>';
@@ -588,6 +760,13 @@
     MAX_TAJWEED: MAX_TAJWEED,
     MAX_FLUENCY: MAX_FLUENCY,
     DEDUCTIONS: DEDUCTIONS,
+    JUZ_NAMES: JUZ_NAMES,
+    toMushafJuz: toMushafJuz,
+    toDisplayJuz: toDisplayJuz,
+    getJuzName: getJuzName,
+    formatJuzLabel: formatJuzLabel,
+    getExamDisplayScope: getExamDisplayScope,
+    promptJuzOrderIfUnset: promptJuzOrderIfUnset,
     getExamGrade: getExamGrade,
     formatGradeBadgeText: formatGradeBadgeText,
     createEmptyMistakes: createEmptyMistakes,
