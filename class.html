@@ -111,36 +111,37 @@
     /* ── Clean Light Student Count & Reports Summary Card ── */
     .class-summary-card {
       background: var(--color-surface);
-      border: 1px solid var(--color-border-subtle);
-      box-shadow: var(--shadow-sm);
-      padding: 1rem 1.05rem 0.9rem;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      padding: 0.85rem 0.95rem 0.8rem;
+      margin-bottom: 0.85rem;
     }
 
     html.dark .class-summary-card {
       background: var(--card-bg);
-      border-color: var(--border);
-      box-shadow: var(--shadow-md);
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
     }
 
     .summary-top-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
 
     .summary-count-label {
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 700;
       color: var(--text-muted);
     }
 
     .summary-count-value {
-      font-size: 2rem;
+      font-size: 1.75rem;
       font-weight: 900;
-      line-height: 1.15;
+      line-height: 1.1;
       color: var(--color-primary);
-      margin-top: 2px;
+      margin-top: 1px;
     }
 
     html.dark .summary-count-value {
@@ -148,11 +149,11 @@
     }
 
     .summary-icon-badge {
-      width: 46px;
-      height: 46px;
-      border-radius: 14px;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
       background: rgba(183, 144, 46, 0.14);
-      border: 1px solid rgba(183, 144, 46, 0.28);
+      border: 1px solid rgba(183, 144, 46, 0.25);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -161,12 +162,12 @@
 
     html.dark .summary-icon-badge {
       background: rgba(183, 144, 46, 0.18);
-      border-color: rgba(183, 144, 46, 0.35);
+      border-color: rgba(183, 144, 46, 0.32);
     }
 
     .summary-icon-badge img {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       /* Antique Gold (#B7902E) icon tint */
       filter: brightness(0) saturate(100%) invert(56%) sepia(56%) saturate(560%) hue-rotate(8deg) brightness(95%) contrast(90%);
     }
@@ -179,8 +180,8 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      margin-top: 12px;
-      padding-top: 12px;
+      margin-top: 10px;
+      padding-top: 10px;
       border-top: 1px solid var(--color-border-subtle);
     }
 
@@ -341,10 +342,10 @@
     </div>
   </section>
 
-  <!-- Class Session Mode & Bulk Custom Dars / Lecture Saver -->
-  <section class="card" id="classSessionCard">
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-      <label class="form-label" for="classSessionSelect" style="margin:0; font-weight:900; font-size:0.95rem;" data-i18n="classSessionTitle">نوع جلسة الحلقة</label>
+  <!-- Class Session Mode (Standalone Control Bar) & Bulk Custom Dars Panel -->
+  <div class="standalone-control-bar" id="classSessionCard">
+    <div class="standalone-control-bar-head">
+      <label class="section-heading" for="classSessionSelect" style="margin:0;" data-i18n="classSessionTitle">نوع جلسة الحلقة</label>
       <span id="classSessionHijri" style="font-size:0.74rem; color:var(--text-muted); font-weight:700;"></span>
     </div>
     <select id="classSessionSelect" class="form-input form-select session-mode-select">
@@ -353,7 +354,7 @@
       <option value="dars" data-i18n="sessionDars">درس / محاضرة</option>
     </select>
 
-    <div id="bulkDarsPanel" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+    <div id="bulkDarsPanel" class="bulk-dars-panel" style="display:none;">
       <div class="form-group">
         <label class="form-label" for="bulkDarsDate" data-i18n="bulkDarsDate">التاريخ</label>
         <input id="bulkDarsDate" type="date" class="form-input" />
@@ -382,17 +383,14 @@
         <span data-i18n="saveToAllStudents">حفظ لجميع الطلاب</span>
       </button>
     </div>
-  </section>
+  </div>
 
-  <section class="card">
-    <div class="form-group" style="margin-bottom:0;">
-      <label class="form-label" data-i18n="searchStudent">بحث عن طالب</label>
-      <div style="position:relative;">
-        <input id="searchInput" class="form-input" data-i18n-ph="searchPlaceholder" placeholder="اكتب اسم الطالب..." style="padding-inline-start:2.4rem;" />
-        <img src="icons/search icon.svg" style="position:absolute; inset-inline-start:10px; top:50%; transform:translateY(-50%); width:18px; height:18px; opacity:0.4; pointer-events:none;" alt="">
-      </div>
-    </div>
-  </section>
+  <!-- Standalone Search Student Input -->
+  <div class="standalone-search-wrap">
+    <label class="sr-only" for="searchInput" data-i18n="searchStudent">بحث عن طالب</label>
+    <input id="searchInput" class="form-input" data-i18n-ph="searchPlaceholder" placeholder="اكتب اسم الطالب..." />
+    <img src="icons/search icon.svg" class="standalone-search-icon" alt="">
+  </div>
 
   <div id="studentsContainer"></div>
 </main>

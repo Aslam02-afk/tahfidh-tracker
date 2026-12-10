@@ -320,9 +320,9 @@
         </div>
       </section>`;
 
-    // ── Action buttons ──
+    // ── Action buttons (unboxed directly on page background) ──
     html += `
-      <section class="card" style="display:flex; gap:8px;">
+      <div style="display:flex; gap:8px; margin-bottom:0.9rem;">
         <button class="btn btn-success" style="flex:1; padding:0.75rem; font-size:0.9rem; display:flex; align-items:center; justify-content:center; gap:6px;"
           onclick="openPaymentModal()">
           <img src="icons/wallet icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt=""> <span>${isAr ? 'تسجيل دفعة' : 'Record Payment'}</span>
@@ -331,7 +331,7 @@
           onclick="sendFeeReminder()">
           <img src="icons/bell icon.svg" style="width:16px; height:16px;" alt=""> <span>${isAr ? 'إرسال تذكير' : 'Send Reminder'}</span>
         </button>
-      </section>`;
+      </div>`;
 
     // ── Periods list ──
     html += `<section class="card">

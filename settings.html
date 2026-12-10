@@ -27,14 +27,14 @@
 
 <main class="main-content">
 
-  <!-- Share App -->
-  <section class="card">
-    <div style="font-weight:900; font-size:1rem; margin-bottom:6px;" data-i18n="shareSection">شارك التطبيق</div>
-    <div style="font-size:0.82rem; color:var(--text-muted);" data-i18n="shareDesc">شارك Tahfidh Tracker مع المعلمين والزملاء</div>
-    <button class="btn btn-primary btn-full" onclick="shareApp()" style="margin-top:12px; display:flex; align-items:center; justify-content:center; gap:8px;">
+  <!-- Share App (Open Section) -->
+  <section class="open-section">
+    <div class="section-heading" data-i18n="shareSection">شارك التطبيق</div>
+    <button class="btn btn-primary btn-full" onclick="shareApp()" style="display:flex; align-items:center; justify-content:center; gap:8px;">
       <img src="icons/share icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
       <span data-i18n="shareBtn">مشاركة التطبيق</span>
     </button>
+    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px; text-align:center;" data-i18n="shareDesc">شارك Tahfidh Tracker مع المعلمين والزملاء</div>
   </section>
 
   <!-- Background Theme -->
@@ -122,15 +122,15 @@
     </button>
   </section>
 
-  <!-- Clear data -->
-  <section class="card">
-    <div style="font-weight:900; font-size:1rem; margin-bottom:12px;" data-i18n="dangerSection">خطر</div>
+  <!-- Clear data (Open Section) -->
+  <section class="open-section">
+    <div class="section-heading" data-i18n="dangerSection">خطر</div>
     <button class="btn btn-danger-soft btn-full" onclick="clearAllData()"
       style="font-weight:700; display:flex; align-items:center; justify-content:center; gap:8px;">
       <img src="icons/delete icon.svg" style="width:18px; height:18px;" alt="">
       <span data-i18n="clearAllData">مسح جميع البيانات</span>
     </button>
-    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:8px; text-align:center;" data-i18n="clearWarning">
+    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px; text-align:center;" data-i18n="clearWarning">
       سيتم حذف جميع الحلقات والطلاب والسجلات بشكل نهائي
     </div>
   </section>
@@ -173,7 +173,7 @@
   </section>
 
   <!-- Rate Us -->
-  <section class="card" id="rate" style="cursor:pointer; border:2px solid rgba(183,144,46,0.38);" onclick="openRateModal()">
+  <section class="card" id="rate" style="cursor:pointer; border-color:rgba(183,144,46,0.32);" onclick="openRateModal()">
     <div style="display:flex; align-items:center; gap:14px;">
       <div style="width:52px; height:52px; border-radius:16px; background:var(--grad-navy-soft); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><img src="icons/star-gold icon.svg" style="width:28px; height:28px;" alt=""></div>
       <div style="flex:1;">
@@ -208,14 +208,14 @@
     </div>
   </section>
 
-  <!-- About -->
-  <section class="card" style="text-align:center;">
-    <img src="assets_icons/appicon.svg" alt="Al Hudaa" style="width:56px; height:56px; border-radius:16px; margin-bottom:10px; box-shadow:0 4px 12px rgba(0,0,0,0.15);" />
+  <!-- About (Open Footer Section) -->
+  <section class="open-section" style="text-align:center; padding:0.75rem 0.5rem 0.25rem;">
+    <img src="assets_icons/appicon.svg" alt="Al Hudaa" style="width:52px; height:52px; border-radius:14px; margin-bottom:10px; box-shadow:0 2px 8px rgba(0,0,0,0.12);" />
     <div style="font-weight:900;" data-i18n="aboutTitle">برنامج الهدى | Al Hudaa Program</div>
     <div style="font-size:0.82rem; color:var(--text-muted); margin-top:6px; line-height:1.6;" data-i18n="aboutDesc">
       تطبيق لمساعدة معلمي القرآن في متابعة بيانات الطلاب وتسجيل الحفظ والمراجعة اليومية
     </div>
-    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:10px;">Tahfidh Tracker v1.3</div>
+    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:8px;">Tahfidh Tracker v1.3</div>
   </section>
 
 </main>

@@ -74,14 +74,14 @@
 
 <main class="main-content">
 
-  <!-- Date picker — always accessible -->
-  <section class="card">
-    <div class="form-group" style="margin-bottom:0;">
-      <label class="form-label" for="recordDate" style="display:block; font-weight:800; margin-bottom:6px;" data-i18n="selectDate">اختر التاريخ</label>
-      <input type="date" id="recordDate" class="form-input" />
-      <div id="recordHijriDate" style="font-size:0.76rem; color:var(--text-muted); margin-top:4px; font-weight:700;"></div>
+  <!-- Date picker — standalone control sitting directly on page background -->
+  <div class="standalone-date-bar">
+    <div class="standalone-control-bar-head">
+      <label class="section-heading" for="recordDate" style="margin:0;" data-i18n="selectDate">اختر التاريخ</label>
+      <div id="recordHijriDate" style="font-size:0.76rem; color:var(--text-muted); font-weight:700;"></div>
     </div>
-  </section>
+    <input type="date" id="recordDate" class="form-input" />
+  </div>
 
   <!-- Holiday / Weekend Off-Day State (replaces form when selected date is off) -->
   <section class="card" id="offDayCard" style="display:none; text-align:center; padding:2rem 1.25rem;"></section>
@@ -104,9 +104,9 @@
   <div id="courseSection"></div>
 
   <!-- Save -->
-  <section class="card" id="saveCard">
-    <button id="btnSave" class="btn btn-success btn-full" style="font-size:1.1rem; padding:0.9rem; display:flex; align-items:center; justify-content:center; gap:8px;"><img src="icons/save icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""><span data-i18n="saveRecord">حفظ سجل اليوم</span></button>
-  </section>
+  <div class="standalone-action-wrap" id="saveCard">
+    <button id="btnSave" class="btn btn-success btn-full" style="font-size:1.05rem; padding:0.9rem; display:flex; align-items:center; justify-content:center; gap:8px;"><img src="icons/save icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""><span data-i18n="saveRecord">حفظ سجل اليوم</span></button>
+  </div>
 
 </main>
 

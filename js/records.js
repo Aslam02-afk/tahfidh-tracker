@@ -685,8 +685,8 @@
               <input id="tAyahTo" type="number" class="form-input" placeholder="10" min="1" />
             </div>
           </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px;">
-            <div class="card" style="padding:0.75rem;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
+            <div class="sub-stat-box">
               <div style="font-weight:700; margin-bottom:8px;" data-i18n="mistakes">الأخطاء</div>
               <div style="display:flex; align-items:center; gap:12px;">
                 <button onclick="changeErr('tahfidh',-1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Decrease mistakes">−</button>
@@ -694,7 +694,7 @@
                 <button onclick="changeErr('tahfidh',1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Increase mistakes">+</button>
               </div>
             </div>
-            <div class="card" style="padding:0.75rem;">
+            <div class="sub-stat-box">
               <div style="font-weight:700; margin-bottom:4px;" data-i18n="score">الدرجة</div>
               <div id="tScore" style="font-size:1.4rem; font-weight:900; color:var(--primary);">100</div>
               <div id="tGrade" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;"><img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;opacity:0.85;"> ${t('excellent')}</div>
@@ -736,8 +736,8 @@
               <input id="mAyahTo" type="number" class="form-input" placeholder="10" min="1" />
             </div>
           </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px;">
-            <div class="card" style="padding:0.75rem;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
+            <div class="sub-stat-box">
               <div style="font-weight:700; margin-bottom:8px;" data-i18n="mistakes">الأخطاء</div>
               <div style="display:flex; align-items:center; gap:12px;">
                 <button onclick="changeErr('murajaah',-1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Decrease mistakes">−</button>
@@ -745,7 +745,7 @@
                 <button onclick="changeErr('murajaah',1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Increase mistakes">+</button>
               </div>
             </div>
-            <div class="card" style="padding:0.75rem;">
+            <div class="sub-stat-box">
               <div style="font-weight:700; margin-bottom:4px;" data-i18n="score">الدرجة</div>
               <div id="mScore" style="font-size:1.4rem; font-weight:900; color:var(--primary);">100</div>
               <div id="mGrade" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;"><img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;opacity:0.85;"> ${t('excellent')}</div>
