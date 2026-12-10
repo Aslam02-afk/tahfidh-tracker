@@ -6,11 +6,18 @@
     if (!ymd) return '';
     try {
       return new Date(ymd + 'T00:00:00').toLocaleDateString(isAr ? 'ar-SA' : 'en-US', {
-        year: 'numeric', month: 'short', day: 'numeric'
+        year: 'numeric', month: 'short', day: 'numeric', calendar: 'gregory'
       });
     } catch (_) {
       return ymd;
     }
+  }
+
+  function fmtHijriSafe(ymd, isAr) {
+    if (typeof formatHijriDate === 'function') {
+      return formatHijriDate(ymd || localDateStr(), { lang: isAr ? 'ar' : 'en' });
+    }
+    return '';
   }
 
   function buildReportData(studentId, classId, scopeOpts) {
@@ -102,6 +109,10 @@
     lines.push((isAr ? '👤 الطالب: ' : '👤 Student: ') + report.student.name);
     if (report.halaqah && report.halaqah.name) {
       lines.push((isAr ? '🏫 الحلقة: ' : '🏫 Class: ') + report.halaqah.name + (report.halaqah.teacher ? ' — ' + report.halaqah.teacher : ''));
+    }
+    const todayHijri = fmtHijriSafe(localDateStr(), isAr);
+    if (todayHijri) {
+      lines.push((isAr ? '🌙 التاريخ الهجري: ' : '🌙 Hijri Date: ') + todayHijri);
     }
     lines.push('');
 
@@ -410,7 +421,8 @@
       ctx.fillStyle = '#5A6B7F';
       ctx.font = '400 18px ' + fontFamily;
       ctx.textAlign = 'center';
-      ctx.fillText('Tahfidh Tracker • Al Hudaa Program | ' + localDateStr(), W / 2, h - 22);
+      const footerHijri = fmtHijriSafe(localDateStr(), isAr);
+      ctx.fillText('Tahfidh Tracker • Al Hudaa Program | ' + localDateStr() + (footerHijri ? ' • ' + footerHijri : ''), W / 2, h - 22);
     }
 
     function drawBlock(ctx, b, y) {

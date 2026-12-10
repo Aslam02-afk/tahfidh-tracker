@@ -1,5 +1,5 @@
-// Service Worker – Tahfidh Tracker v100
-const CACHE = 'tahfidh-v100';
+// Service Worker – Tahfidh Tracker v101
+const CACHE = 'tahfidh-v101';
 
 // ── ESSENTIAL files only — must exist on server ───────────────────────────
 const PRECACHE = [

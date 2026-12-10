@@ -10,9 +10,9 @@ function initDates() {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', calendar: 'gregory'
   }).format(now);
 
-  const hijri = new Intl.DateTimeFormat(locale, {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', calendar: 'islamic-umalqura'
-  }).format(now);
+  const hijri = typeof formatHijriDate === 'function'
+    ? formatHijriDate(now, { lang, includeWeekday: true })
+    : '';
 
   const hijriEl = document.getElementById('hijriDate');
   const gregEl  = document.getElementById('gregorianDate');

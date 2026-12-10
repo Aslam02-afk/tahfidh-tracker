@@ -300,8 +300,9 @@
       rec = `<section class="card"><div style="text-align:center; color:var(--text-muted); padding:2rem; font-size:0.88rem;">${escapeHtml(t('noRecordsYet'))}</div></section>`;
     } else {
       allRecords.forEach(r => {
-        const dayName = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { weekday: 'long' });
-        const dateStr = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+        const dayName = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { weekday: 'long', calendar: 'gregory' });
+        const dateStr = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric', calendar: 'gregory' });
+        const hijriStr = typeof formatHijriDate === 'function' ? formatHijriDate(r.date, { lang: isAr ? 'ar' : 'en' }) : '';
         const isAway  = (r.attendance === 'absent' || r.attendance === 'excused');
         let sessionBadge = '';
         let body = '';
@@ -341,7 +342,7 @@
         rec += `
           <section class="card" style="margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-              <div style="font-weight:700; font-size:0.88rem;">${escapeHtml(dayName)}<br><span style="font-weight:400; color:var(--text-muted); font-size:0.78rem;">${escapeHtml(dateStr)}</span></div>
+              <div style="font-weight:700; font-size:0.88rem;">${escapeHtml(dayName)}<br><span style="font-weight:400; color:var(--text-muted); font-size:0.78rem;">${escapeHtml(dateStr)}${hijriStr ? ' · ' + escapeHtml(hijriStr) : ''}</span></div>
               <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">${sessionBadge}${attBadge(r.attendance)}</div>
             </div>
             <div style="font-size:0.85rem; line-height:1.6;">${body || `<span style="color:var(--text-muted);">—</span>`}</div>
@@ -368,7 +369,8 @@
       allExams.forEach(ex => {
         const g = getGradeStyle(ex);
         const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
-        const dateStr = new Date(ex.date + 'T00:00:00').toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+        const dateStr = new Date(ex.date + 'T00:00:00').toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric', calendar: 'gregory' });
+        const hijriStr = typeof formatHijriDate === 'function' ? formatHijriDate(ex.date, { lang: isAr ? 'ar' : 'en' }) : '';
         const safeExId = escapeHtml(ex.id);
         const breakdown = ex.mode === 'manual'
           ? `<span class="exam-mini-chip">${escapeHtml(isAr ? 'تقييم مباشر' : 'Manual %')}</span>`
@@ -381,7 +383,7 @@
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div>
                 <div style="font-weight:900; font-size:0.96rem;">🏆 ${escapeHtml(getExamScopeText(ex, isAr))}</div>
-                <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(dateStr)}</div>
+                <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(dateStr)}${hijriStr ? ' · ' + escapeHtml(hijriStr) : ''}</div>
               </div>
               <div style="text-align:end;">
                 <div style="font-size:1.3rem; font-weight:900; color:var(--primary);">${escapeHtml(ex.percentage)}%</div>

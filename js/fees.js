@@ -28,7 +28,7 @@
     if (feePeriod === 'monthly') {
       const [y, m] = periodKey.split('-');
       const date = new Date(Number(y), Number(m) - 1, 1);
-      return date.toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { month: 'long', year: 'numeric' });
+      return date.toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { month: 'long', year: 'numeric', calendar: 'gregory' });
     }
     if (feePeriod === 'weekly') {
       return (isAr ? 'الأسبوع ' : 'Week ') + periodKey.split('-W')[1] + ' — ' + periodKey.split('-W')[0];
@@ -341,8 +341,10 @@
         if (isPaid) {
           const payment = (_student.feePayments || []).find(p => (p.months || []).includes(period));
           if (payment) {
+            const pGreg = new Date(payment.date + 'T00:00:00').toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { year:'numeric', month:'short', day:'numeric', calendar: 'gregory' });
+            const pHijri = typeof formatHijriDate === 'function' ? formatHijriDate(payment.date, { lang: isAr ? 'ar' : 'en' }) : '';
             paymentInfo = `<div style="font-size:0.72rem; color:#16A34A; margin-top:2px;">
-              ${escapeHtml(new Date(payment.date + 'T00:00:00').toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { year:'numeric', month:'short', day:'numeric' }))}
+              ${escapeHtml(pGreg)}${pHijri ? ' · ' + escapeHtml(pHijri) : ''}
               · ${escapeHtml(getMethodLabel(payment.method, isAr))}
               · ${escapeHtml(payment.amount)} ${safeCurrency}
             </div>`;
@@ -378,13 +380,14 @@
           ${isAr ? 'سجل المدفوعات' : 'Payment History'}
         </div>`;
       payments.forEach(p => {
-        const dateStr = new Date(p.date + 'T00:00:00').toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { year:'numeric', month:'short', day:'numeric' });
+        const dateStr = new Date(p.date + 'T00:00:00').toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { year:'numeric', month:'short', day:'numeric', calendar: 'gregory' });
+        const hijriStr = typeof formatHijriDate === 'function' ? formatHijriDate(p.date, { lang: isAr ? 'ar' : 'en' }) : '';
         html += `
           <div style="display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border);">
             <div><img src="icons/receipt icon.svg" style="width:20px; height:20px;" alt=""></div>
             <div style="flex:1;">
               <div style="font-size:0.88rem; font-weight:700;">${escapeHtml(p.amount)} ${safeCurrency}</div>
-              <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(dateStr)} · ${escapeHtml(getMethodLabel(p.method, isAr))}</div>
+              <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(dateStr)}${hijriStr ? ' · ' + escapeHtml(hijriStr) : ''} · ${escapeHtml(getMethodLabel(p.method, isAr))}</div>
               <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml((p.months || []).map(m => getPeriodLabel(m, _halaqah.feePeriod, isAr)).join('، '))}</div>
             </div>
             <button type="button" class="btn" style="background:#FEE2E2; padding:0.35rem 0.55rem;" data-delete-payment="${escapeHtml(p.id)}" title="${isAr ? 'حذف' : 'Delete'}">

@@ -688,6 +688,133 @@ thankMsg: "Thank you for your rating.",
 function getLang() { return localStorage.getItem('appLang') || 'ar'; }
 function t(key) { return (LANG[getLang()] || LANG.ar)[key] || (LANG.ar)[key] || key; }
 
+// ── Deterministic Hijri (Islamic) Date Formatter ──────────────────────────
+// Extracts numeric day/month/year via Intl islamic-umalqura (with islamic fallback)
+// and maps month (1-12) directly to explicit Hijri month arrays so browsers/WebViews
+// never fall back to Gregorian month names (e.g. "July" instead of "Rajab").
+const HIJRI_MONTHS_EN = [
+  'Muharram', 'Safar', "Rabi' al-Awwal", "Rabi' al-Thani",
+  'Jumada al-Ula', 'Jumada al-Akhirah', 'Rajab', "Sha'ban",
+  'Ramadan', 'Shawwal', "Dhu al-Qi'dah", 'Dhu al-Hijjah'
+];
+
+const HIJRI_MONTHS_AR = [
+  'محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر',
+  'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان',
+  'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'
+];
+
+const HIJRI_WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const HIJRI_WEEKDAYS_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+function _parseDateInput(dateInput) {
+  if (dateInput instanceof Date) return new Date(dateInput.getTime());
+  if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+    return new Date(dateInput.trim() + 'T00:00:00');
+  }
+  return new Date(dateInput == null ? Date.now() : dateInput);
+}
+
+function _gregorianToHijriTabular(d) {
+  // Tabular Islamic calendar (Kuwaiti algorithm) fallback when Intl lacks Islamic calendar data
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1;
+  const day = d.getDate();
+  const a = Math.floor((14 - m) / 12);
+  const yAdj = y + 4800 - a;
+  const mAdj = m + 12 * a - 3;
+  const jd = day + Math.floor((153 * mAdj + 2) / 5) + 365 * yAdj + Math.floor(yAdj / 4) - Math.floor(yAdj / 100) + Math.floor(yAdj / 400) - 32045;
+  let l = jd - 1948440 + 10632;
+  const n = Math.floor((l - 1) / 10631);
+  l = l - 10631 * n + 354;
+  const j = (Math.floor((10985 - l) / 5316)) * (Math.floor((50 * l) / 17719))
+          + (Math.floor(l / 5670)) * (Math.floor((43 * l) / 15238));
+  l = l - (Math.floor((30 - j) / 15)) * (Math.floor((17719 * j) / 50))
+        - (Math.floor(j / 16)) * (Math.floor((15238 * j) / 43)) + 29;
+  const hMonth = Math.floor((24 * l) / 709);
+  const hDay   = l - Math.floor((709 * hMonth) / 24);
+  const hYear  = 30 * n + j - 30;
+  return {
+    day: Math.max(1, Math.min(30, hDay)),
+    month: Math.max(1, Math.min(12, hMonth)),
+    year: hYear
+  };
+}
+
+function getHijriDateParts(dateInput) {
+  const d = _parseDateInput(dateInput);
+  if (Number.isNaN(d.getTime())) return null;
+
+  const locales = ['en-u-ca-islamic-umalqura', 'en-u-ca-islamic'];
+  for (let i = 0; i < locales.length; i++) {
+    try {
+      const fmt = new Intl.DateTimeFormat(locales[i], {
+        day: 'numeric',
+        month: 'numeric',
+        year: 'numeric'
+      });
+      const resolvedCal = fmt.resolvedOptions ? String(fmt.resolvedOptions().calendar || '') : '';
+      if (resolvedCal && !resolvedCal.toLowerCase().includes('islamic')) {
+        continue;
+      }
+      const parts = fmt.formatToParts(d);
+      const dayPart   = parts.find(p => p.type === 'day');
+      const monthPart = parts.find(p => p.type === 'month');
+      const yearPart  = parts.find(p => p.type === 'year');
+      const day   = parseInt(dayPart && dayPart.value, 10);
+      const month = parseInt(monthPart && monthPart.value, 10);
+      const year  = parseInt(yearPart && yearPart.value, 10);
+      if (Number.isFinite(day) && Number.isFinite(month) && month >= 1 && month <= 12 && Number.isFinite(year) && year < 1900) {
+        return { day, month, year };
+      }
+    } catch (_) {}
+  }
+
+  return _gregorianToHijriTabular(d);
+}
+
+function getHijriMonthName(monthNum, lang) {
+  const m = Math.max(1, Math.min(12, parseInt(monthNum, 10) || 1));
+  const useLang = lang || (typeof getLang === 'function' ? getLang() : 'ar');
+  return useLang === 'en' ? HIJRI_MONTHS_EN[m - 1] : HIJRI_MONTHS_AR[m - 1];
+}
+
+function formatHijriDate(dateInput, options) {
+  const opts = options || {};
+  const d = _parseDateInput(dateInput);
+  const parts = getHijriDateParts(d);
+  if (!parts) return '';
+
+  const lang = opts.lang || (typeof getLang === 'function' ? getLang() : 'ar');
+  const isEn = lang === 'en';
+  const monthName = getHijriMonthName(parts.month, lang);
+  const includeEra = opts.includeEra !== false;
+  const era = includeEra ? (isEn ? ' AH' : ' هـ') : '';
+
+  if (opts.monthOnly) {
+    return monthName + ' ' + parts.year + era;
+  }
+
+  const weekday = opts.includeWeekday
+    ? (isEn ? (HIJRI_WEEKDAYS_EN[d.getDay()] + ', ') : (HIJRI_WEEKDAYS_AR[d.getDay()] + '، '))
+    : '';
+
+  if (isEn) {
+    return weekday + parts.day + ' ' + monthName + ' ' + parts.year + era;
+  }
+  return weekday + parts.day + ' ' + monthName + ' ' + parts.year + era;
+}
+
+if (typeof window !== 'undefined') {
+  window.TahfidhHijri = {
+    HIJRI_MONTHS_EN,
+    HIJRI_MONTHS_AR,
+    getHijriDateParts,
+    getHijriMonthName,
+    formatHijriDate
+  };
+}
+
 function setLang(lang) {
   localStorage.setItem('appLang', lang);
   applyLang();

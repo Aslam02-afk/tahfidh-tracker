@@ -1194,12 +1194,21 @@
     setTimeout(function () { history.back(); }, 600);
   }
 
+  function syncRecordHijriLabel(ymd) {
+    var el = qs('recordHijriDate');
+    if (el && typeof formatHijriDate === 'function') {
+      el.textContent = formatHijriDate(ymd, { includeWeekday: true });
+    }
+  }
+
   // --- Wire Dropdowns & Date Picker ---
   if (qs('recordDate')) {
     qs('recordDate').value = currentDate;
+    syncRecordHijriLabel(currentDate);
     qs('recordDate').onchange = function() {
       currentDate = this.value;
       paramExamId = '';
+      syncRecordHijriLabel(currentDate);
       if (classId && typeof finalizeAutoAbsences === 'function') {
         finalizeAutoAbsences(classId, currentDate, currentDate);
       }
@@ -1232,6 +1241,7 @@
     if (foundEx && foundEx.date) {
       currentDate = foundEx.date;
       if (qs('recordDate')) qs('recordDate').value = currentDate;
+      syncRecordHijriLabel(currentDate);
     }
   }
   loadRecord(getDailyRecord(studentId, currentDate), paramMode || (paramExamId ? 'exam' : null));
