@@ -132,6 +132,7 @@ const ALLOWED_HTML_PAGES = new Set([
   'add-student.html',
   'student-detail.html',
   'record.html',
+  'live-exam.html',
   'quran.html',
   'fees.html',
   'settings.html',

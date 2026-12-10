@@ -31,7 +31,10 @@
     if (!student) return null;
     const halaqah = data.halaqah.find(h => h.id === (classId || student.classId)) || null;
 
-    const exams = (typeof getStudentExams === 'function' ? getStudentExams(studentId, fromDate, toDate) : []);
+    let exams = (typeof getStudentExams === 'function' ? getStudentExams(studentId, fromDate, toDate) : []);
+    if (opts.examId) {
+      exams = exams.filter(e => e && String(e.id) === String(opts.examId));
+    }
     const lessons = (typeof getStudentLessons === 'function' ? getStudentLessons(studentId, fromDate, toDate) : []);
 
     const records = scope === 'exams'
@@ -763,9 +766,54 @@
     syncModalUI();
   }
 
+  async function exportSingleExam(studentId, classId, examId, format, isArOverride) {
+    const isAr = typeof isArOverride === 'boolean'
+      ? isArOverride
+      : (typeof getLang === 'function' ? getLang() !== 'en' : true);
+    const report = buildReportData(studentId, classId, { scope: 'exams', examId: examId });
+    if (!report || !report.exams.length) return { ok: false, reason: 'not_found' };
+
+    const safeName = (report.student.name || 'student').replace(/[^\w\u0600-\u06FF-]+/g, '_');
+    const fileBase = 'tahfidh_exam_' + safeName + '_' + (report.exams[0].date || localDateStr());
+
+    if (format === 'whatsapp') {
+      const text = formatReportMessage(report, isAr);
+      const phone = (report.student.phone || '').replace(/\D/g, '');
+      window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank');
+      return { ok: true, mode: 'whatsapp', text: text };
+    }
+    if (format === 'copy') {
+      const text = formatReportMessage(report, isAr);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      return { ok: true, mode: 'copy', text: text };
+    }
+    if (format === 'picture') {
+      await ensureReportFontsLoaded();
+      const canvases = renderReportToCanvases(report, isAr, true);
+      const blob = await new Promise(resolve => canvases[0].toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('PNG render failed');
+      const res = await shareOrDownloadBlob(blob, fileBase + '.png', getScopeTitle(report, isAr));
+      return { ok: true, mode: res };
+    }
+    if (format === 'pdf') {
+      if (!globalScope.OfflinePdfWriter) throw new Error('Offline PDF writer unavailable');
+      await ensureReportFontsLoaded();
+      const canvases = renderReportToCanvases(report, isAr, false);
+      const pdfBlob = globalScope.OfflinePdfWriter.createA4PdfBlobFromCanvases(canvases, 0.92);
+      const res = await shareOrDownloadBlob(pdfBlob, fileBase + '.pdf', getScopeTitle(report, isAr));
+      return { ok: true, mode: res };
+    }
+    return { ok: false, reason: 'unknown_format' };
+  }
+
   globalScope.TahfidhReportExport = {
     buildReportData: buildReportData,
     formatReportMessage: formatReportMessage,
+    renderReportToCanvases: renderReportToCanvases,
+    ensureReportFontsLoaded: ensureReportFontsLoaded,
+    exportSingleExam: exportSingleExam,
     openExportModal: openExportModal
   };
 })(typeof window !== 'undefined' ? window : globalThis);

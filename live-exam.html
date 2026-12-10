@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ar" dir="rtl" translate="no" class="notranslate">
+<head>
+  <meta charset="utf-8" />
+  <meta name="google" content="notranslate" />
+  <meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover" />
+  <title>اختبار قرآني مباشر – Tahfidh Tracker</title>
+  <link rel="preload" href="kfgqpc_hafs_smart_font/HafsSmart_08.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
+  <link rel="manifest" href="manifest.json" />
+</head>
+<body class="live-exam-body notranslate" translate="no">
+
+<header class="app-header live-exam-header">
+  <button type="button" id="liveExamBackBtn" class="menu-btn" title="Back" aria-label="Back">
+    <img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back">
+  </button>
+  <div class="live-header-center">
+    <div id="liveStudentName" class="live-header-student">...</div>
+    <div class="live-header-badges">
+      <span id="liveScopeBadge" class="live-header-pill"></span>
+      <span id="liveQuestionProgress" class="live-header-pill live-header-progress"></span>
+    </div>
+  </div>
+  <div style="display:flex; gap:4px; flex-shrink:0;">
+    <button type="button" data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language">
+      <img src="icons/globe icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="Language">
+    </button>
+    <button type="button" data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode">
+      <img src="icons/day time icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
+    </button>
+  </div>
+</header>
+
+<main class="main-content live-exam-main">
+
+  <!-- ── TOP HALF: Half-Page Quran Passage Card ── -->
+  <section class="card live-passage-card">
+    <div class="live-passage-toolbar">
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <label class="live-count-label" for="livePassageCountSel" data-i18n="liveQuestionCount">عدد الأسئلة:</label>
+        <select id="livePassageCountSel" class="form-input form-select live-count-select">
+          <option value="3">3</option>
+          <option value="5" selected>5</option>
+          <option value="7">7</option>
+        </select>
+        <button type="button" id="liveRegenAllBtn" class="btn btn-secondary live-mini-btn">
+          🔀 <span data-i18n="liveNewPassages">مواضع جديدة</span>
+        </button>
+      </div>
+      <button type="button" id="liveSwapOneBtn" class="btn btn-secondary live-mini-btn">
+        ↻ <span data-i18n="liveSwapQuestion">تبديل السؤال</span>
+      </button>
+    </div>
+
+    <div id="liveQuestionTabs" class="live-exam-tabs" role="tablist" aria-label="Exam questions"></div>
+
+    <div id="livePassageViewer" class="live-exam-viewer live-exam-viewer-full">
+      <div class="live-passage-loading" data-i18n="loadingQuran">جاري تحميل المصحف...</div>
+    </div>
+
+    <div class="live-passage-footer-row">
+      <button type="button" id="livePrevQuestionBtn" class="btn btn-secondary live-nav-btn">
+        <span data-i18n="livePrevQuestion">السؤال السابق</span>
+      </button>
+      <button type="button" id="liveShowMoreLinesBtn" class="btn btn-secondary live-more-lines-btn">
+        ＋ <span data-i18n="liveShowMoreLines">إظهار أسطر إضافية</span>
+      </button>
+      <button type="button" id="liveNextQuestionBtn" class="btn btn-secondary live-nav-btn">
+        <span data-i18n="liveNextQuestion">السؤال التالي</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ── BOTTOM HALF: Live 70/20/10 Scorecard, Undo Stack & Note ── -->
+  <section class="card live-scorecard-section">
+    <div id="liveScoreHeader" class="live-exam-scorebar"></div>
+
+    <!-- Prominent Undo Bar -->
+    <div class="live-undo-bar">
+      <button type="button" id="liveUndoBtn" class="btn btn-secondary live-undo-btn" disabled>
+        ↩ <span id="liveUndoBtnText" data-i18n="liveUndoLast">تراجع</span>
+      </button>
+      <button type="button" id="liveResetAllBtn" class="btn btn-secondary live-reset-all-btn">
+        ↺ <span data-i18n="liveResetScore">تصفير</span>
+      </button>
+    </div>
+
+    <div id="liveRubricContainer" class="live-exam-rubric"></div>
+
+    <div class="form-group" style="margin-top:12px; margin-bottom:0;">
+      <label class="form-label" for="liveExamNote" data-i18n="sessionNoteLabel">ملاحظة</label>
+      <textarea id="liveExamNote" class="form-input" rows="2" placeholder="..."></textarea>
+    </div>
+  </section>
+
+  <section class="card" style="margin-bottom:24px;">
+    <button type="button" id="liveFinishSaveBtn" class="btn btn-success btn-full" style="font-size:1.05rem; padding:0.9rem; font-weight:900;">
+      ✅ <span data-i18n="liveFinishSave">إنهاء وحفظ الاختبار</span>
+    </button>
+  </section>
+
+</main>
+
+<!-- ── Post-Exam "Send Result to Parent?" Modal ── -->
+<div id="postExamShareModal" class="tt-modal" role="dialog" aria-modal="true" aria-labelledby="postExamModalTitle">
+  <div class="tt-modal-box" style="max-width:420px;">
+    <div class="tt-modal-header">
+      <div class="tt-modal-title" id="postExamModalTitle">✅ <span data-i18n="postExamSavedTitle">تم حفظ النتيجة — إرسال لولي الأمر؟</span></div>
+    </div>
+
+    <div id="postExamSummaryBox" class="post-exam-summary-box"></div>
+
+    <div class="post-exam-share-actions">
+      <button type="button" id="postExamWhatsappBtn" class="btn btn-success btn-full post-exam-btn">
+        <img src="icons/whatsapp icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+        <span data-i18n="postExamSendMsg">إرسال رسالة واتساب</span>
+      </button>
+      <button type="button" id="postExamCopyBtn" class="btn btn-secondary btn-full post-exam-btn">
+        📋 <span data-i18n="postExamCopyMsg">نسخ رسالة النتيجة</span>
+      </button>
+      <div class="grid-2" style="gap:8px;">
+        <button type="button" id="postExamPictureBtn" class="btn btn-secondary post-exam-btn">
+          🖼️ <span data-i18n="postExamSendPic">إرسال صورة</span>
+        </button>
+        <button type="button" id="postExamPdfBtn" class="btn btn-secondary post-exam-btn">
+          📄 <span data-i18n="postExamSendPdf">إرسال PDF</span>
+        </button>
+      </div>
+      <button type="button" id="postExamDoneBtn" class="btn btn-primary btn-full post-exam-btn" style="margin-top:4px;">
+        <span data-i18n="postExamDone">تم — العودة للسجل</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="js/photo-store.js"></script>
+<script src="js/db.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/exam.js"></script>
+<script src="js/vendor/offline-pdf.js"></script>
+<script src="js/report-export.js"></script>
+<script src="js/live-exam.js"></script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

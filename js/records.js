@@ -562,27 +562,27 @@
       }
       if (e.target.closest('#startLiveExamBtn')) {
         syncExamInputsToState();
-        if (!window.TahfidhExam) return;
-        window.TahfidhExam.openLiveExamModal({
-          studentName:     student ? student.name : '',
-          scopeMode:       examState.scopeMode,
-          juzList:         examState.scopeMode === 'multi' ? examState.multiJuz : [examState.singleJuz],
-          customTitle:     examState.customTitle,
-          customSurahFrom: examState.customSurahFrom,
-          customAyahFrom:  examState.customAyahFrom,
-          customSurahTo:   examState.customSurahTo,
-          customAyahTo:    examState.customAyahTo,
-          mistakes:        examState.mistakes,
-          onApply: function(result) {
-            examState.scoringMode = 'rubric';
-            examState.mistakes    = result.mistakes;
-            examState.passages    = result.passages || [];
-            renderExamSection();
-            if (result.autoSave) {
-              saveCurrentSession();
-            }
-          }
-        });
+        var params = new URLSearchParams();
+        if (studentId) params.set('studentId', studentId);
+        if (classId)   params.set('classId', classId);
+        if (currentDate) params.set('date', currentDate);
+        if (examState.id) params.set('examId', examState.id);
+        params.set('scope', examState.scopeMode || 'single');
+        if (examState.scopeMode === 'multi') {
+          params.set('juz', (examState.multiJuz && examState.multiJuz.length ? examState.multiJuz : [30]).join(','));
+        } else if (examState.scopeMode === 'single') {
+          params.set('juz', String(examState.singleJuz || 30));
+        } else {
+          if (examState.customTitle)     params.set('customTitle', examState.customTitle);
+          if (examState.customSurahFrom) params.set('surahFrom', examState.customSurahFrom);
+          if (examState.customAyahFrom)  params.set('ayahFrom', examState.customAyahFrom);
+          if (examState.customSurahTo)   params.set('surahTo', examState.customSurahTo);
+          if (examState.customAyahTo)    params.set('ayahTo', examState.customAyahTo);
+        }
+        if (examState.note && examState.note.trim()) {
+          params.set('note', examState.note.trim());
+        }
+        location.href = 'live-exam.html?' + params.toString();
       }
     };
 

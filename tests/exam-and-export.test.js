@@ -343,3 +343,105 @@ test('Class session default persists per class/date and bulkSaveClassDars saves 
   assert.match(customMsg, /Virtues of Surah Al-Mulk/);
   assert.match(customMsg, /Interactive Q&A session/);
 });
+
+test('Half-page (~7-8 Mushaf lines) passage slicer and extendPassageLines work accurately on hafs_smart_v8.json', () => {
+  const { ctx } = loadExamContext();
+  const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'kfgqpc_hafs_smart_data/hafs_smart_v8.json'), 'utf8'));
+  const allVerses = raw.map((v, idx) => ({
+    idx,
+    sura_no: Number(v.sura_no),
+    aya_no: Number(v.aya_no),
+    jozz: Number(v.jozz) || 1,
+    page: Number(v.page) || 1,
+    line_start: v.line_start != null ? Number(v.line_start) : null,
+    line_end: v.line_end != null ? Number(v.line_end) : null,
+    sura_name_ar: v.sura_name_ar || '',
+    sura_name_en: v.sura_name_en || '',
+    aya_text: v.aya_text
+  }));
+
+  // Pick 5 passages from Juz 30 (short ayahs) and Juz 1 (longer ayahs)
+  const juz30Passages = ctx.TahfidhExam.pickExamPassages(allVerses, { scopeMode: 'single', juzList: [30] }, 5, 8);
+  assert.equal(juz30Passages.length, 5);
+  for (const p of juz30Passages) {
+    assert.ok(p.verses.length >= 2, `Expected multiple verses for half-page in Juz 30, got ${p.verses.length}`);
+    assert.ok(p.lineCount >= 6 && p.lineCount <= 11, `Expected ~7-8 lines (half page), got ${p.lineCount}`);
+  }
+
+  // Test extendPassageLines ("Show More Lines") appends additional verses/lines
+  const p0 = juz30Passages[0];
+  const prevCount = p0.verses.length;
+  const prevLines = p0.lineCount;
+  ctx.TahfidhExam.extendPassageLines(allVerses, p0, 4);
+  assert.ok(p0.verses.length > prevCount, 'Expected Show More Lines to add verses');
+  assert.ok(p0.lineCount > prevLines, 'Expected Show More Lines to increase line count');
+});
+
+test('deductionHistory Undo stack restores exact score and grade on sequential undos & single-exam export filters by examId', () => {
+  const { ctx } = loadExamContext();
+  const {
+    createEmptyMistakes,
+    calculateRubricScore,
+    applyDeductionAction,
+    undoLastDeduction
+  } = ctx.TahfidhExam;
+
+  const mistakes = createEmptyMistakes();
+  const history = [];
+
+  // Tap Forgot Ayah (-5), Tajweed Major (-2), Fluency Minor (-0.5), Hifdh stepper (-1)
+  applyDeductionAction(mistakes, history, { key: 'forgotAyah', questionIndex: 0 });
+  applyDeductionAction(mistakes, history, { key: 'tajweedMajor', questionIndex: 1 });
+  applyDeductionAction(mistakes, history, { key: 'fluencyMinor', questionIndex: 1 });
+  applyDeductionAction(mistakes, history, { isAdj: true, key: 'hifdhAdj', category: 'hifdh', delta: -1, questionIndex: 2 });
+
+  assert.equal(history.length, 4);
+  let calc = calculateRubricScore(mistakes);
+  // Hifdh: 70 - 5 - 1 = 64, Tajweed: 20 - 2 = 18, Fluency: 10 - 0.5 = 9.5 -> 91.5% (Very Excellent / A)
+  assert.equal(calc.hifdhScore, 64);
+  assert.equal(calc.tajweedScore, 18);
+  assert.equal(calc.fluencyScore, 9.5);
+  assert.equal(calc.percentage, 91.5);
+  assert.equal(calc.grade.key, 'very_excellent');
+
+  // Undo stepper (-1) -> 92.5%
+  const u1 = undoLastDeduction(mistakes, history);
+  assert.equal(u1.key, 'hifdhAdj');
+  assert.equal(calculateRubricScore(mistakes).percentage, 92.5);
+
+  // Undo Fluency Minor (-0.5) -> 93%
+  const u2 = undoLastDeduction(mistakes, history);
+  assert.equal(u2.key, 'fluencyMinor');
+  assert.equal(calculateRubricScore(mistakes).percentage, 93);
+
+  // Undo Tajweed Major (-2) -> 95% (Exceptional / A+)
+  const u3 = undoLastDeduction(mistakes, history);
+  assert.equal(u3.key, 'tajweedMajor');
+  calc = calculateRubricScore(mistakes);
+  assert.equal(calc.percentage, 95);
+  assert.equal(calc.grade.key, 'exceptional');
+
+  // Undo Forgot Ayah (-5) -> 100%
+  const u4 = undoLastDeduction(mistakes, history);
+  assert.equal(u4.key, 'forgotAyah');
+  assert.equal(calculateRubricScore(mistakes).percentage, 100);
+  assert.equal(history.length, 0);
+  assert.equal(undoLastDeduction(mistakes, history), null);
+
+  // Verify single-exam report filtering for Post-Exam Share Popup
+  ctx.saveClass({ id: 'c_post', name: 'Halaqah C', teacher: 'Ustadh' });
+  ctx.saveStudent({ id: 's_post', classId: 'c_post', name: 'Ibrahim', course: 'hifdh' });
+  const ex1 = ctx.upsertStudentExam('s_post', {
+    date: '2026-12-01', scopeMode: 'single', juzList: [29], scopeLabel: 'Juz 29',
+    mode: 'rubric', hifdhScore: 60, tajweedScore: 18, fluencyScore: 9, percentage: 87, gradeEn: 'Superior Good', gradeAr: 'جيد جداً مرتفع'
+  });
+  const ex2 = ctx.upsertStudentExam('s_post', {
+    date: '2026-12-10', scopeMode: 'single', juzList: [30], scopeLabel: 'Juz 30',
+    mode: 'rubric', hifdhScore: 68, tajweedScore: 20, fluencyScore: 10, percentage: 98, gradeEn: 'Exceptional', gradeAr: 'ممتاز مرتفع'
+  });
+
+  const singleRpt = ctx.TahfidhReportExport.buildReportData('s_post', 'c_post', { scope: 'exams', examId: ex2.id });
+  assert.equal(singleRpt.exams.length, 1);
+  assert.equal(singleRpt.exams[0].id, ex2.id);
+  assert.notEqual(singleRpt.exams[0].id, ex1.id);
+});

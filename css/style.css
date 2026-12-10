@@ -2200,3 +2200,215 @@ html.dark .juz-order-option.active {
   background: rgba(183, 144, 46, 0.2);
   box-shadow: 0 0 0 1px var(--color-secondary);
 }
+
+/* -------- Dedicated Full-Screen Live Exam Page (live-exam.html) -------- */
+.live-exam-body {
+  padding-bottom: 16px;
+}
+
+.live-exam-header {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  gap: 8px;
+}
+
+.live-header-center {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.live-header-student {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-header-badges {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+}
+
+.live-header-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-header-progress {
+  background: rgba(183, 144, 46, 0.9);
+  color: #0C2D54;
+}
+
+.live-exam-main {
+  padding-bottom: 24px;
+}
+
+.live-passage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.live-count-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.live-count-select {
+  width: auto;
+  min-width: 58px;
+  padding: 4px 24px 4px 8px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.live-mini-btn {
+  padding: 5px 10px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.live-exam-viewer-full {
+  margin-bottom: 10px;
+}
+
+.live-start-badge {
+  font-weight: 900;
+  color: var(--color-primary);
+  font-size: 0.84rem;
+}
+
+html.dark .live-start-badge {
+  color: #F3D98B;
+}
+
+.live-sub-meta {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.live-mushaf-halfpage {
+  max-height: 46vh;
+  min-height: 185px;
+  font-size: clamp(1.38rem, 4.8vw, 1.62rem);
+  line-height: 2.15;
+}
+
+.live-passage-loading {
+  text-align: center;
+  padding: 32px 12px;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.live-passage-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.live-nav-btn {
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  flex: 1;
+}
+
+.live-more-lines-btn {
+  padding: 7px 10px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  border-color: rgba(183, 144, 46, 0.45);
+  color: var(--color-primary);
+  flex: 1.15;
+}
+
+html.dark .live-more-lines-btn {
+  color: #F3D98B;
+}
+
+.live-tab-dot {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 0.66rem;
+  font-weight: 900;
+}
+
+.live-undo-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.live-undo-btn {
+  flex: 1;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  font-weight: 900;
+  border: 1.5px solid rgba(183, 144, 46, 0.55);
+  background: rgba(183, 144, 46, 0.12);
+  color: var(--text-main);
+  text-align: center;
+}
+
+.live-undo-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.live-reset-all-btn {
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.post-exam-summary-box {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1.5px solid rgba(183, 144, 46, 0.45);
+  margin: 10px 0 14px;
+}
+
+.post-exam-share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.post-exam-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0.72rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+}

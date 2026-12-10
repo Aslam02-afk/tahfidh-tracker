@@ -336,6 +336,8 @@
           aya_no: Number(v.aya_no),
           jozz: Number(v.jozz) || 1,
           page: Number(v.page) || 1,
+          line_start: v.line_start != null ? Number(v.line_start) : null,
+          line_end: v.line_end != null ? Number(v.line_end) : null,
           sura_name_ar: v.sura_name_ar || '',
           sura_name_en: v.sura_name_en || '',
           aya_text: v.aya_text
@@ -394,15 +396,153 @@
     });
   }
 
+  const MISTAKE_META = {
+    forgotAyah:   { category: 'hifdh',   points: DEDUCTIONS.forgotAyah,   en: 'Forgot Ayah',   ar: 'نسيان آية' },
+    promptNeeded: { category: 'hifdh',   points: DEDUCTIONS.promptNeeded, en: 'Prompt Needed', ar: 'فتح / تلقين' },
+    wordMistake:  { category: 'hifdh',   points: DEDUCTIONS.wordMistake,  en: 'Word Mistake',  ar: 'خطأ كلمة' },
+    tajweedMajor: { category: 'tajweed', points: DEDUCTIONS.tajweedMajor, en: 'Tajweed -2',    ar: 'تجويد جلي' },
+    tajweedMinor: { category: 'tajweed', points: DEDUCTIONS.tajweedMinor, en: 'Tajweed -1',    ar: 'تجويد خفي' },
+    fluencyMajor: { category: 'fluency', points: DEDUCTIONS.fluencyMajor, en: 'Hesitation',    ar: 'تردد كبير' },
+    fluencyMinor: { category: 'fluency', points: DEDUCTIONS.fluencyMinor, en: 'Slight Pause',  ar: 'تردد خفيف' }
+  };
+
   /**
-   * Picks N evenly-spread random starting Ayat + following verses inside the selected scope.
+   * Pushes a deduction (or stepper adjustment) onto deductionHistory[] and updates mistakes in place.
    */
-  function pickExamPassages(allVerses, scopeOpts, count, followCount) {
+  function applyDeductionAction(mistakes, history, action) {
+    if (!mistakes || !Array.isArray(history) || !action) return null;
+    const isAdj = Boolean(action.isAdj);
+    const id = 'dh_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+
+    if (isAdj) {
+      const key = action.key;
+      const delta = Number(action.delta) || 0;
+      if (!key || !delta) return null;
+      const entry = {
+        id: id,
+        isAdj: true,
+        key: key,
+        category: action.category || key.replace('Adj', ''),
+        label: action.label || (delta > 0 ? '+' + delta : String(delta)),
+        labelEn: action.labelEn || action.label || (delta > 0 ? '+' + delta : String(delta)),
+        labelAr: action.labelAr || action.label || (delta > 0 ? '+' + delta : String(delta)),
+        points: Math.abs(delta),
+        delta: delta,
+        questionIndex: Number.isFinite(Number(action.questionIndex)) ? Number(action.questionIndex) : 0
+      };
+      mistakes[key] = roundHalf((Number(mistakes[key]) || 0) + delta);
+      history.push(entry);
+      return entry;
+    }
+
+    const key = action.key;
+    const meta = MISTAKE_META[key];
+    if (!meta) return null;
+    const entry = {
+      id: id,
+      isAdj: false,
+      key: key,
+      category: meta.category,
+      label: action.label || meta.en,
+      labelEn: meta.en,
+      labelAr: meta.ar,
+      points: meta.points,
+      delta: -meta.points,
+      questionIndex: Number.isFinite(Number(action.questionIndex)) ? Number(action.questionIndex) : 0
+    };
+    mistakes[key] = (Number(mistakes[key]) || 0) + 1;
+    history.push(entry);
+    return entry;
+  }
+
+  /**
+   * Pops the most recent action from deductionHistory[] and restores the deducted points.
+   */
+  function undoLastDeduction(mistakes, history) {
+    if (!mistakes || !Array.isArray(history) || !history.length) return null;
+    const last = history.pop();
+    if (!last) return null;
+    if (last.isAdj) {
+      mistakes[last.key] = roundHalf((Number(mistakes[last.key]) || 0) - (Number(last.delta) || 0));
+    } else {
+      mistakes[last.key] = Math.max(0, (Number(mistakes[last.key]) || 0) - 1);
+    }
+    return last;
+  }
+
+  /**
+   * Slices consecutive verses from allVerses starting at startGlobalIdx spanning ~targetLines
+   * (default 8 Mushaf lines — roughly half of a 15-line Madinah Mushaf page).
+   * Uses line_start / line_end metadata when present, with character-length line estimation fallback.
+   */
+  function slicePassageByLines(allVerses, startGlobalIdx, targetLines) {
+    if (!Array.isArray(allVerses) || !allVerses.length) {
+      return { verses: [], endGlobalIdx: startGlobalIdx, lineCount: 0, hasMore: false };
+    }
+    const startIdx = Math.max(0, Math.min(allVerses.length - 1, Number(startGlobalIdx) || 0));
+    const desired = Math.max(2, Math.min(30, Number(targetLines) || 8));
+    const maxVerses = Math.min(allVerses.length - startIdx, Math.max(12, desired * 5));
+
+    const first = allVerses[startIdx];
+    const hasLineMeta = Number.isFinite(first.line_start) && Number.isFinite(first.line_end) && Number.isFinite(first.page);
+    const startAbsLine = hasLineMeta ? ((first.page - 1) * 15 + first.line_start) : 0;
+
+    const picked = [first];
+    let currentLines = hasLineMeta
+      ? Math.max(1, ((first.page - 1) * 15 + first.line_end) - startAbsLine + 1)
+      : Math.max(0.6, String(first.aya_text || '').length / 46);
+
+    let cursor = startIdx + 1;
+    while (cursor < allVerses.length && picked.length < maxVerses) {
+      if (currentLines >= desired) break;
+      const v = allVerses[cursor];
+      const vHasMeta = hasLineMeta && Number.isFinite(v.line_start) && Number.isFinite(v.line_end) && Number.isFinite(v.page);
+      let nextLines;
+      if (vHasMeta) {
+        const endAbs = (v.page - 1) * 15 + v.line_end;
+        nextLines = Math.max(currentLines, endAbs - startAbsLine + 1);
+      } else {
+        nextLines = currentLines + Math.max(0.55, String(v.aya_text || '').length / 46);
+      }
+      // If we already hit >= 7 lines (half page) and adding the next very long ayah would overshoot heavily, stop cleanly
+      if (currentLines >= Math.max(6, desired - 1) && nextLines > desired + 2.5) {
+        break;
+      }
+      picked.push(v);
+      currentLines = nextLines;
+      cursor++;
+    }
+
+    const endGlobalIdx = startIdx + picked.length - 1;
+    return {
+      verses: picked,
+      endGlobalIdx: endGlobalIdx,
+      lineCount: Math.max(1, Math.round(currentLines)),
+      hasMore: endGlobalIdx < allVerses.length - 1
+    };
+  }
+
+  function extendPassageLines(allVerses, passage, extraLines) {
+    if (!Array.isArray(allVerses) || !passage) return passage;
+    const curTarget = (Number(passage.targetLines) || Number(passage.lineCount) || 8) + (Number(extraLines) || 4);
+    const sliced = slicePassageByLines(allVerses, passage.startGlobalIdx, curTarget);
+    passage.verses = sliced.verses;
+    passage.endGlobalIdx = sliced.endGlobalIdx;
+    passage.lineCount = sliced.lineCount;
+    passage.targetLines = curTarget;
+    passage.hasMore = sliced.hasMore;
+    return passage;
+  }
+
+  /**
+   * Picks N evenly-spread random starting Ayat + ~7-8 Mushaf lines (~half a page) inside the selected scope.
+   */
+  function pickExamPassages(allVerses, scopeOpts, count, targetLines) {
     const pool = filterVersesByScope(allVerses, scopeOpts);
     if (!pool.length) return [];
 
     const totalPassages = Math.max(1, Math.min(10, Number(count) || 5));
-    const following = Math.max(2, Math.min(10, Number(followCount) || 5));
+    const linesPerQuestion = Math.max(4, Math.min(15, Number(targetLines) || 8));
     const segSize = Math.max(1, Math.floor(pool.length / totalPassages));
     const passages = [];
 
@@ -412,18 +552,23 @@
       const span = Math.max(1, segEnd - segStart);
       const pickPos = segStart + Math.floor(Math.random() * span);
       const startVerse = pool[pickPos];
-      const globalIdx  = startVerse.idx;
-      const slice = allVerses.slice(globalIdx, Math.min(allVerses.length, globalIdx + following + 1));
+      const globalIdx  = Number.isFinite(startVerse.idx) ? startVerse.idx : allVerses.indexOf(startVerse);
+      const sliced = slicePassageByLines(allVerses, globalIdx, linesPerQuestion);
 
       passages.push({
         number: i + 1,
+        startGlobalIdx: globalIdx,
+        endGlobalIdx: sliced.endGlobalIdx,
+        targetLines: linesPerQuestion,
+        lineCount: sliced.lineCount,
+        hasMore: sliced.hasMore,
         startSurahAr: startVerse.sura_name_ar,
         startSurahEn: startVerse.sura_name_en,
         startSurahNo: startVerse.sura_no,
         startAyahNo:  startVerse.aya_no,
         juz:          startVerse.jozz,
         page:         startVerse.page,
-        verses:       slice
+        verses:       sliced.verses
       });
     }
     return passages;
@@ -760,6 +905,7 @@
     MAX_TAJWEED: MAX_TAJWEED,
     MAX_FLUENCY: MAX_FLUENCY,
     DEDUCTIONS: DEDUCTIONS,
+    MISTAKE_META: MISTAKE_META,
     JUZ_NAMES: JUZ_NAMES,
     toMushafJuz: toMushafJuz,
     toDisplayJuz: toDisplayJuz,
@@ -771,9 +917,13 @@
     formatGradeBadgeText: formatGradeBadgeText,
     createEmptyMistakes: createEmptyMistakes,
     calculateRubricScore: calculateRubricScore,
+    applyDeductionAction: applyDeductionAction,
+    undoLastDeduction: undoLastDeduction,
     formatScopeLabel: formatScopeLabel,
     loadOfflineQuran: loadOfflineQuran,
     filterVersesByScope: filterVersesByScope,
+    slicePassageByLines: slicePassageByLines,
+    extendPassageLines: extendPassageLines,
     pickExamPassages: pickExamPassages,
     openLiveExamModal: openLiveExamModal
   };

@@ -52,10 +52,16 @@
     document.body.dataset.activeTab = initialTab;
   }
 
+  const FULLSCREEN_NO_NAV_PAGES = new Set(['live-exam.html']);
+  const currentFile = (window.location.pathname || '').split('/').pop().toLowerCase();
+
   // ── Mount single unified bottom nav bar ──────────────────────────────────
   function mountBottomNav() {
     // Remove any stray/legacy nav elements so there is strictly one instance
     document.querySelectorAll('.bottom-nav').forEach(el => el.remove());
+    if (FULLSCREEN_NO_NAV_PAGES.has(currentFile)) {
+      return null;
+    }
 
     const nav = document.createElement('nav');
     nav.className = 'bottom-nav';
