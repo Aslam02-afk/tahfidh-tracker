@@ -191,4 +191,22 @@ test('Quran reader O(1) index builds all 604 pages and 114 Surahs and Tahfidh/Mu
   assert.equal(idx.pagesByNumber.size, 604);
   assert.equal(idx.surahsByNumber.size, 114);
   assert.equal(idx.surahsByNumber.get(2).verses.length, 286);
+
+  // Verify highlightArabicMatch wraps full space-delimited Arabic words (never splits mid-word)
+  qCtx.escapeHtml = (s) => String(s);
+  const hlSingle = qCtx.highlightArabicMatch('بسم الله الرحمن الرحيم', 'رحم');
+  assert.equal(hlSingle, 'بسم الله <mark class="quran-search-hl">الرحمن</mark> الرحيم');
+  const hlBoth = qCtx.highlightArabicMatch('بسم الله الرحمن الرحيم', 'رح');
+  assert.equal(hlBoth, 'بسم الله <mark class="quran-search-hl">الرحمن</mark> <mark class="quran-search-hl">الرحيم</mark>');
+
+  // Verify full OpenType shaping CSS and zero .normalize() on Quran text scripts
+  const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
+  const styleCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const expectedFeatures = 'font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;';
+  assert.ok(quranCss.includes(expectedFeatures), 'css/quran.css must enable full OpenType Arabic shaping');
+  assert.ok(styleCss.includes(expectedFeatures), 'css/style.css must enable full OpenType Arabic shaping');
+  for (const jf of ['js/quran.js', 'js/exam.js', 'js/live-exam.js']) {
+    const src = fs.readFileSync(path.join(ROOT, jf), 'utf8');
+    assert.doesNotMatch(src, /\.normalize\s*\(/, `${jf} must never normalize raw KFGQPC aya_text`);
+  }
 });

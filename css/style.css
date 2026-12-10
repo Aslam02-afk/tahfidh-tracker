@@ -174,14 +174,21 @@ html[dir="ltr"] body {
   line-height: 1.5;
 }
 
-/* Strictly preserve HafsSmart exclusively for Quran Ayat */
+/* Strictly preserve HafsSmart & full OpenType Arabic shaping exclusively for Quran Ayat */
 .quran-text,
 .ayah-text,
 .mushaf-line,
 .basmalah,
 .ayah-marker,
-.live-mushaf-text {
+.live-mushaf-text,
+#mushafPage .mushaf-line,
+#mushafPaneNext .mushaf-line,
+#mushafPanePrev .mushaf-line {
   font-family: 'HafsSmart', 'KFGQPC Hafs', serif !important;
+  font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;
+  font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
+  letter-spacing: 0 !important;
+  text-rendering: optimizeLegibility;
 }
 
 /* -------- Main tab stage & smooth view transitions -------- */
@@ -1009,6 +1016,10 @@ body, .card, .app-header, .tt-modal-box, .rate-card, .form-input, .form-select, 
 
 .ayah-text {
   font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
+  font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;
+  font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
+  letter-spacing: 0 !important;
+  text-rendering: optimizeLegibility;
   font-size: 1.5rem;
   line-height: 2.4;
   text-align: justify;
@@ -2024,6 +2035,10 @@ html.dark .live-exam-viewer {
 
 .live-mushaf-text {
   font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
+  font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;
+  font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
+  letter-spacing: 0 !important;
+  text-rendering: optimizeLegibility;
   font-size: 1.48rem;
   line-height: 2.05;
   text-align: justify;

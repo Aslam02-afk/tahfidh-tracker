@@ -1132,23 +1132,38 @@ function highlightArabicMatch(originalText, normQuery) {
     map.pop();
   }
 
-  const ranges = [];
+  const rawRanges = [];
   let pos = 0;
   const qLen = normQuery.length;
   while (pos <= norm.length - qLen) {
     const idx = norm.indexOf(normQuery, pos);
     if (idx === -1) break;
-    const srcStart = map[idx];
+    let srcStart = map[idx];
     let srcEnd = map[idx + qLen - 1] + 1;
-    // Include any trailing diacritics attached to the last matched letter
-    while (srcEnd < src.length && /[\u064B-\u065F\u0670\u06D6-\u06ED]/.test(src[srcEnd])) {
+    // Expand to full space-delimited Arabic word boundaries so <mark> never splits
+    // inside a word or between a consonant and its combining diacritics
+    while (srcStart > 0 && !/\s/.test(src[srcStart - 1])) {
+      srcStart--;
+    }
+    while (srcEnd < src.length && !/\s/.test(src[srcEnd])) {
       srcEnd++;
     }
-    ranges.push([srcStart, srcEnd]);
+    rawRanges.push([srcStart, srcEnd]);
     pos = idx + qLen;
   }
 
-  if (!ranges.length) return escapeHtml(src);
+  if (!rawRanges.length) return escapeHtml(src);
+
+  // Merge overlapping or adjacent word-expanded ranges cleanly
+  const ranges = [];
+  for (const [s, e] of rawRanges) {
+    const prev = ranges[ranges.length - 1];
+    if (prev && s <= prev[1]) {
+      if (e > prev[1]) prev[1] = e;
+    } else {
+      ranges.push([s, e]);
+    }
+  }
 
   let outHtml = '';
   let cursor = 0;

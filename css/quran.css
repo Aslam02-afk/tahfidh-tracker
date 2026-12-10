@@ -830,10 +830,13 @@ html.dark .surah-layer-name {
 .basmalah {
   text-align: center;
   font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
+  font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;
+  font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
+  letter-spacing: 0 !important;
+  text-rendering: optimizeLegibility;
   font-size: 1.18rem;
   color: var(--basmalah-color);
   margin: 2px 0 4px;
-  letter-spacing: 0;
   line-height: 1.65;
 }
 
@@ -857,8 +860,15 @@ html.dark .basmalah {
 
 .mushaf-line,
 .quran-text,
-.ayah-text {
+.ayah-text,
+#mushafPage .mushaf-lines,
+#mushafPaneNext .mushaf-lines,
+#mushafPanePrev .mushaf-lines {
   font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
+  font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;
+  font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
+  letter-spacing: 0 !important;
+  text-rendering: optimizeLegibility;
 }
 
 .mushaf-line {
@@ -875,7 +885,10 @@ html.dark .basmalah {
   margin: 0;
   padding: 0;
   word-spacing: -0.06em;
-  font-feature-settings: "kern" 1, "liga" 1;
+  letter-spacing: 0 !important;
+  font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;
+  font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
+  text-rendering: optimizeLegibility;
 }
 
 .mushaf-line.full-justify {
@@ -904,6 +917,10 @@ html.dark .basmalah {
   display: inline;
   color: var(--ayah-marker);
   font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
+  font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;
+  font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
+  letter-spacing: 0 !important;
+  text-rendering: optimizeLegibility;
   font-size: 1.02em;
   vertical-align: baseline;
   margin: 0 2px;
