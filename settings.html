@@ -60,6 +60,30 @@
     </div>
   </section>
 
+  <!-- App Lock (Optional 4-Digit PIN) -->
+  <section class="card" id="appLockCard">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+      <img src="icons/shield-check icon.svg" style="width:20px; height:20px;" alt="">
+      <div style="font-weight:900; font-size:1rem;" data-i18n="pinLockSection">قفل التطبيق (رمز PIN)</div>
+    </div>
+    <div class="tt-pin-toggle-row">
+      <div style="flex:1;">
+        <div style="font-weight:800; font-size:0.9rem;" data-i18n="pinLockTitle">تفعيل قفل برمز PIN (4 أرقام)</div>
+        <div id="pinLockStatus" style="font-size:0.76rem; color:var(--text-muted); margin-top:2px;" data-i18n="pinLockDesc">
+          حماية بيانات الحلقات والطلاب برمز سري مشفّر على هذا الجهاز
+        </div>
+      </div>
+      <label class="tt-pin-switch" aria-label="Toggle 4-Digit PIN Lock">
+        <input type="checkbox" id="pinLockToggle" />
+        <span class="tt-pin-slider"></span>
+      </label>
+    </div>
+    <div id="pinLockActions" style="display:none; gap:8px; margin-top:10px;">
+      <button type="button" id="changePinBtn" class="btn btn-secondary" style="flex:1;" data-i18n="changePinBtn">تغيير الرمز</button>
+      <button type="button" id="lockNowBtn" class="btn btn-primary" style="flex:1;" data-i18n="lockNowBtn">قفل الآن</button>
+    </div>
+  </section>
+
   <!-- Backup & Restore -->
   <section class="card">
     <div style="font-weight:900; font-size:1rem; margin-bottom:12px;" data-i18n="backupSection">النسخ الاحتياطي</div>
@@ -213,9 +237,36 @@
   </div>
 </div>
 
+<!-- PIN Setup / Verify Modal -->
+<div class="tt-modal" id="pinSetupModal" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
+  <div class="tt-modal-box" style="max-width:360px;">
+    <div class="tt-modal-header">
+      <div class="tt-modal-title" id="pinModalTitle">إعداد رمز PIN</div>
+      <button class="tt-icon-btn" id="pinModalCloseBtn" type="button" aria-label="Close">✕</button>
+    </div>
+    <div id="pinCurrentWrap" class="form-group" style="display:none;">
+      <label class="form-label" for="pinCurrentInput" id="pinCurrentLabel">الرمز الحالي (4 أرقام)</label>
+      <input id="pinCurrentInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" class="form-input tt-pin-input" placeholder="••••" />
+    </div>
+    <div id="pinNewWrap" class="form-group">
+      <label class="form-label" for="pinNewInput" id="pinNewLabel">رمز PIN الجديد (4 أرقام)</label>
+      <input id="pinNewInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" class="form-input tt-pin-input" placeholder="••••" />
+    </div>
+    <div id="pinConfirmWrap" class="form-group">
+      <label class="form-label" for="pinConfirmInput" id="pinConfirmLabel">تأكيد رمز PIN</label>
+      <input id="pinConfirmInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" class="form-input tt-pin-input" placeholder="••••" />
+    </div>
+    <div class="tt-actions">
+      <button class="btn btn-secondary" id="pinModalCancelBtn" type="button" data-i18n="cancel">إلغاء</button>
+      <button class="btn btn-primary" id="pinModalSaveBtn" type="button" data-i18n="ok">حسنًا</button>
+    </div>
+  </div>
+</div>
+
 </div>
 </div>
 
+<script src="js/photo-store.js"></script>
 <script src="js/db.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/ui.js"></script>

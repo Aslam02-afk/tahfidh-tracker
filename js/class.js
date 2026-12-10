@@ -111,11 +111,15 @@
       const studentIconSrc = isFemale
         ? 'icons/female teacher icon.svg' : 'icons/male teacher icon.svg';
       const validPhoto = safePhotoUrl(s.studentPhoto);
+      const isIdbPhoto = typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(s.studentPhoto);
       const studentImgSrc = validPhoto || studentIconSrc;
       const avatarBorder = isFemale ? '#FF5C77' : 'var(--color-secondary)';
-      const studentImgStyle = validPhoto
-        ? `width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid ${avatarBorder}; flex-shrink:0; cursor:pointer;`
-        : `width:44px; height:44px; border-radius:50%; border:2px solid ${avatarBorder}; padding:8px; background:var(--bg); flex-shrink:0; cursor:pointer;`;
+      const loadedImgStyle = `width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid ${avatarBorder}; flex-shrink:0; cursor:pointer;`;
+      const fallbackImgStyle = `width:44px; height:44px; border-radius:50%; border:2px solid ${avatarBorder}; padding:8px; background:var(--bg); flex-shrink:0; cursor:pointer;`;
+      const studentImgStyle = validPhoto ? loadedImgStyle : fallbackImgStyle;
+      const photoRefAttr = isIdbPhoto && !validPhoto
+        ? ` data-photo-ref="${escapeHtml(s.studentPhoto)}" data-photo-style-loaded="${escapeHtml(loadedImgStyle)}"`
+        : '';
       const safeStudentId = escapeHtml(s.id);
       const encClassId = encodeURIComponent(classId || '');
       const encStudentId = encodeURIComponent(s.id || '');
@@ -165,7 +169,7 @@
       return `
         <article class="card" style="cursor:pointer; position:relative;" data-action="open-student" data-student-id="${safeStudentId}">
           <div style="display:flex; align-items:center; gap:12px;">
-            <img src="${studentImgSrc}" alt="" style="${studentImgStyle}">
+            <img src="${studentImgSrc}" alt="" style="${studentImgStyle}"${photoRefAttr}>
             <div style="flex:1;">
               <div style="font-size:1.05rem; font-weight:900; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 ${escapeHtml(s.name)}
@@ -197,6 +201,9 @@
           </div>
         </article>`;
     }).join('');
+    if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore) {
+      TahfidhPhotoStore.hydrateDomImages(container);
+    }
   }
 
   window.toggleStar = function(id) {

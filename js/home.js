@@ -65,9 +65,15 @@ function renderClasses() {
     const isTeacherFemale = h.teacherGender === 'female';
     const teacherBorder = isTeacherFemale ? '#FF5C77' : 'var(--color-secondary)';
     const validPhoto = safePhotoUrl(h.teacherPhoto);
+    const isIdbPhoto = typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(h.teacherPhoto);
+    const loadedTeacherStyle = `width:52px; height:52px; border-radius:50%; object-fit:cover; border:2px solid ${teacherBorder}; flex-shrink:0;`;
+    const fallbackTeacherStyle = `width:52px; height:52px; border-radius:50%; border:2px solid ${teacherBorder}; padding:10px; background:var(--card-bg); flex-shrink:0;`;
+    const photoRefAttr = isIdbPhoto && !validPhoto
+      ? ` data-photo-ref="${escapeHtml(h.teacherPhoto)}" data-photo-style-loaded="${escapeHtml(loadedTeacherStyle)}"`
+      : '';
     const teacherImgHtml = validPhoto
-      ? `<img src="${validPhoto}" alt="" style="width:52px; height:52px; border-radius:50%; object-fit:cover; border:2px solid ${teacherBorder}; flex-shrink:0;">`
-      : `<img src="icons/${genderIcon}.svg" alt="" style="width:52px; height:52px; border-radius:50%; border:2px solid ${teacherBorder}; padding:10px; background:var(--card-bg); flex-shrink:0;">`;
+      ? `<img src="${validPhoto}" alt="" style="${loadedTeacherStyle}">`
+      : `<img src="icons/${genderIcon}.svg" alt="" style="${fallbackTeacherStyle}"${photoRefAttr}>`;
     const safeId = escapeHtml(h.id);
 
     return `
@@ -108,6 +114,9 @@ function renderClasses() {
         </div>
       </article>`;
   }).join('');
+  if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore) {
+    TahfidhPhotoStore.hydrateDomImages(container);
+  }
 }
 
 async function confirmDeleteClass(id, name) {

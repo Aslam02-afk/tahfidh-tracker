@@ -101,6 +101,15 @@
         studentPhotoBase64 = safePhotoUrl(s.studentPhoto);
         qs('studentPhotoPreview').src = studentPhotoBase64;
         qs('studentPhotoClearBtn').style.display = 'block';
+      } else if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(s.studentPhoto)) {
+        qs('studentPhotoPreview').src = genderIconSrc(s.gender || "ذكر");
+        TahfidhPhotoStore.getPhoto(s.studentPhoto).then(function(url) {
+          if (url && !studentPhotoBase64) {
+            studentPhotoBase64 = url;
+            qs('studentPhotoPreview').src = url;
+            qs('studentPhotoClearBtn').style.display = 'block';
+          }
+        });
       } else {
         qs('studentPhotoPreview').src = genderIconSrc(s.gender || "ذكر");
       }

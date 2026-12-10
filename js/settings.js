@@ -303,8 +303,152 @@ window.onSettingsTabActive = function(hash) {
   if (typeof initTheme === 'function') initTheme();
   syncRateUIText();
   syncThankYouText();
+  if (typeof syncPinLockUI === 'function') syncPinLockUI();
   if (hash) handleSettingsHash(hash);
 };
+
+/* =========================
+   Optional 4-Digit App PIN Lock
+   ========================= */
+var _pinModalMode = 'enable'; // 'enable' | 'change' | 'disable'
+
+function syncPinLockUI() {
+  if (!window.TahfidhPinLock) return;
+  const enabled = window.TahfidhPinLock.isEnabled();
+  const toggle  = qs('pinLockToggle');
+  const actions = qs('pinLockActions');
+  const status  = qs('pinLockStatus');
+  if (toggle)  toggle.checked = enabled;
+  if (actions) actions.style.display = enabled ? 'flex' : 'none';
+  if (status) {
+    status.textContent = enabled ? t('pinLockEnabledStatus') : t('pinLockDisabledStatus');
+  }
+}
+
+function openPinSetupModal(mode) {
+  _pinModalMode = mode || 'enable';
+  const isAr = getLang() !== 'en';
+  const modal = qs('pinSetupModal');
+  if (!modal) return;
+
+  const titleEl = qs('pinModalTitle');
+  const curWrap = qs('pinCurrentWrap');
+  const newWrap = qs('pinNewWrap');
+  const cfmWrap = qs('pinConfirmWrap');
+
+  if (qs('pinCurrentInput')) qs('pinCurrentInput').value = '';
+  if (qs('pinNewInput'))     qs('pinNewInput').value = '';
+  if (qs('pinConfirmInput')) qs('pinConfirmInput').value = '';
+
+  if (qs('pinCurrentLabel')) qs('pinCurrentLabel').textContent = isAr ? 'الرمز الحالي (4 أرقام)' : 'Current PIN (4 digits)';
+  if (qs('pinNewLabel'))     qs('pinNewLabel').textContent     = isAr ? 'رمز PIN الجديد (4 أرقام)' : 'New PIN (4 digits)';
+  if (qs('pinConfirmLabel')) qs('pinConfirmLabel').textContent = isAr ? 'تأكيد رمز PIN' : 'Confirm PIN';
+
+  if (_pinModalMode === 'disable') {
+    if (titleEl) titleEl.textContent = isAr ? 'إيقاف قفل التطبيق' : 'Disable App Lock';
+    if (curWrap) curWrap.style.display = 'block';
+    if (newWrap) newWrap.style.display = 'none';
+    if (cfmWrap) cfmWrap.style.display = 'none';
+  } else if (_pinModalMode === 'change') {
+    if (titleEl) titleEl.textContent = isAr ? 'تغيير رمز PIN' : 'Change PIN';
+    if (curWrap) curWrap.style.display = 'block';
+    if (newWrap) newWrap.style.display = 'block';
+    if (cfmWrap) cfmWrap.style.display = 'block';
+  } else {
+    if (titleEl) titleEl.textContent = isAr ? 'إعداد رمز PIN (4 أرقام)' : 'Set 4-Digit PIN';
+    if (curWrap) curWrap.style.display = 'none';
+    if (newWrap) newWrap.style.display = 'block';
+    if (cfmWrap) cfmWrap.style.display = 'block';
+  }
+
+  modal.classList.add('show');
+  setTimeout(function() {
+    const firstInput = (_pinModalMode === 'enable') ? qs('pinNewInput') : qs('pinCurrentInput');
+    if (firstInput) firstInput.focus();
+  }, 40);
+}
+
+function closePinSetupModal() {
+  qs('pinSetupModal')?.classList.remove('show');
+  syncPinLockUI();
+}
+
+async function submitPinModal() {
+  if (!window.TahfidhPinLock) return;
+  const isAr = getLang() !== 'en';
+  const curPin = (qs('pinCurrentInput')?.value || '').trim();
+  const newPin = (qs('pinNewInput')?.value || '').trim();
+  const cfmPin = (qs('pinConfirmInput')?.value || '').trim();
+
+  if (_pinModalMode === 'disable') {
+    const res = await window.TahfidhPinLock.disablePin(curPin);
+    if (!res.ok) {
+      showToast(isAr ? 'رمز PIN الحالي غير صحيح' : 'Current PIN is incorrect', 'error');
+      return;
+    }
+    closePinSetupModal();
+    showToast(isAr ? 'تم إيقاف قفل التطبيق' : 'App lock disabled', 'ok');
+    return;
+  }
+
+  if (_pinModalMode === 'change') {
+    const validCur = await window.TahfidhPinLock.verifyPin(curPin);
+    if (!validCur) {
+      showToast(isAr ? 'رمز PIN الحالي غير صحيح' : 'Current PIN is incorrect', 'error');
+      return;
+    }
+  }
+
+  if (!window.TahfidhPinLock.isValidPinFormat(newPin)) {
+    showToast(isAr ? 'يرجى إدخال 4 أرقام فقط' : 'Please enter exactly 4 digits', 'warn');
+    return;
+  }
+  if (newPin !== cfmPin) {
+    showToast(isAr ? 'الرمزان غير متطابقين' : 'PINs do not match', 'warn');
+    return;
+  }
+
+  const saveRes = await window.TahfidhPinLock.setPin(newPin);
+  if (!saveRes.ok) {
+    showToast(saveRes.error || (isAr ? 'تعذّر حفظ رمز PIN' : 'Could not save PIN'), 'error');
+    return;
+  }
+  closePinSetupModal();
+  showToast(
+    _pinModalMode === 'change'
+      ? (isAr ? '✅ تم تحديث رمز PIN بنجاح' : '✅ PIN updated successfully')
+      : (isAr ? '✅ تم تفعيل قفل التطبيق بنجاح' : '✅ App PIN lock enabled'),
+    'ok'
+  );
+}
+
+(function initPinLockSettings() {
+  syncPinLockUI();
+
+  qs('pinLockToggle')?.addEventListener('change', function() {
+    if (!window.TahfidhPinLock) return;
+    if (this.checked) {
+      openPinSetupModal('enable');
+    } else {
+      openPinSetupModal('disable');
+    }
+  });
+
+  qs('changePinBtn')?.addEventListener('click', function() {
+    openPinSetupModal('change');
+  });
+
+  qs('lockNowBtn')?.addEventListener('click', function() {
+    if (window.TahfidhPinLock) window.TahfidhPinLock.lockNow();
+  });
+
+  qs('pinModalCloseBtn')?.addEventListener('click', closePinSetupModal);
+  qs('pinModalCancelBtn')?.addEventListener('click', closePinSetupModal);
+  qs('pinModalSaveBtn')?.addEventListener('click', submitPinModal);
+  qs('pinSetupModal')?.addEventListener('click', function(e) {
+    if (e.target === qs('pinSetupModal')) closePinSetupModal();
+  });
+})();
 
 // Handle direct navigation to settings.html#rate
 handleSettingsHash(window.location.hash);

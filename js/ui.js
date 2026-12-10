@@ -16,9 +16,13 @@ function escapeHtml(val) {
 function safePhotoUrl(url) {
   if (typeof url !== 'string') return '';
   const trimmed = url.trim();
-  return /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)
-    ? trimmed
-    : '';
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(trimmed)) {
+    return TahfidhPhotoStore.getPhotoSync(trimmed) || '';
+  }
+  return '';
 }
 
 function compressImageFile(file, maxSize, quality) {
@@ -911,6 +915,7 @@ function surahSearchInput(id, selected) {
     if (!topModal) return;
 
     if (e.key === 'Escape') {
+      if (topModal.id === 'ttPinLockOverlay') return;
       e.preventDefault();
       if (topModal.id === 'ttConfirmModal' && typeof topModal._closeWith === 'function') {
         topModal._closeWith(false);
@@ -984,3 +989,314 @@ function surahSearchInput(id, selected) {
   window.showToast = showToast;
   window.showConfirm = showConfirm;
 })();
+
+// ===== Optional 4-Digit App PIN Lock (Salted SHA-256 via Web Crypto) =====
+(function setupAppPinLock(globalScope) {
+  const PIN_STORAGE_KEY  = 'tahfidh_app_pin_v1';
+  const PIN_SESSION_KEY  = 'tahfidh_app_pin_unlocked_v1';
+  const PIN_LOCKOUT_KEY  = 'tahfidh_app_pin_lockout_v1';
+  const MAX_FAILED_TRIES = 5;
+  const LOCKOUT_MS       = 30 * 1000;
+
+  function isValidPinFormat(pin) {
+    return typeof pin === 'string' && /^\d{4}$/.test(pin);
+  }
+
+  function bytesToHex(bytes) {
+    return Array.from(bytes, function (b) {
+      return b.toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  function constantTimeEqual(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string' || !a || !b || a.length !== b.length) {
+      return false;
+    }
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) {
+      diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    }
+    return diff === 0;
+  }
+
+  function generateSalt() {
+    const bytes = new Uint8Array(16);
+    if (globalScope.crypto && typeof globalScope.crypto.getRandomValues === 'function') {
+      globalScope.crypto.getRandomValues(bytes);
+      return bytesToHex(bytes);
+    }
+    throw new Error('Secure random generator unavailable');
+  }
+
+  async function hashPin(pin, salt) {
+    if (!isValidPinFormat(pin)) {
+      throw new Error('PIN must be exactly 4 digits');
+    }
+    if (typeof salt !== 'string' || salt.length < 16) {
+      throw new Error('Valid salt is required');
+    }
+    const subtle = globalScope.crypto && globalScope.crypto.subtle;
+    if (!subtle || typeof subtle.digest !== 'function') {
+      throw new Error('Web Crypto SHA-256 is unavailable in this context (requires HTTPS or localhost)');
+    }
+    const encoded = new TextEncoder().encode(salt + ':' + pin);
+    const digestBuf = await subtle.digest('SHA-256', encoded);
+    return bytesToHex(new Uint8Array(digestBuf));
+  }
+
+  function loadStoredPinRecord() {
+    try {
+      const raw = localStorage.getItem(PIN_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.enabled === true && typeof parsed.salt === 'string' && typeof parsed.hash === 'string') {
+        return parsed;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function isEnabled() {
+    return Boolean(loadStoredPinRecord());
+  }
+
+  function isSessionUnlocked() {
+    try {
+      return sessionStorage.getItem(PIN_SESSION_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function markSessionUnlocked() {
+    try { sessionStorage.setItem(PIN_SESSION_KEY, '1'); } catch (_) {}
+  }
+
+  function clearSessionUnlocked() {
+    try { sessionStorage.removeItem(PIN_SESSION_KEY); } catch (_) {}
+  }
+
+  async function setPin(pin) {
+    if (!isValidPinFormat(pin)) {
+      return { ok: false, reason: 'invalid_format' };
+    }
+    try {
+      const salt = generateSalt();
+      const hash = await hashPin(pin, salt);
+      // Store ONLY salted SHA-256 hash — never plaintext PIN
+      localStorage.setItem(PIN_STORAGE_KEY, JSON.stringify({
+        enabled: true,
+        salt: salt,
+        hash: hash,
+        updatedAt: new Date().toISOString()
+      }));
+      markSessionUnlocked();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, reason: 'crypto_error', error: err && err.message ? err.message : String(err) };
+    }
+  }
+
+  async function verifyPin(pin) {
+    const rec = loadStoredPinRecord();
+    if (!rec) return true;
+    if (!isValidPinFormat(pin)) return false;
+    try {
+      const candidate = await hashPin(pin, rec.salt);
+      return constantTimeEqual(candidate, rec.hash);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function disablePin(currentPin) {
+    if (!isEnabled()) return { ok: true };
+    const valid = await verifyPin(currentPin);
+    if (!valid) return { ok: false, reason: 'wrong_pin' };
+    try {
+      localStorage.removeItem(PIN_STORAGE_KEY);
+      clearSessionUnlocked();
+      sessionStorage.removeItem(PIN_LOCKOUT_KEY);
+    } catch (_) {}
+    return { ok: true };
+  }
+
+  function getLockoutState() {
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem(PIN_LOCKOUT_KEY) || '{}');
+      return {
+        fails: Number(parsed.fails) || 0,
+        until: Number(parsed.until) || 0
+      };
+    } catch (_) {
+      return { fails: 0, until: 0 };
+    }
+  }
+
+  function saveLockoutState(st) {
+    try { sessionStorage.setItem(PIN_LOCKOUT_KEY, JSON.stringify(st)); } catch (_) {}
+  }
+
+  function showLockOverlay() {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (!isEnabled()) return;
+
+    let overlay = document.getElementById('ttPinLockOverlay');
+    if (overlay) {
+      overlay.classList.add('show');
+      return;
+    }
+
+    const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
+    overlay = document.createElement('div');
+    overlay.id = 'ttPinLockOverlay';
+    overlay.className = 'tt-pin-overlay show';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'ttPinLockTitle');
+    overlay.setAttribute('aria-describedby', 'ttPinLockHint');
+
+    overlay.innerHTML =
+      '<div class="tt-pin-card">' +
+        '<img src="assets_icons/appicon.svg" alt="" style="width:52px;height:52px;border-radius:14px;margin-bottom:10px;box-shadow:0 6px 18px rgba(0,0,0,0.28);">' +
+        '<h2 id="ttPinLockTitle" style="font-size:1.15rem;font-weight:900;margin-bottom:4px;">' +
+          (isAr ? 'قفل التطبيق' : 'App Locked') +
+        '</h2>' +
+        '<p id="ttPinLockHint" style="font-size:0.82rem;opacity:0.85;">' +
+          (isAr ? 'أدخل رمز PIN المكون من 4 أرقام للمتابعة' : 'Enter your 4-digit PIN to unlock') +
+        '</p>' +
+        '<div class="tt-pin-dots" id="ttPinDots" aria-live="polite">' +
+          '<span class="tt-pin-dot"></span><span class="tt-pin-dot"></span><span class="tt-pin-dot"></span><span class="tt-pin-dot"></span>' +
+        '</div>' +
+        '<div class="tt-pin-error" id="ttPinError" role="alert"></div>' +
+        '<div class="tt-pin-keypad" id="ttPinKeypad">' +
+          ['1','2','3','4','5','6','7','8','9'].map(function (d) {
+            return '<button type="button" class="tt-pin-key" data-pin-digit="' + d + '" aria-label="' + d + '">' + d + '</button>';
+          }).join('') +
+          '<button type="button" class="tt-pin-key tt-pin-key-muted" data-pin-action="clear" aria-label="' + (isAr ? 'مسح' : 'Clear') + '">' + (isAr ? 'مسح' : 'C') + '</button>' +
+          '<button type="button" class="tt-pin-key" data-pin-digit="0" aria-label="0">0</button>' +
+          '<button type="button" class="tt-pin-key tt-pin-key-muted" data-pin-action="back" aria-label="' + (isAr ? 'حذف رقم' : 'Backspace') + '">⌫</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(overlay);
+    document.body.style.overflow = 'hidden';
+
+    let buffer = '';
+    let verifying = false;
+    const dots = overlay.querySelectorAll('.tt-pin-dot');
+    const errEl = overlay.querySelector('#ttPinError');
+
+    function renderDots() {
+      dots.forEach(function (dot, idx) {
+        dot.classList.toggle('filled', idx < buffer.length);
+      });
+    }
+
+    async function handleDigit(digit) {
+      if (verifying) return;
+      const st = getLockoutState();
+      if (st.until && Date.now() < st.until) {
+        const secs = Math.ceil((st.until - Date.now()) / 1000);
+        errEl.textContent = isAr
+          ? 'حاول مرة أخرى بعد ' + secs + ' ثانية'
+          : 'Too many attempts. Try again in ' + secs + 's';
+        return;
+      }
+
+      if (buffer.length >= 4) return;
+      buffer += digit;
+      errEl.textContent = '';
+      renderDots();
+
+      if (buffer.length === 4) {
+        verifying = true;
+        const ok = await verifyPin(buffer);
+        verifying = false;
+        if (ok) {
+          saveLockoutState({ fails: 0, until: 0 });
+          markSessionUnlocked();
+          document.body.style.overflow = '';
+          overlay.removeEventListener('click', onPadClick);
+          document.removeEventListener('keydown', onKeyDown);
+          if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        } else {
+          const nextFails = (getLockoutState().fails || 0) + 1;
+          const until = nextFails >= MAX_FAILED_TRIES ? Date.now() + LOCKOUT_MS : 0;
+          saveLockoutState({ fails: nextFails >= MAX_FAILED_TRIES ? 0 : nextFails, until: until });
+          buffer = '';
+          renderDots();
+          errEl.textContent = until
+            ? (isAr ? 'محاولات خاطئة متعددة — انتظر 30 ثانية' : 'Too many wrong attempts — wait 30s')
+            : (isAr ? 'رمز PIN غير صحيح، حاول مجدداً' : 'Incorrect PIN, please try again');
+        }
+      }
+    }
+
+    function onPadClick(e) {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      if (btn.dataset.pinDigit) {
+        handleDigit(btn.dataset.pinDigit);
+      } else if (btn.dataset.pinAction === 'back') {
+        buffer = buffer.slice(0, -1);
+        renderDots();
+      } else if (btn.dataset.pinAction === 'clear') {
+        buffer = '';
+        errEl.textContent = '';
+        renderDots();
+      }
+    }
+
+    function onKeyDown(e) {
+      if (!document.getElementById('ttPinLockOverlay')) return;
+      if (/^\d$/.test(e.key)) {
+        e.preventDefault();
+        handleDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        buffer = buffer.slice(0, -1);
+        renderDots();
+      }
+    }
+
+    overlay.addEventListener('click', onPadClick);
+    document.addEventListener('keydown', onKeyDown);
+  }
+
+  function lockNow() {
+    if (!isEnabled()) return;
+    clearSessionUnlocked();
+    showLockOverlay();
+  }
+
+  function checkAndLockOnOpen() {
+    if (isEnabled() && !isSessionUnlocked()) {
+      showLockOverlay();
+    }
+  }
+
+  globalScope.TahfidhPinLock = {
+    PIN_STORAGE_KEY: PIN_STORAGE_KEY,
+    isValidPinFormat: isValidPinFormat,
+    generateSalt: generateSalt,
+    hashPin: hashPin,
+    isEnabled: isEnabled,
+    isSessionUnlocked: isSessionUnlocked,
+    setPin: setPin,
+    verifyPin: verifyPin,
+    disablePin: disablePin,
+    lockNow: lockNow,
+    checkAndLockOnOpen: checkAndLockOnOpen
+  };
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', checkAndLockOnOpen);
+    } else {
+      checkAndLockOnOpen();
+    }
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

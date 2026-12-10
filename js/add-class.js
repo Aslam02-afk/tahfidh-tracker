@@ -144,6 +144,14 @@
         teacherPhotoBase64 = safePhotoUrl(h.teacherPhoto);
         qs('teacherPhotoPreview').src = teacherPhotoBase64;
         qs('teacherPhotoClearBtn').style.display = 'block';
+      } else if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(h.teacherPhoto)) {
+        TahfidhPhotoStore.getPhoto(h.teacherPhoto).then(function(url) {
+          if (url && !teacherPhotoBase64) {
+            teacherPhotoBase64 = url;
+            qs('teacherPhotoPreview').src = url;
+            qs('teacherPhotoClearBtn').style.display = 'block';
+          }
+        });
       }
 
       // Load class days

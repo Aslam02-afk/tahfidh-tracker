@@ -1,8 +1,9 @@
 // js/db.js
-const DB_KEY        = "tahfidh_tracker_db";
-const DB_BACKUP_KEY = "tahfidh_tracker_db_backup";   // auto-backup copy
-const DB_BACKUP_TS  = "tahfidh_tracker_backup_ts";   // last backup timestamp
-const DB_REMIND_KEY = "tahfidh_tracker_remind_ts";   // last reminder timestamp
+const DB_KEY                 = "tahfidh_tracker_db";
+const DB_BACKUP_KEY          = "tahfidh_tracker_db_backup";   // auto-backup copy
+const DB_BACKUP_TS           = "tahfidh_tracker_backup_ts";   // last backup timestamp
+const DB_REMIND_KEY          = "tahfidh_tracker_remind_ts";   // last reminder timestamp
+const CURRENT_SCHEMA_VERSION = 1;
 
 function _isValidDbShape(parsed) {
   return !!(
@@ -17,8 +18,65 @@ function _isValidDbShape(parsed) {
   );
 }
 
+// ── Sequential Schema Migrations (never drops existing classes, students, records, or fees) ──
+const DB_MIGRATIONS = {
+  1: function migrateToV1(data) {
+    const halaqah = (Array.isArray(data.halaqah) ? data.halaqah : []).map(h => {
+      const next = Object.assign({}, h);
+      if (!Array.isArray(next.holidays)) next.holidays = [];
+      return next;
+    });
+    const students = (Array.isArray(data.students) ? data.students : []).map(s => {
+      const next = Object.assign({}, s);
+      if (!next.attendance || typeof next.attendance !== 'object' || Array.isArray(next.attendance)) {
+        next.attendance = {};
+      }
+      if (!Array.isArray(next.feePayments)) {
+        next.feePayments = [];
+      }
+      if (!Number.isFinite(Number(next.absences))) next.absences = 0;
+      if (!Number.isFinite(Number(next.late))) next.late = 0;
+      return next;
+    });
+    const records = (Array.isArray(data.records) ? data.records : []).map(r => Object.assign({}, r));
+    return Object.assign({}, data, {
+      schemaVersion: 1,
+      halaqah,
+      students,
+      records
+    });
+  }
+};
+
+function migrateDb(rawData, targetVersion) {
+  const target = Number.isInteger(targetVersion) && targetVersion >= 1 ? targetVersion : CURRENT_SCHEMA_VERSION;
+  if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+    return { schemaVersion: target, halaqah: [], students: [], records: [] };
+  }
+
+  let current = Object.assign({}, rawData);
+  const startVer = (Number.isInteger(current.schemaVersion) && current.schemaVersion >= 0)
+    ? current.schemaVersion
+    : 0;
+
+  // Never downgrade a newer schema version; preserve all fields untouched
+  if (startVer >= target) {
+    return current;
+  }
+
+  for (let v = startVer + 1; v <= target; v++) {
+    const step = DB_MIGRATIONS[v];
+    if (typeof step === 'function') {
+      current = step(current);
+    }
+    current.schemaVersion = v;
+  }
+  return current;
+}
+
 function _stripPhotosForCompactBackup(data) {
   return {
+    schemaVersion: data.schemaVersion || CURRENT_SCHEMA_VERSION,
     halaqah: data.halaqah.map(h => h && h.teacherPhoto ? Object.assign({}, h, { teacherPhoto: '' }) : h),
     students: data.students.map(s => s && s.studentPhoto ? Object.assign({}, s, { studentPhoto: '' }) : s),
     records: data.records,
@@ -35,14 +93,24 @@ function dbLoad() {
     // Sanity check — if parsed is empty but backup has data, restore
     const isEmpty = !parsed.halaqah.length && !parsed.students.length && !parsed.records.length;
     if (isEmpty) return _tryEmergencyRestore();
-    return parsed;
+    const needsMigration = !Number.isInteger(parsed.schemaVersion) || parsed.schemaVersion < CURRENT_SCHEMA_VERSION;
+    const migrated = needsMigration ? migrateDb(parsed) : parsed;
+    if (needsMigration) {
+      dbSave(migrated);
+    }
+    return migrated;
   } catch {
     return _tryEmergencyRestore();
   }
 }
 
 function dbSave(data) {
-  const serialized = JSON.stringify(data);
+  const normalized = Object.assign({}, data, {
+    schemaVersion: (Number.isInteger(data && data.schemaVersion) && data.schemaVersion >= CURRENT_SCHEMA_VERSION)
+      ? data.schemaVersion
+      : CURRENT_SCHEMA_VERSION
+  });
+  const serialized = JSON.stringify(normalized);
   try {
     localStorage.setItem(DB_KEY, serialized);
   } catch (e) {
@@ -59,7 +127,7 @@ function dbSave(data) {
       return false;
     }
   }
-  _autoBackup(data, serialized);
+  _autoBackup(normalized, serialized);
   return true;
 }
 
@@ -68,6 +136,9 @@ function dbClearAll() {
   localStorage.removeItem(DB_BACKUP_KEY);
   localStorage.removeItem(DB_BACKUP_TS);
   localStorage.removeItem(DB_REMIND_KEY);
+  if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && typeof TahfidhPhotoStore.clearAll === 'function') {
+    TahfidhPhotoStore.clearAll().catch(() => {});
+  }
 }
 
 // ── Auto-backup on every save ─────────────────────────────────────────────
@@ -88,7 +159,7 @@ function _autoBackup(data, serialized) {
 
 // ── Emergency restore from backup if main key is wiped ───────────────────
 function _tryEmergencyRestore() {
-  const empty = { halaqah: [], students: [], records: [] };
+  const empty = { schemaVersion: CURRENT_SCHEMA_VERSION, halaqah: [], students: [], records: [] };
   try {
     const raw = localStorage.getItem(DB_BACKUP_KEY);
     if (!raw) return empty;
@@ -96,13 +167,14 @@ function _tryEmergencyRestore() {
     if (!_isValidDbShape(parsed)) return empty;
     const hasData = parsed.halaqah.length || parsed.students.length || parsed.records.length;
     if (!hasData) return empty;
+    const migrated = migrateDb(parsed);
     // Restore main key from backup
     try {
-      localStorage.setItem(DB_KEY, raw);
+      localStorage.setItem(DB_KEY, JSON.stringify(migrated));
     } catch {}
     console.warn('[DB] Main data was missing — restored from auto-backup ✅');
     _showRestoreNotice();
-    return parsed;
+    return migrated;
   } catch {
     return empty;
   }
@@ -163,9 +235,19 @@ function getHalaqahById(classId) {
 
 function saveClass(halaqah) {
   const data = dbLoad();
-  const idx = data.halaqah.findIndex(h => h.id === halaqah.id);
-  if (idx >= 0) data.halaqah[idx] = halaqah;
-  else data.halaqah.push(halaqah);
+  const next = Object.assign({}, halaqah);
+  if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isSupported() && next.id) {
+    const ref = TahfidhPhotoStore.makeClassRef(next.id);
+    if (TahfidhPhotoStore.isValidDataUrl(next.teacherPhoto)) {
+      TahfidhPhotoStore.putPhoto(ref, next.teacherPhoto).catch(() => {});
+      next.teacherPhoto = ref;
+    } else if (!next.teacherPhoto) {
+      TahfidhPhotoStore.deletePhoto(ref).catch(() => {});
+    }
+  }
+  const idx = data.halaqah.findIndex(h => h.id === next.id);
+  if (idx >= 0) data.halaqah[idx] = next;
+  else data.halaqah.push(next);
   return dbSave(data);
 }
 
@@ -175,6 +257,10 @@ function deleteClass(classId) {
   data.halaqah  = data.halaqah.filter(h => h.id !== classId);
   data.students = data.students.filter(s => s.classId !== classId);
   data.records  = data.records.filter(r => !studentIds.includes(r.studentId));
+  if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isSupported()) {
+    TahfidhPhotoStore.deletePhoto(TahfidhPhotoStore.makeClassRef(classId)).catch(() => {});
+    studentIds.forEach(sid => TahfidhPhotoStore.deletePhoto(TahfidhPhotoStore.makeStudentRef(sid)).catch(() => {}));
+  }
   return dbSave(data);
 }
 
@@ -189,9 +275,19 @@ function getStudentsByClass(classId) {
 
 function saveStudent(student) {
   const data = dbLoad();
-  const idx = data.students.findIndex(s => s.id === student.id);
-  if (idx >= 0) data.students[idx] = student;
-  else data.students.push(student);
+  const next = Object.assign({}, student);
+  if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isSupported() && next.id) {
+    const ref = TahfidhPhotoStore.makeStudentRef(next.id);
+    if (TahfidhPhotoStore.isValidDataUrl(next.studentPhoto)) {
+      TahfidhPhotoStore.putPhoto(ref, next.studentPhoto).catch(() => {});
+      next.studentPhoto = ref;
+    } else if (!next.studentPhoto) {
+      TahfidhPhotoStore.deletePhoto(ref).catch(() => {});
+    }
+  }
+  const idx = data.students.findIndex(s => s.id === next.id);
+  if (idx >= 0) data.students[idx] = next;
+  else data.students.push(next);
   return dbSave(data);
 }
 
@@ -199,6 +295,9 @@ function deleteStudent(studentId) {
   const data = dbLoad();
   data.students = data.students.filter(s => s.id !== studentId);
   data.records  = data.records.filter(r => r.studentId !== studentId);
+  if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isSupported()) {
+    TahfidhPhotoStore.deletePhoto(TahfidhPhotoStore.makeStudentRef(studentId)).catch(() => {});
+  }
   return dbSave(data);
 }
 
@@ -562,9 +661,12 @@ function toLocaleDigits(val, isAr) {
 }
 
 // ===== Backup / Restore =====
-function exportDB() {
+async function exportDB() {
   const data = dbLoad();
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const exportPayload = (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && typeof TahfidhPhotoStore.inlinePhotosForExport === 'function')
+    ? await TahfidhPhotoStore.inlinePhotosForExport(data)
+    : data;
+  const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `tahfidh_backup_${localDateStr()}.json`;
@@ -577,12 +679,17 @@ function importDB(jsonText) {
   try {
     const parsed = JSON.parse(jsonText);
     if (!_isValidDbShape(parsed)) throw new Error('invalid');
-    const clean = {
+    const clean = migrateDb({
+      schemaVersion: parsed.schemaVersion,
       halaqah: parsed.halaqah,
       students: parsed.students,
       records: parsed.records,
-    };
-    return dbSave(clean);
+    });
+    const saved = dbSave(clean);
+    if (saved && typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && typeof TahfidhPhotoStore.migrateInlinePhotosFromDb === 'function') {
+      TahfidhPhotoStore.migrateInlinePhotosFromDb().catch(() => {});
+    }
+    return saved;
   } catch { return false; }
 }
 

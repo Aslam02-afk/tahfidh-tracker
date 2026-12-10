@@ -101,14 +101,18 @@
     // --- Header card ---
     const studentIconSrc   = (student.gender === 'أنثى' || student.gender === 'Female') ? 'icons/female teacher icon.svg' : 'icons/male teacher icon.svg';
     const validPhoto       = safePhotoUrl(student.studentPhoto);
+    const isIdbPhoto       = typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(student.studentPhoto);
     const headerPhotoSrc   = validPhoto || studentIconSrc;
-    const headerPhotoStyle = validPhoto
-      ? 'width:72px; height:72px; border-radius:50%; object-fit:cover; border:3px solid rgba(255,255,255,0.5); margin-bottom:10px;'
-      : 'width:72px; height:72px; border-radius:50%; border:3px solid rgba(255,255,255,0.5); padding:14px; background:rgba(255,255,255,0.15); margin-bottom:10px;';
+    const loadedHeaderStyle   = 'width:72px; height:72px; border-radius:50%; object-fit:cover; border:3px solid rgba(255,255,255,0.5); margin-bottom:10px;';
+    const fallbackHeaderStyle = 'width:72px; height:72px; border-radius:50%; border:3px solid rgba(255,255,255,0.5); padding:14px; background:rgba(255,255,255,0.15); margin-bottom:10px;';
+    const headerPhotoStyle = validPhoto ? loadedHeaderStyle : fallbackHeaderStyle;
+    const headerPhotoRefAttr = isIdbPhoto && !validPhoto
+      ? ` data-photo-ref="${escapeHtml(student.studentPhoto)}" data-photo-style-loaded="${escapeHtml(loadedHeaderStyle)}"`
+      : '';
 
     let html = `
       <section class="card" style="background:var(--grad-navy-primary); color:#fff; border:1px solid rgba(183,144,46,0.35); text-align:center;">
-        <img src="${headerPhotoSrc}" alt="" style="${headerPhotoStyle}">
+        <img src="${headerPhotoSrc}" alt="" style="${headerPhotoStyle}"${headerPhotoRefAttr}>
         <div style="font-size:1.4rem; font-weight:900;">${escapeHtml(student.name)}</div>
         <div style="opacity:0.85; font-size:0.85rem; margin-top:4px;">
           ${halaqah ? escapeHtml(halaqah.name) : ''} ${halaqah && halaqah.teacher ? '— ' + escapeHtml(halaqah.teacher) : ''}
@@ -358,6 +362,9 @@
       <div id="tab-progress" style="display:none;">${prog}</div>`;
 
     container.innerHTML = html;
+    if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore) {
+      TahfidhPhotoStore.hydrateDomImages(container);
+    }
   }
 
   const detailContainer = qs('studentDetailContainer');
