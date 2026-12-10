@@ -3,6 +3,10 @@
   const classId   = getQueryParam('classId');
   const studentId = getQueryParam('studentId');
 
+  function iconSvg(name, opts) {
+    return typeof ttIcon === 'function' ? ttIcon(name, opts) : '';
+  }
+
   // ── Mark report as sent ──────────────────────────────────────────────────
   window.markReportSent = function(type) {
     const data    = dbLoad();
@@ -67,7 +71,7 @@
     if (!exams.length) return '';
     return `
       <div style="background:rgba(183,144,46,0.12); border:1px solid rgba(183,144,46,0.4); border-radius:12px; padding:10px 12px; margin-bottom:8px;">
-        <div style="font-size:0.78rem; font-weight:800; color:var(--primary); margin-bottom:6px;">🏆 ${escapeHtml(label)}</div>
+        <div style="font-size:0.78rem; font-weight:800; color:var(--primary); margin-bottom:6px; display:flex; align-items:center; gap:6px;">${iconSvg('trophy', { size: 15 })}<span>${escapeHtml(label)}</span></div>
         ${exams.map(ex => {
           const g = getGradeStyle(ex);
           const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
@@ -186,7 +190,8 @@
           </button>
           <button type="button" class="btn btn-secondary" style="padding:0.65rem 1.15rem; font-size:0.9rem; display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,0.16); color:#fff; border-color:rgba(255,255,255,0.35);"
             data-action="add-exam">
-            🏆 ${escapeHtml(isAr ? 'تسجيل اختبار' : 'New Exam')}
+            ${iconSvg('trophy', { size: 17 })}
+            <span>${escapeHtml(isAr ? 'تسجيل اختبار' : 'New Exam')}</span>
           </button>
         </div>
       </section>`;
@@ -291,16 +296,24 @@
         </div>
         <button type="button" class="btn btn-secondary btn-full" style="margin-bottom:8px; padding:0.82rem; font-size:0.95rem; display:flex; align-items:center; justify-content:center; gap:8px;"
           data-action="edit-student">
-          <img src="icons/edit icon.svg" style="width:18px; height:18px;" alt="">
-          ${escapeHtml(t('editStudent'))}
+          ${iconSvg('edit', { size: 18 })}
+          <span>${escapeHtml(t('editStudent'))}</span>
         </button>
         ${halaqah && halaqah.feesEnabled ? `
-        <button type="button" class="btn btn-secondary btn-full" style="padding:0.82rem; font-size:0.95rem; display:flex; align-items:center; justify-content:center; gap:8px;"
+        <button type="button" class="btn btn-secondary btn-full" style="margin-bottom:8px; padding:0.82rem; font-size:0.95rem; display:flex; align-items:center; justify-content:center; gap:8px;"
           data-action="open-fees">
           <img src="icons/fee icon.svg" style="width:18px; height:18px;" alt="">
-          ${isAr ? 'سجل الرسوم' : 'Fees Record'}
+          <span>${isAr ? 'سجل الرسوم' : 'Fees Record'}</span>
         </button>` : ''}
-      </section>`;
+      </section>
+
+      <div class="standalone-action-wrap">
+        <button type="button" class="btn btn-danger-soft btn-full" style="padding:0.8rem; font-size:0.92rem; font-weight:800; display:flex; align-items:center; justify-content:center; gap:8px;"
+          data-action="delete-student">
+          ${iconSvg('trash', { size: 18 })}
+          <span>${escapeHtml(t('deleteStudent') || (isAr ? 'حذف الطالب' : 'Delete Student'))}</span>
+        </button>
+      </div>`;
 
     // ========================
     // RECORDS TAB (Tahfidh + Exam + Custom Dars timeline)
@@ -322,13 +335,13 @@
           const ex = Object.assign({ _examId: r.examId }, r.examSummary);
           const g = getGradeStyle(ex);
           const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
-          sessionBadge = `<span class="session-badge-exam">🏆 ${escapeHtml(isAr ? 'اختبار' : 'Exam')}</span>`;
+          sessionBadge = `<span class="session-badge-exam">${iconSvg('trophy', { size: 13 })} ${escapeHtml(isAr ? 'اختبار' : 'Exam')}</span>`;
           body += `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
             <b>${escapeHtml(getExamScopeText(ex, isAr, allExams))}</b>
             <span class="exam-grade-pill" style="background:${g.bg}; color:${g.color};">${escapeHtml(ex.percentage)}% · ${escapeHtml(gTxt)}</span>
           </div>`;
         } else if (!isAway && r.sessionType === 'dars' && r.dars) {
-          sessionBadge = `<span class="session-badge-dars">📖 ${escapeHtml(isAr ? 'درس / محاضرة' : 'Custom Dars')}</span>`;
+          sessionBadge = `<span class="session-badge-dars">${iconSvg('book-open', { size: 13 })} ${escapeHtml(isAr ? 'درس / محاضرة' : 'Custom Dars')}</span>`;
           body += `<div><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(isAr ? 'الموضوع:' : 'Topic:')}</span> <b>${escapeHtml(r.dars.topic || '—')}</b></div>`;
         } else if (!isAway) {
           if (course === 'hifdh' || course === 'murajaah') {
@@ -352,7 +365,7 @@
           r.murajaah && r.murajaah.notes
         ].map(n => String(n || '').trim()).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i);
         if (noteParts.length) {
-          body += `<div style="margin-top:4px; font-size:0.8rem; color:var(--text-muted);">📝 ${escapeHtml(noteParts.join(' · '))}</div>`;
+          body += `<div style="margin-top:4px; font-size:0.8rem; color:var(--text-muted); display:flex; align-items:flex-start; gap:5px;">${iconSvg('note', { size: 14, style: 'margin-top:3px;' })}<span>${escapeHtml(noteParts.join(' · '))}</span></div>`;
         }
 
         rec += `
@@ -370,14 +383,14 @@
     // EXAMS TAB (Dedicated Exam Record)
     // ========================
     let examsHtml = `
-      <section class="card" style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary" style="flex:1; min-width:140px;" data-action="add-exam">
-          🏆 ${escapeHtml(isAr ? 'تسجيل اختبار جديد' : 'Add New Exam')}
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:0.9rem;">
+        <button type="button" class="btn btn-primary" style="flex:1; min-width:140px; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="add-exam">
+          ${iconSvg('trophy', { size: 16 })}<span>${escapeHtml(isAr ? 'تسجيل اختبار جديد' : 'Add New Exam')}</span>
         </button>
-        <button type="button" class="btn btn-secondary" style="flex:1; min-width:140px;" data-action="export-exams-only">
-          📤 ${escapeHtml(isAr ? 'تصدير سجل الاختبارات' : 'Export Exam Record')}
+        <button type="button" class="btn btn-secondary" style="flex:1; min-width:140px; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="export-exams-only">
+          ${iconSvg('share', { size: 16 })}<span>${escapeHtml(isAr ? 'تصدير سجل الاختبارات' : 'Export Exam Record')}</span>
         </button>
-      </section>`;
+      </div>`;
 
     if (!allExams.length) {
       examsHtml += `<section class="card"><div style="text-align:center; color:var(--text-muted); padding:2rem; font-size:0.88rem;">${escapeHtml(t('noExamsYet'))}</div></section>`;
@@ -398,7 +411,7 @@
           <section class="card" style="margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div>
-                <div style="font-weight:900; font-size:0.96rem;">🏆 ${escapeHtml(getExamScopeText(ex, isAr))}</div>
+                <div style="font-weight:900; font-size:0.96rem; display:flex; align-items:center; gap:6px;">${iconSvg('trophy', { size: 16 })}<span>${escapeHtml(getExamScopeText(ex, isAr))}</span></div>
                 <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(dateStr)}${hijriStr ? ' · ' + escapeHtml(hijriStr) : ''}</div>
               </div>
               <div style="text-align:end;">
@@ -409,13 +422,13 @@
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; font-size:0.74rem; font-weight:800;">
               ${breakdown}
             </div>
-            ${ex.note ? `<div style="margin-top:8px; padding:8px 10px; border-radius:10px; background:var(--surface-subtle); font-size:0.82rem; color:var(--text-muted);">📝 ${escapeHtml(ex.note)}</div>` : ''}
+            ${ex.note ? `<div style="margin-top:8px; padding:8px 10px; border-radius:10px; background:var(--surface-subtle); font-size:0.82rem; color:var(--text-muted); display:flex; align-items:flex-start; gap:6px;">${iconSvg('note', { size: 14, style: 'margin-top:3px;' })}<span>${escapeHtml(ex.note)}</span></div>` : ''}
             <div style="display:flex; gap:8px; margin-top:10px;">
-              <button type="button" class="btn btn-secondary" style="flex:1; padding:0.4rem 0.6rem; font-size:0.8rem;" data-action="edit-exam" data-exam-id="${safeExId}">
-                ✏️ ${escapeHtml(isAr ? 'تعديل' : 'Edit')}
+              <button type="button" class="btn btn-secondary" style="flex:1; padding:0.4rem 0.6rem; font-size:0.8rem; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="edit-exam" data-exam-id="${safeExId}">
+                ${iconSvg('edit', { size: 14 })}<span>${escapeHtml(isAr ? 'تعديل' : 'Edit')}</span>
               </button>
-              <button type="button" class="btn btn-danger-soft" style="padding:0.4rem 0.75rem; font-size:0.8rem;" data-action="delete-exam" data-exam-id="${safeExId}" aria-label="${escapeHtml(isAr ? 'حذف الاختبار' : 'Delete exam')}">
-                <img src="icons/delete icon.svg" style="width:15px; height:15px;" alt="">
+              <button type="button" class="btn btn-danger-soft" style="padding:0.4rem 0.75rem; font-size:0.8rem; display:inline-flex; align-items:center; justify-content:center;" data-action="delete-exam" data-exam-id="${safeExId}" aria-label="${escapeHtml(isAr ? 'حذف الاختبار' : 'Delete exam')}">
+                ${iconSvg('trash', { size: 15 })}
               </button>
             </div>
           </section>`;
@@ -440,7 +453,7 @@
       const avgTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(avgG, isAr) : '';
       prog += `
         <section class="card">
-          <h3 style="margin-bottom:10px; font-size:1rem;">🏆 ${escapeHtml(isAr ? 'ملخص الاختبارات' : 'Exam Summary')}</h3>
+          <h3 style="margin-bottom:10px; font-size:1rem; display:flex; align-items:center; gap:6px;">${iconSvg('trophy', { size: 17 })}<span>${escapeHtml(isAr ? 'ملخص الاختبارات' : 'Exam Summary')}</span></h3>
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
             <div>
               <div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(isAr ? 'عدد الاختبارات' : 'Total Exams')}</div>
@@ -500,9 +513,9 @@
 
           if (r.sessionType === 'exam' && r.examSummary) {
             const exDisp = getExamScopeText(Object.assign({ _examId: r.examId }, r.examSummary), isAr, allExams);
-            row += `<div><span class="session-badge-exam">🏆 ${escapeHtml(exDisp)} · ${escapeHtml(r.examSummary.percentage)}%</span></div>`;
+            row += `<div><span class="session-badge-exam">${iconSvg('trophy', { size: 13 })} ${escapeHtml(exDisp)} · ${escapeHtml(r.examSummary.percentage)}%</span></div>`;
           } else if (r.sessionType === 'dars' && r.dars) {
-            row += `<div><span class="session-badge-dars">📖 ${escapeHtml(r.dars.topic || '')}</span></div>`;
+            row += `<div><span class="session-badge-dars">${iconSvg('book-open', { size: 13 })} ${escapeHtml(r.dars.topic || '')}</span></div>`;
           } else {
             if (course === 'hifdh' && r.tahfidh && !r.noHifdh && r.tahfidhEnabled !== false && r.tahfidh.surahFrom) {
               row += `<div><span style="color:var(--text-muted);">${escapeHtml(t('tahfidh'))}:</span> <b>${escapeHtml(r.tahfidh.surahFrom)}</b> → <b>${escapeHtml(r.tahfidh.surahTo || '—')}</b>`;
@@ -577,6 +590,21 @@
         showReportFormatModal('monthly', studentId, classId);
       } else if (action === 'edit-student') {
         location.href = `add-student.html?classId=${encClassId}&studentId=${encStudentId}`;
+      } else if (action === 'delete-student') {
+        const isAr = getLang() !== 'en';
+        const st = typeof getStudentById === 'function' ? getStudentById(studentId) : null;
+        const label = st ? st.name : '';
+        const ok = await showConfirm(t('confirmDeleteStudent').replace('$1', label), {
+          title: t('confirmDeleteStudentTitle') || (isAr ? 'تأكيد حذف الطالب' : 'Confirm Delete Student'),
+          confirmText: isAr ? 'حذف' : 'Delete',
+          cancelText: isAr ? 'إلغاء' : 'Cancel',
+          danger: true
+        });
+        if (ok) {
+          deleteStudent(studentId);
+          showToast(isAr ? 'تم حذف الطالب' : 'Student deleted', 'ok');
+          location.href = classId ? `class.html?classId=${encClassId}` : 'index.html';
+        }
       } else if (action === 'open-fees') {
         location.href = `fees.html?classId=${encClassId}&studentId=${encStudentId}`;
       }

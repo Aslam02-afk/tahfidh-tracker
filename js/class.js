@@ -4,7 +4,12 @@
   const today   = localDateStr();
   let activeSessionDate = today;
   let _bulkSaving = false;
+  let _lastSwipeEndAt = 0;
   const uncheckedBulkIds = new Set();
+
+  function iconSvg(name, opts) {
+    return typeof ttIcon === 'function' ? ttIcon(name, opts) : '';
+  }
 
   // Get start of current week (Saturday as first day for Arabic calendar)
   function getWeekStart() {
@@ -54,7 +59,7 @@
           <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
             <div style="flex:1;">
               <div style="font-weight:900; font-size:0.95rem; color:var(--color-primary); display:flex; align-items:center; gap:6px;">
-                <span>🌙</span>
+                ${iconSvg('moon', { size: 17 })}
                 <span>${escapeHtml(isAr ? 'إجازة نشطة' : 'Holiday Active')}${h.label ? ' — ' + escapeHtml(h.label) : ''}</span>
               </div>
               <div style="font-size:0.82rem; color:var(--text-main); margin-top:4px; font-weight:600;">
@@ -195,40 +200,42 @@
              ${escapeHtml(hasRecord ? t('recordedToday') : t('notRecorded'))}
            </div>`;
 
+      const isArCard = getLang() !== 'en';
       return `
-        <article class="card" style="cursor:pointer; position:relative;" data-action="open-student" data-student-id="${safeStudentId}">
-          <div style="display:flex; align-items:center; gap:12px;">
-            <img src="${studentImgSrc}" alt="" style="${studentImgStyle}"${photoRefAttr}>
-            <div style="flex:1;">
-              <div style="font-size:1.05rem; font-weight:900; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                ${escapeHtml(s.name)}
-                <span class="course-badge ${courseCls}">${escapeHtml(t(courseKey))}</span>
+        <div class="swipe-student-row" data-student-id="${safeStudentId}">
+          <div class="swipe-delete-bg" aria-hidden="true">
+            <div class="swipe-delete-indicator">
+              ${iconSvg('trash', { size: 22 })}
+              <span>${escapeHtml(isArCard ? 'حذف' : 'Delete')}</span>
+            </div>
+          </div>
+          <article class="card swipe-student-card" style="cursor:pointer;" data-action="open-student" data-student-id="${safeStudentId}">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <img src="${studentImgSrc}" alt="" style="${studentImgStyle}"${photoRefAttr}>
+              <div style="flex:1; min-width:0;">
+                <div style="font-size:1.05rem; font-weight:900; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  ${escapeHtml(s.name)}
+                  <span class="course-badge ${courseCls}">${escapeHtml(t(courseKey))}</span>
+                </div>
+                ${dailyStatusHtml}
+                ${reportBadge}
               </div>
-              ${dailyStatusHtml}
-              ${reportBadge}
+              <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+                ${feeIcon}
+                <button type="button" style="background:none; border:none; padding:2px; cursor:pointer; display:flex; align-items:center;" data-action="toggle-star" data-student-id="${safeStudentId}" aria-label="${escapeHtml(getLang() === 'en' ? 'Toggle favorite' : 'تفضيل الطالب')}">
+                  <img src="icons/${s.starred ? 'star-gold icon.svg' : 'star-outline icon.svg'}" style="width:20px; height:20px;" alt="">
+                </button>
+              </div>
             </div>
-            <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
-              ${feeIcon}
-              <button type="button" style="background:none; border:none; padding:2px; cursor:pointer; display:flex; align-items:center;" data-action="toggle-star" data-student-id="${safeStudentId}" aria-label="${escapeHtml(getLang() === 'en' ? 'Toggle favorite' : 'تفضيل الطالب')}">
-                <img src="icons/${s.starred ? 'star-gold icon.svg' : 'star-outline icon.svg'}" style="width:20px; height:20px;" alt="">
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <button type="button" class="btn btn-success" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;"
+                data-action="take-record" data-student-id="${safeStudentId}">
+                <img src="icons/file icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="">
+                <span>${escapeHtml(t('takeRecord'))}</span>
               </button>
-              <a href="add-student.html?classId=${encClassId}&studentId=${encStudentId}"
-                style="display:flex; align-items:center; opacity:0.45;"
-                data-action="edit-student" aria-label="${escapeHtml(t('edit'))}">
-                <img src="icons/edit icon.svg" style="width:16px; height:16px;" alt="">
-              </a>
             </div>
-          </div>
-          <div style="display:flex; gap:8px; margin-top:10px;">
-            <button type="button" class="btn btn-success" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;"
-              data-action="take-record" data-student-id="${safeStudentId}">
-              <img src="icons/file icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="">
-              <span>${escapeHtml(t('takeRecord'))}</span>
-            </button>
-            <button type="button" class="btn btn-danger-soft" style="display:flex; align-items:center; justify-content:center; padding:0.5rem 0.75rem;"
-              data-action="delete-student" data-student-id="${safeStudentId}" aria-label="${escapeHtml(getLang() === 'en' ? 'Delete student' : 'حذف الطالب')}"><img src="icons/delete icon.svg" style="width:18px; height:18px;" alt=""></button>
-          </div>
-        </article>`;
+          </article>
+        </div>`;
     }).join('');
     if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore) {
       TahfidhPhotoStore.hydrateDomImages(container);
@@ -391,8 +398,8 @@
         renderPage();
         showToast(
           isAr
-            ? `✅ تم حفظ الدرس لجميع الطلاب المحددين (${res.count})`
-            : `✅ Saved lecture to ${res.count} student${res.count === 1 ? '' : 's'}`,
+            ? `تم حفظ الدرس لجميع الطلاب المحددين (${res.count})`
+            : `Saved lecture to ${res.count} student${res.count === 1 ? '' : 's'}`,
           'ok'
         );
       } finally {
@@ -418,7 +425,7 @@
     const label = name !== undefined ? name : (s ? s.name : '');
     const isAr = getLang() !== 'en';
     const confirmed = await showConfirm(t('confirmDeleteStudent').replace('$1', label), {
-      title: isAr ? 'حذف الطالب' : 'Delete Student',
+      title: t('confirmDeleteStudentTitle') || (isAr ? 'تأكيد حذف الطالب' : 'Confirm Delete Student'),
       confirmText: isAr ? 'حذف' : 'Delete',
       cancelText: isAr ? 'إلغاء' : 'Cancel',
       danger: true
@@ -430,16 +437,198 @@
     }
   };
 
+  // ── Swipe-Left-to-Delete Gesture (Touch + Mouse) ─────────────────────────
+  function attachSwipeToDelete(containerEl) {
+    if (!containerEl) return;
+
+    let activeRow = null;
+    let activeCard = null;
+    let activeBg = null;
+    let activeStudentId = null;
+    let startX = 0;
+    let startY = 0;
+    let lastAbsDx = 0;
+    let threshold = 110;
+    let locked = null; // null | 'x' | 'y'
+    let rafId = null;
+    let pendingOffset = 0;
+    let isMouseDown = false;
+
+    function applyDragVisual(offset, absDx) {
+      if (!activeCard) return;
+      activeCard.style.transform = `translate3d(${offset.toFixed(1)}px, 0, 0)`;
+      if (activeBg) {
+        activeBg.style.opacity = String(Math.min(1, absDx / 36));
+        activeBg.classList.toggle('threshold-reached', absDx >= threshold);
+      }
+    }
+
+    function scheduleVisual(offset, absDx) {
+      pendingOffset = offset;
+      lastAbsDx = absDx;
+      if (rafId != null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        applyDragVisual(pendingOffset, lastAbsDx);
+      });
+    }
+
+    function startDrag(clientX, clientY, target) {
+      // Do not hijack button clicks directly if user just taps a button
+      const row = target && target.closest ? target.closest('.swipe-student-row') : null;
+      if (!row) return false;
+      const card = row.querySelector('.swipe-student-card');
+      const bg = row.querySelector('.swipe-delete-bg');
+      if (!card) return false;
+
+      activeRow = row;
+      activeCard = card;
+      activeBg = bg;
+      activeStudentId = row.dataset.studentId || null;
+      startX = clientX;
+      startY = clientY;
+      lastAbsDx = 0;
+      locked = null;
+      const w = card.offsetWidth || 320;
+      threshold = Math.min(132, Math.max(92, Math.round(w * 0.34)));
+      card.classList.remove('spring-back');
+      return true;
+    }
+
+    function moveDrag(clientX, clientY, rawEvent) {
+      if (!activeCard) return;
+      const dx = clientX - startX;
+      const dy = clientY - startY;
+
+      if (locked === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx)) {
+          locked = 'y';
+          return;
+        }
+        if (dx < 0) {
+          locked = 'x';
+          activeCard.classList.add('swiping');
+        } else {
+          locked = 'y';
+          return;
+        }
+      }
+
+      if (locked !== 'x') return;
+      if (rawEvent && rawEvent.cancelable) {
+        rawEvent.preventDefault();
+      }
+
+      const absDx = Math.max(0, -dx);
+      const w = activeCard.offsetWidth || 320;
+      const maxTravel = Math.min(w * 0.55, threshold + 54);
+      let offset;
+      if (absDx <= threshold) {
+        offset = -absDx;
+      } else {
+        // Subtle resistance past the delete threshold
+        offset = -Math.min(maxTravel, threshold + (absDx - threshold) * 0.28);
+      }
+      scheduleVisual(offset, absDx);
+    }
+
+    function endDrag(cancelled) {
+      if (rafId != null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (!activeCard) return;
+
+      const card = activeCard;
+      const bg = activeBg;
+      const sid = activeStudentId;
+      const didSwipe = locked === 'x' && lastAbsDx > 10;
+      const triggeredDelete = !cancelled && locked === 'x' && lastAbsDx >= threshold && sid;
+
+      activeRow = null;
+      activeCard = null;
+      activeBg = null;
+      activeStudentId = null;
+      locked = null;
+
+      if (didSwipe) {
+        _lastSwipeEndAt = Date.now();
+      }
+
+      // Smoothly spring card back to 0px
+      card.classList.remove('swiping');
+      card.classList.add('spring-back');
+      card.style.transform = 'translate3d(0, 0, 0)';
+      if (bg) {
+        bg.style.opacity = '0';
+        bg.classList.remove('threshold-reached');
+      }
+
+      setTimeout(() => {
+        card.classList.remove('spring-back');
+      }, 260);
+
+      if (triggeredDelete) {
+        window.confirmDeleteStudent(sid);
+      }
+    }
+
+    // Touch events (primary mobile path; passive:false on touchmove only prevents default when locked==='x')
+    containerEl.addEventListener('touchstart', function (e) {
+      if (!e.touches || e.touches.length !== 1) return;
+      const t0 = e.touches[0];
+      startDrag(t0.clientX, t0.clientY, e.target);
+    }, { passive: true });
+
+    containerEl.addEventListener('touchmove', function (e) {
+      if (!activeCard || !e.touches || e.touches.length !== 1) return;
+      const t0 = e.touches[0];
+      moveDrag(t0.clientX, t0.clientY, e);
+    }, { passive: false });
+
+    containerEl.addEventListener('touchend', function () {
+      endDrag(false);
+    }, { passive: true });
+
+    containerEl.addEventListener('touchcancel', function () {
+      endDrag(true);
+    }, { passive: true });
+
+    // Mouse drag fallback for desktop / trackpad testing
+    containerEl.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest('button, a, input, select, textarea')) return;
+      if (startDrag(e.clientX, e.clientY, e.target)) {
+        isMouseDown = true;
+      }
+    });
+
+    window.addEventListener('mousemove', function (e) {
+      if (!isMouseDown || !activeCard) return;
+      moveDrag(e.clientX, e.clientY, e);
+    });
+
+    window.addEventListener('mouseup', function () {
+      if (!isMouseDown) return;
+      isMouseDown = false;
+      endDrag(false);
+    });
+  }
+
   const studentsContainer = qs('studentsContainer');
   if (studentsContainer) {
+    attachSwipeToDelete(studentsContainer);
     studentsContainer.addEventListener('click', function(e) {
-      const actionEl = e.target.closest('[data-action]');
-      if (!actionEl) return;
-      const action = actionEl.dataset.action;
-      if (action === 'edit-student') {
+      // Suppress accidental card navigation right after completing a swipe gesture
+      if (Date.now() - _lastSwipeEndAt < 320) {
+        e.preventDefault();
         e.stopPropagation();
         return;
       }
+      const actionEl = e.target.closest('[data-action]');
+      if (!actionEl) return;
+      const action = actionEl.dataset.action;
       const sid = actionEl.dataset.studentId;
       if (!sid) return;
       const encClassId = encodeURIComponent(classId || '');
@@ -454,9 +643,6 @@
         e.stopPropagation();
         const dateQuery = activeSessionDate ? `&date=${encodeURIComponent(activeSessionDate)}` : '';
         location.href = `record.html?classId=${encClassId}&studentId=${encStudentId}${dateQuery}`;
-      } else if (action === 'delete-student') {
-        e.stopPropagation();
-        window.confirmDeleteStudent(sid);
       } else if (action === 'open-student') {
         location.href = `student-detail.html?classId=${encClassId}&studentId=${encStudentId}`;
       }

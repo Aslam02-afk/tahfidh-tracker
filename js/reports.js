@@ -574,12 +574,15 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     const holidayLabel = formatHolidayRangeText(range, isAr);
     const dayCol = isAr ? 'إجازة' : 'Holiday';
     const dateCol = formatHolidayDateCol(range, isAr);
+    const sunSvg = typeof ttIcon === 'function' ? ttIcon('sun', { size: 14 }) : '';
     return '<tr>'
       + '<td style="background:#F8FAFC;color:#0C2D54;font-weight:700;">' + escapeHtml(dayCol) + '</td>'
       + '<td style="background:#F8FAFC;color:#0C2D54;font-weight:700;">' + escapeHtml(dateCol) + '</td>'
-      + '<td colspan="' + spanCols + '" style="background:rgba(183,144,46,0.12);text-align:center;color:#0C2D54;font-weight:800;">🏖️ ' + escapeHtml(holidayLabel) + '</td>'
+      + '<td colspan="' + spanCols + '" style="background:rgba(183,144,46,0.12);text-align:center;color:#0C2D54;font-weight:800;">' + sunSvg + ' ' + escapeHtml(holidayLabel) + '</td>'
       + '</tr>';
   }
+
+  const _dotSvg = typeof ttIcon === 'function' ? ttIcon('dot', { size: 12 }) : '';
 
   // ── Summary calculations (active records only, null-safe) ───────────────
   const hifdhActive    = records.filter(r => !isAbsent(r) && !isExcused(r) && !tahfidhOff(r) && !skipTahfidh && r.tahfidh);
@@ -628,7 +631,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         hifdhRows += '<tr>'
           + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td>'
           + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td>'
-          + '<td colspan="4" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">🔴 ' + escapeHtml(absentLbl) + '</td>'
+          + '<td colspan="4" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(absentLbl) + '</td>'
           + '<td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       } else if (isExcused(r)) {
@@ -636,7 +639,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         hifdhRows += '<tr>'
           + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td>'
           + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td>'
-          + '<td colspan="4" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">🟣 ' + escapeHtml(excusedLbl) + '</td>'
+          + '<td colspan="4" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(excusedLbl) + '</td>'
           + '<td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       } else if (tahfidhOff(r)) {
@@ -644,7 +647,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         hifdhRows += '<tr>'
           + '<td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td>'
           + '<td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td>'
-          + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(notTaken) + '</td>'
+          + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(notTaken) + '</td>'
           + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       } else {
@@ -654,14 +657,14 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
           hifdhRows += '<tr>'
             + '<td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td>'
             + '<td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td>'
-            + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(noRecLbl) + '</td>'
+            + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(noRecLbl) + '</td>'
             + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
             + '</tr>';
         } else {
           const rc = r.tahfidh.rating ? ratingColor(r.tahfidh.rating) : '#B45309';
           const ratingDisplay = r.tahfidh.rating
             ? '<img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:2px;margin-right:2px;"> <span style="color:' + rc + ';font-weight:700;">' + escapeHtml(r.tahfidh.rating) + '</span>'
-            : '<span style="color:#B45309;font-weight:700;">🟡 ' + escapeHtml(notTaken) + '</span>';
+            : '<span style="color:#B45309;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(notTaken) + '</span>';
           hifdhRows += '<tr>'
             + '<td>' + escapeHtml(getDayName(r.date)) + '</td>'
             + '<td>' + escapeHtml(fmtDate(r.date)) + '</td>'
@@ -693,21 +696,21 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         mRows += '<tr>'
           + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td>'
           + '<td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td>'
-          + '<td colspan="4" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">🔴 ' + escapeHtml(absentLbl) + '</td>'
+          + '<td colspan="4" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(absentLbl) + '</td>'
           + '<td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       } else if (isExcused(r)) {
         mRows += '<tr>'
           + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td>'
           + '<td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td>'
-          + '<td colspan="4" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">🟣 ' + escapeHtml(excusedLbl) + '</td>'
+          + '<td colspan="4" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(excusedLbl) + '</td>'
           + '<td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       } else if (murajaahOff(r)) {
         mRows += '<tr>'
           + '<td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td>'
           + '<td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td>'
-          + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(notTaken) + '</td>'
+          + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(notTaken) + '</td>'
           + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
           + '</tr>';
       } else {
@@ -716,14 +719,14 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
           mRows += '<tr>'
             + '<td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td>'
             + '<td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td>'
-            + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(noRecLbl) + '</td>'
+            + '<td colspan="4" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(noRecLbl) + '</td>'
             + '<td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td>'
             + '</tr>';
         } else {
           const rc = r.murajaah.rating ? ratingColor(r.murajaah.rating) : '#B45309';
           const ratingDisplay = r.murajaah.rating
             ? '<img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:2px;margin-right:2px;"> <span style="color:' + rc + ';font-weight:700;">' + escapeHtml(r.murajaah.rating) + '</span>'
-            : '<span style="color:#B45309;font-weight:700;">🟡 ' + escapeHtml(notTaken) + '</span>';
+            : '<span style="color:#B45309;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(notTaken) + '</span>';
           mRows += '<tr>'
             + '<td>' + escapeHtml(getDayName(r.date)) + '</td>'
             + '<td>' + escapeHtml(fmtDate(r.date)) + '</td>'
@@ -752,11 +755,11 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
         : '';
       if (isAbsent(r)) {
-        tqRows += '<tr><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">🔴 ' + escapeHtml(absentLbl) + '</td><td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+        tqRows += '<tr><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(absentLbl) + '</td><td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
       } else if (isExcused(r)) {
-        tqRows += '<tr><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">🟣 ' + escapeHtml(excusedLbl) + '</td><td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+        tqRows += '<tr><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(excusedLbl) + '</td><td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
       } else if (!r.talqin || (!r.talqin.startedFrom && !r.talqin.endedAt)) {
-        tqRows += '<tr><td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(noRecLbl) + '</td><td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+        tqRows += '<tr><td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(noRecLbl) + '</td><td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
       } else {
         tqRows += '<tr>'
           + '<td>' + escapeHtml(getDayName(r.date)) + '</td>'
@@ -791,11 +794,11 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
         : '';
       if (isAbsent(r)) {
-        qdRows += '<tr><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">🔴 ' + escapeHtml(absentLbl) + '</td><td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+        qdRows += '<tr><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEE2E2;color:#FF0000;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEE2E2;text-align:center;color:#FF0000;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(absentLbl) + '</td><td style="background:#FEE2E2;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
       } else if (isExcused(r)) {
-        qdRows += '<tr><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">🟣 ' + escapeHtml(excusedLbl) + '</td><td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+        qdRows += '<tr><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#F3E8FF;color:#8018D6;font-weight:700;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#F3E8FF;text-align:center;color:#8018D6;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(excusedLbl) + '</td><td style="background:#F3E8FF;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
       } else if (!r.qaida || (!r.qaida.bookName && !r.qaida.fromPage && !r.qaida.toPage)) {
-        qdRows += '<tr><td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">🟡 ' + escapeHtml(noRecLbl) + '</td><td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
+        qdRows += '<tr><td style="background:#FEFCE8;">' + escapeHtml(getDayName(r.date)) + '</td><td style="background:#FEFCE8;">' + escapeHtml(fmtDate(r.date)) + '</td><td colspan="3" style="background:#FEFCE8;text-align:center;color:#B45309;font-weight:700;">' + _dotSvg + ' ' + escapeHtml(noRecLbl) + '</td><td style="background:#FEFCE8;color:#6B7280;font-size:0.78rem;">' + safeComments + '</td></tr>';
       } else {
         qdRows += '<tr>'
           + '<td>' + escapeHtml(getDayName(r.date)) + '</td>'
@@ -820,22 +823,28 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
       + '</tbody></table>';
   }
 
+  const bookLogoSvg = typeof ttIcon === 'function' ? ttIcon('book-open', { size: 36 }) : '';
+  const shareSvg = typeof ttIcon === 'function' ? ttIcon('share', { size: 15 }) : '';
+  const closeSvg = typeof ttIcon === 'function' ? ttIcon('x', { size: 15 }) : '';
+  const trophySvg = typeof ttIcon === 'function' ? ttIcon('trophy', { size: 15 }) : '';
+
   const logoHtml = logoSrc
     ? '<img src="' + logoSrc + '" alt="" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:4px solid #B7902E;display:block;margin:0 auto 10px;">'
-    : '<div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#0C2D54 0%,#164875 50%,#0C2D54 100%);border:3px solid #B7902E;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:2rem;color:#fff;">📖</div>';
+    : '<div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#0C2D54 0%,#164875 50%,#0C2D54 100%);border:3px solid #B7902E;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;color:#fff;">' + bookLogoSvg + '</div>';
 
-  const shareLabel = isAr ? '📤 مشاركة' : '📤 Share';
+  const shareTextOnly = isAr ? 'مشاركة' : 'Share';
+  const shareLabel = shareSvg + ' ' + shareTextOnly;
   const overallColor = ratingColor(overallRating);
 
   const shareScript = format === 'pdf'
-    ? "async function shareReport(){var btn=document.getElementById('shareBtn');btn.disabled=true;btn.textContent='⏳...';try{var canvas=await html2canvas(document.querySelector('.page'),{scale:2,useCORS:true,backgroundColor:'#fff'});var imgData=canvas.toDataURL('image/jpeg',0.92);var pdf=new window.jspdf.jsPDF({orientation:'p',unit:'mm',format:'a4'});var pw=pdf.internal.pageSize.getWidth();var ph=pdf.internal.pageSize.getHeight();var ih=(canvas.height*pw)/canvas.width;var y=0;while(y<ih){if(y>0)pdf.addPage();pdf.addImage(imgData,'JPEG',0,-y,pw,ih);y+=ph;}var blob=pdf.output('blob');var file=new File([blob],'tahfidh-report.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{pdf.save('tahfidh-report.pdf');}}catch(e){alert(e.message);}finally{btn.disabled=false;btn.textContent='" + (isAr ? '📤 مشاركة' : '📤 Share') + "';}}"
-    : "async function shareReport(){var btn=document.getElementById('shareBtn');btn.disabled=true;btn.textContent='⏳...';try{var canvas=await html2canvas(document.querySelector('.page'),{scale:2,useCORS:true,backgroundColor:'#F8FAFC'});canvas.toBlob(async function(blob){var file=new File([blob],'tahfidh-report.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tahfidh-report.png';a.click();}btn.disabled=false;btn.textContent='" + (isAr ? '📤 مشاركة' : '📤 Share') + "';},'image/png');}catch(e){alert(e.message);btn.disabled=false;btn.textContent='" + (isAr ? '📤 مشاركة' : '📤 Share') + "';}}";
+    ? "async function shareReport(){var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent='...';try{var canvas=await html2canvas(document.querySelector('.page'),{scale:2,useCORS:true,backgroundColor:'#fff'});var imgData=canvas.toDataURL('image/jpeg',0.92);var pdf=new window.jspdf.jsPDF({orientation:'p',unit:'mm',format:'a4'});var pw=pdf.internal.pageSize.getWidth();var ph=pdf.internal.pageSize.getHeight();var ih=(canvas.height*pw)/canvas.width;var y=0;while(y<ih){if(y>0)pdf.addPage();pdf.addImage(imgData,'JPEG',0,-y,pw,ih);y+=ph;}var blob=pdf.output('blob');var file=new File([blob],'tahfidh-report.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{pdf.save('tahfidh-report.pdf');}}catch(e){alert(e.message);}finally{btn.disabled=false;btn.innerHTML=orig;}}"
+    : "async function shareReport(){var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent='...';try{var canvas=await html2canvas(document.querySelector('.page'),{scale:2,useCORS:true,backgroundColor:'#F8FAFC'});canvas.toBlob(async function(blob){var file=new File([blob],'tahfidh-report.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tahfidh-report.png';a.click();}btn.disabled=false;btn.innerHTML=orig;},'image/png');}catch(e){alert(e.message);btn.disabled=false;btn.innerHTML=orig;}}";
 
   const periodExamsHtml = (function() {
     const pExams = typeof getStudentExams === 'function' ? getStudentExams(studentId, fromDate, toDate) : [];
     if (!pExams.length) return '';
     return '<div style="margin:12px 0 18px;padding:12px 14px;border-radius:12px;background:rgba(183,144,46,0.12);border:1.5px solid #B7902E;">'
-      + '<div style="font-weight:900;font-size:0.9rem;color:#0C2D54;margin-bottom:6px;">🏆 ' + escapeHtml(isAr ? 'الاختبارات خلال الفترة' : 'Exams Taken During Period') + '</div>'
+      + '<div style="font-weight:900;font-size:0.9rem;color:#0C2D54;margin-bottom:6px;display:flex;align-items:center;gap:6px;">' + trophySvg + '<span>' + escapeHtml(isAr ? 'الاختبارات خلال الفترة' : 'Exams Taken During Period') + '</span></div>'
       + pExams.map(ex => {
           const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
           return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:0.84rem;border-top:1px solid rgba(183,144,46,0.22);">'
@@ -886,7 +895,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '</style></head><body>'
     + '<div class="action-bar no-print">'
     + '<button id="shareBtn" class="btn-print" onclick="shareReport()">' + shareLabel + '</button>'
-    + '<button class="btn-close" onclick="window.close()">' + (isAr ? '✕ إغلاق' : '✕ Close') + '</button>'
+    + '<button class="btn-close" onclick="window.close()">' + closeSvg + ' ' + (isAr ? 'إغلاق' : 'Close') + '</button>'
     + '</div>'
     + '<div class="page">'
     + '<div style="text-align:center;padding:24px 0 16px;">'

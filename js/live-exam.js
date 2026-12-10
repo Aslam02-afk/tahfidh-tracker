@@ -443,11 +443,12 @@
     const gradeTxt = ex.formatGradeBadgeText(grade, isAr);
     const displayScope = ex.getExamDisplayScope(savedExam, isAr);
 
+    const trophySvg = typeof ttIcon === 'function' ? ttIcon('trophy', { size: 14 }) : '';
     summaryBox.innerHTML =
       '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">' +
         '<div>' +
           '<div style="font-weight:900; font-size:1rem;">' + escapeHtml(student ? student.name : '') + '</div>' +
-          '<div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px;">🏆 ' + escapeHtml(displayScope) + '</div>' +
+          '<div style="font-size:0.82rem; color:var(--text-muted); margin-top:2px; display:inline-flex; align-items:center; gap:5px;">' + trophySvg + '<span>' + escapeHtml(displayScope) + '</span></div>' +
         '</div>' +
         '<div style="text-align:end;">' +
           '<div style="font-size:1.45rem; font-weight:900; color:var(--primary);">' + escapeHtml(savedExam.percentage) + '%</div>' +
@@ -471,10 +472,10 @@
     try {
       const res = await window.TahfidhReportExport.exportSingleExam(studentId, classId, state.savedExam.id, format, isAr);
       if (res && res.ok && res.mode !== 'cancelled') {
-        if (format === 'whatsapp') showToast(isAr ? '✅ تم فتح واتساب بنتيجة الاختبار' : '✅ Opened WhatsApp with exam result', 'ok');
-        else if (format === 'copy') showToast(isAr ? '✅ تم نسخ رسالة النتيجة' : '✅ Exam message copied', 'ok');
-        else if (format === 'picture') showToast(isAr ? '✅ تم تصدير صورة النتيجة' : '✅ Exam picture exported', 'ok');
-        else if (format === 'pdf') showToast(isAr ? '✅ تم تصدير ملف PDF للاختبار' : '✅ Exam PDF exported', 'ok');
+        if (format === 'whatsapp') showToast(isAr ? 'تم فتح واتساب بنتيجة الاختبار' : 'Opened WhatsApp with exam result', 'ok');
+        else if (format === 'copy') showToast(isAr ? 'تم نسخ رسالة النتيجة' : 'Exam message copied', 'ok');
+        else if (format === 'picture') showToast(isAr ? 'تم تصدير صورة النتيجة' : 'Exam picture exported', 'ok');
+        else if (format === 'pdf') showToast(isAr ? 'تم تصدير ملف PDF للاختبار' : 'Exam PDF exported', 'ok');
       }
     } catch (err) {
       showToast((isAr ? 'تعذّر التصدير: ' : 'Export failed: ') + (err && err.message ? err.message : err), 'error');

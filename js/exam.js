@@ -265,11 +265,13 @@
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-labelledby', 'juzOrderPromptTitle');
 
+    const bookSvg = typeof ttIcon === 'function' ? ttIcon('book-open', { size: 18 }) : '';
+    const closeSvg = typeof ttIcon === 'function' ? ttIcon('x', { size: 16 }) : '&times;';
     modal.innerHTML =
       '<div class="tt-modal-box" style="max-width:400px;">' +
         '<div class="tt-modal-header">' +
-          '<div class="tt-modal-title" id="juzOrderPromptTitle">📖 ' + escapeHtml(isAr ? 'اختر ترتيب ترقيم الأجزاء' : 'Choose Juz Numbering Order') + '</div>' +
-          '<button type="button" class="tt-icon-btn" id="juzPromptCloseBtn" aria-label="' + (isAr ? 'إغلاق' : 'Close') + '">✕</button>' +
+          '<div class="tt-modal-title tt-icon-inline" id="juzOrderPromptTitle">' + bookSvg + '<span>' + escapeHtml(isAr ? 'اختر ترتيب ترقيم الأجزاء' : 'Choose Juz Numbering Order') + '</span></div>' +
+          '<button type="button" class="tt-icon-btn" id="juzPromptCloseBtn" aria-label="' + (isAr ? 'إغلاق' : 'Close') + '">' + closeSvg + '</button>' +
         '</div>' +
         '<p style="font-size:0.84rem; color:var(--text-muted); line-height:1.6; margin:4px 0 12px;">' +
           escapeHtml(isAr
@@ -296,8 +298,8 @@
         if (typeof showToast === 'function') {
           showToast(
             choice === 'reverse'
-              ? (isAr ? '✅ تم حفظ الترتيب العكسي (الجزء 1 = عمّ)' : "✅ Saved Reverse Order (Juz 1 = 'Amma)")
-              : (isAr ? '✅ تم حفظ الترتيب العادي (الجزء 1 = الم)' : '✅ Saved Standard Order (Juz 1 = Al-Baqarah)'),
+              ? (isAr ? 'تم حفظ الترتيب العكسي (الجزء 1 = عمّ)' : "Saved Reverse Order (Juz 1 = 'Amma)")
+              : (isAr ? 'تم حفظ الترتيب العادي (الجزء 1 = الم)' : 'Saved Standard Order (Juz 1 = Al-Baqarah)'),
             'ok'
           );
         }
@@ -630,7 +632,7 @@
               escapeHtml((cfg.studentName ? cfg.studentName + ' — ' : '') + scopeLabel) +
             '</div>' +
           '</div>' +
-          '<button type="button" class="tt-icon-btn" id="liveExamCloseBtn" aria-label="' + (isAr ? 'إغلاق' : 'Close') + '">✕</button>' +
+          '<button type="button" class="tt-icon-btn" id="liveExamCloseBtn" aria-label="' + (isAr ? 'إغلاق' : 'Close') + '">' + (typeof ttIcon === 'function' ? ttIcon('x', { size: 16 }) : '&times;') + '</button>' +
         '</div>' +
 
         // Top controls: Passage count + Regenerate
@@ -641,8 +643,8 @@
               [3, 4, 5, 6, 7].map(n => '<option value="' + n + '"' + (n === state.passageCount ? ' selected' : '') + '>' + n + '</option>').join('') +
             '</select>' +
           '</label>' +
-          '<button type="button" class="btn btn-secondary" id="liveExamRegenAllBtn" style="padding:5px 10px; font-size:0.78rem;">' +
-            '🎲 ' + escapeHtml(isAr ? 'توليد مواضع جديدة' : 'New Passages') +
+          '<button type="button" class="btn btn-secondary tt-icon-inline" id="liveExamRegenAllBtn" style="padding:5px 10px; font-size:0.78rem;">' +
+            (typeof ttIcon === 'function' ? ttIcon('shuffle', { size: 14 }) : '') + '<span>' + escapeHtml(isAr ? 'توليد مواضع جديدة' : 'New Passages') + '</span>' +
           '</button>' +
         '</div>' +
 

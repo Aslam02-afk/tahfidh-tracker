@@ -161,8 +161,8 @@ function dbSave(data) {
     } catch (err) {
       console.error('[DB] Failed to save data (storage quota exceeded):', err);
       const quotaMsg =
-        '⚠️ تعذّر حفظ البيانات لأن مساحة التخزين ممتلئة. يُرجى تصدير نسخة احتياطية من الإعدادات أو تقليل الصور.\n' +
-        '⚠️ Storage full — export a backup from Settings or remove large photos.';
+        'تعذّر حفظ البيانات لأن مساحة التخزين ممتلئة. يُرجى تصدير نسخة احتياطية من الإعدادات أو تقليل الصور.\n' +
+        'Storage full — export a backup from Settings or remove large photos.';
       if (typeof showToast === 'function') showToast(quotaMsg, 'error', 6500);
       return false;
     }
@@ -212,7 +212,7 @@ function _tryEmergencyRestore() {
     try {
       localStorage.setItem(DB_KEY, JSON.stringify(migrated));
     } catch {}
-    console.warn('[DB] Main data was missing — restored from auto-backup ✅');
+    console.warn('[DB] Main data was missing — restored from auto-backup');
     _showRestoreNotice();
     return migrated;
   } catch {
@@ -225,8 +225,8 @@ function _showRestoreNotice() {
   setTimeout(function() {
     const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
     const msg = isAr
-      ? '⚠️ تم استعادة بياناتك تلقائيًا من النسخة الاحتياطية. يُرجى تصدير نسخة من الإعدادات.'
-      : '⚠️ Your data was automatically restored from backup. Please export a backup from Settings.';
+      ? 'تم استعادة بياناتك تلقائيًا من النسخة الاحتياطية. يُرجى تصدير نسخة من الإعدادات.'
+      : 'Your data was automatically restored from backup. Please export a backup from Settings.';
     if (typeof showToast === 'function') showToast(msg, 'warn', 6000);
   }, 1000);
 }
@@ -247,8 +247,8 @@ async function checkBackupReminder() {
 
     const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
     const msg = isAr
-      ? '💾 تذكير: يُنصح بتصدير نسخة احتياطية من بياناتك أسبوعيًا. هل تريد الذهاب إلى الإعدادات الآن؟'
-      : '💾 Reminder: It is recommended to export a backup weekly. Go to Settings now?';
+      ? 'تذكير: يُنصح بتصدير نسخة احتياطية من بياناتك أسبوعيًا. هل تريد الذهاب إلى الإعدادات الآن؟'
+      : 'Reminder: It is recommended to export a backup weekly. Go to Settings now?';
 
     const ok = typeof showConfirm === 'function'
       ? await showConfirm(msg, {

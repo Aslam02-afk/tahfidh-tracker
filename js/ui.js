@@ -787,7 +787,20 @@ function surahSearchInput(id, selected) {
     const toast = document.createElement('div');
     toast.className = 'tt-toast' + (normalizedTone !== 'info' ? ' tt-toast-' + normalizedTone : '');
     toast.setAttribute('role', normalizedTone === 'error' ? 'alert' : 'status');
-    toast.textContent = text;
+    const cleanText = text.replace(/^[\u2705\u26A0\uFE0F\u274C\u{1F4BE}\u{1F4E1}\s]+/u, '').trim() || text;
+    const toneIconName = normalizedTone === 'ok'
+      ? 'check-circle'
+      : (normalizedTone === 'error' ? 'x-circle' : (normalizedTone === 'warn' ? 'alert-triangle' : 'info'));
+    if (typeof ttIcon === 'function') {
+      const iconWrap = document.createElement('span');
+      iconWrap.style.display = 'inline-flex';
+      iconWrap.style.flexShrink = '0';
+      iconWrap.innerHTML = ttIcon(toneIconName, { size: 17 });
+      toast.appendChild(iconWrap);
+    }
+    const textSpan = document.createElement('span');
+    textSpan.textContent = cleanText;
+    toast.appendChild(textSpan);
 
     let closed = false;
     const dismiss = function () {
@@ -830,11 +843,12 @@ function surahSearchInput(id, selected) {
     modal.setAttribute('aria-labelledby', 'ttConfirmTitle');
     modal.setAttribute('aria-describedby', 'ttConfirmMessage');
 
+    const closeIcon = typeof ttIcon === 'function' ? ttIcon('x', { size: 16 }) : '&times;';
     modal.innerHTML =
       '<div class="tt-modal-box" style="max-width:380px;">' +
         '<div class="tt-modal-header">' +
           '<div class="tt-modal-title" id="ttConfirmTitle"></div>' +
-          '<button type="button" class="tt-icon-btn" id="ttConfirmCloseBtn" aria-label="Close">✕</button>' +
+          '<button type="button" class="tt-icon-btn" id="ttConfirmCloseBtn" aria-label="Close">' + closeIcon + '</button>' +
         '</div>' +
         '<div class="tt-confirm-msg" id="ttConfirmMessage"></div>' +
         '<div class="tt-confirm-actions">' +
@@ -965,15 +979,17 @@ function surahSearchInput(id, selected) {
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     const isAr = isArabicUI();
     if (offline) {
-      banner.textContent = isAr
-        ? '📡 أنت غير متصل — يتم حفظ التعديلات محلياً'
-        : '📡 You are offline — changes are saved locally';
+      const offlineMsg = isAr
+        ? 'أنت غير متصل — يتم حفظ التعديلات محلياً'
+        : 'You are offline — changes are saved locally';
+      const wifiIcon = typeof ttIcon === 'function' ? ttIcon('wifi-off', { size: 15 }) : '';
+      banner.innerHTML = wifiIcon + '<span>' + escapeHtml(offlineMsg) + '</span>';
       banner.classList.add('show');
     } else {
       const wasVisible = banner.classList.contains('show');
       banner.classList.remove('show');
       if (announceOnline && wasVisible) {
-        showToast(isAr ? '✅ عاد الاتصال بالإنترنت' : '✅ Back online', 'ok', 2500);
+        showToast(isAr ? 'عاد الاتصال بالإنترنت' : 'Back online', 'ok', 2500);
       }
     }
   }

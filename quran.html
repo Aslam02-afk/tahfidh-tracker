@@ -204,7 +204,7 @@
                 <input type="search" id="surahSearch" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                   data-i18n-ph="quranSearchSurah" placeholder="ابحث عن سورة أو آية..."
                   onclick="expandJumpModal()" onfocus="expandJumpModal()" oninput="onQuranSearchInput(this.value)" />
-                <button type="button" id="surahSearchClear" class="surah-search-clear" onclick="clearQuranSearch()" aria-label="Clear" style="display:none;">✕</button>
+                <button type="button" id="surahSearchClear" class="surah-search-clear" onclick="clearQuranSearch()" aria-label="Clear" style="display:none;"><span data-tt-icon="x" data-tt-size="14"></span></button>
               </div>
             </div>
             <div class="surah-modal-list" id="surahList"></div>
@@ -246,6 +246,7 @@
     </div>
   </div>
 
+  <script src="js/icons.js"></script>
   <script src="js/photo-store.js"></script>
   <script src="js/db.js"></script>
   <script src="js/i18n.js"></script>

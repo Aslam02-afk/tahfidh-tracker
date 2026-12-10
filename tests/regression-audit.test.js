@@ -210,3 +210,30 @@ test('Quran reader O(1) index builds all 604 pages and 114 Surahs and Tahfidh/Mu
     assert.doesNotMatch(src, /\.normalize\s*\(/, `${jf} must never normalize raw KFGQPC aya_text`);
   }
 });
+
+test('Swipe-to-delete student cards, detail edit/delete actions, and vector SVG icons', () => {
+  const icons = require(path.join(ROOT, 'js/icons.js'));
+  const trashSvg = icons.ttIcon('trash', { size: 20 });
+  assert.ok(trashSvg.includes('viewBox="0 0 24 24"'), 'ttIcon should emit 24x24 viewBox');
+  assert.ok(trashSvg.includes('stroke="currentColor"'), 'ttIcon should inherit currentColor');
+  assert.ok(trashSvg.includes('aria-hidden="true"'), 'ttIcon should mark decorative SVG aria-hidden');
+
+  const classJs = fs.readFileSync(path.join(ROOT, 'js/class.js'), 'utf8');
+  assert.ok(classJs.includes('swipe-student-row'), 'class.js should wrap student cards in swipeable rows');
+  assert.ok(classJs.includes('swipe-delete-bg'), 'class.js should render red delete background layer');
+  assert.ok(!classJs.includes('data-action="edit-student"'), 'class.js student cards must not show inline edit icon');
+  assert.ok(!classJs.includes('data-action="delete-student"'), 'class.js student cards must not show inline delete icon');
+
+  const detailJs = fs.readFileSync(path.join(ROOT, 'js/student-detail.js'), 'utf8');
+  assert.ok(detailJs.includes('data-action="edit-student"'), 'student-detail.js must expose Edit Student');
+  assert.ok(detailJs.includes('data-action="delete-student"'), 'student-detail.js must expose Delete Student');
+
+  // Verify all HTML pages load js/icons.js and contain zero UI emoji icons
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{23F0}-\u{23FF}\u{2B50}\u{2705}\u{274C}\u{26A0}\u{2728}]/u;
+  const htmlFiles = fs.readdirSync(ROOT).filter((f) => f.endsWith('.html'));
+  for (const hf of htmlFiles) {
+    const html = fs.readFileSync(path.join(ROOT, hf), 'utf8');
+    assert.ok(html.includes('src="js/icons.js"'), `${hf} must load js/icons.js`);
+    assert.equal(emojiRe.test(html), false, `${hf} should not contain emoji UI icons`);
+  }
+});

@@ -21,9 +21,9 @@ function initDates() {
 
   const wm = document.getElementById('watermark');
   if (wm) {
-    wm.textContent = lang === 'en'
-      ? '⚡ Powered by AL HUDAA Program'
-      : '⚡ برعاية برنامج الهدى';
+    const zap = typeof ttIcon === 'function' ? ttIcon('zap', { size: 13 }) : '';
+    const txt = lang === 'en' ? 'Powered by AL HUDAA Program' : 'برعاية برنامج الهدى';
+    wm.innerHTML = `<span style="display:inline-flex; align-items:center; gap:5px;">${zap}<span>${escapeHtml(txt)}</span></span>`;
   }
 }
 initDates();

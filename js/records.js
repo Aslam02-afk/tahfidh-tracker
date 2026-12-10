@@ -392,8 +392,9 @@
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
           ${renderSessionHeadingDropdown('exam')}
-          <button type="button" id="startLiveExamBtn" class="btn btn-primary" style="font-size:0.82rem; padding:0.45rem 0.85rem;">
-            📖 ${escapeHtml(t('startLiveExam'))}
+          <button type="button" id="startLiveExamBtn" class="btn btn-primary tt-icon-inline" style="font-size:0.82rem; padding:0.45rem 0.85rem;">
+            ${typeof ttIcon === 'function' ? ttIcon('book-open', { size: 15 }) : ''}
+            <span>${escapeHtml(t('startLiveExam'))}</span>
           </button>
         </div>
 
@@ -873,8 +874,9 @@
         : 'You can pick a previous regular class day in the date picker above to view or edit an earlier record.';
 
       if (offCard) {
+        var offIcon = typeof ttIcon === 'function' ? ttIcon(isHol ? 'moon' : 'calendar', { size: 38 }) : '';
         offCard.innerHTML = `
-          <div style="font-size:2.4rem; margin-bottom:8px;">${isHol ? '🌙' : '🗓️'}</div>
+          <div style="color:var(--color-secondary); margin-bottom:10px; display:flex; justify-content:center;">${offIcon}</div>
           <div style="font-size:1.1rem; font-weight:900; color:var(--text-main);">${escapeHtml(title)}</div>
           ${sub}
           ${resumeHtml}

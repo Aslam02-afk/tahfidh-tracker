@@ -152,7 +152,11 @@ function closeThankYouModal() { qs('thankYouModal')?.classList.remove('show'); }
 function openThankYouModal(stars) {
   syncThankYouText();
   const el = qs('thankYouStars');
-  if (el) el.textContent = '⭐'.repeat(Math.min(5, Math.max(1, stars || 5)));
+  if (el) {
+    const count = Math.min(5, Math.max(1, stars || 5));
+    const starSvg = typeof ttIcon === 'function' ? ttIcon('star-filled', { size: 22 }) : '';
+    el.innerHTML = `<span style="display:inline-flex; align-items:center; gap:4px; color:var(--color-secondary);">${starSvg.repeat(count)}</span>`;
+  }
   qs('thankYouModal')?.classList.add('show');
 }
 
@@ -167,7 +171,10 @@ function updateStarsUI() {
   document.querySelectorAll("#starContainer .tt-star").forEach(btn => {
     const active = Number(btn.dataset.value) <= selectedStars;
     btn.classList.toggle("active", active);
-    btn.textContent = active ? "★" : "☆";
+    if (typeof ttIcon === 'function') {
+      btn.innerHTML = ttIcon(active ? 'star-filled' : 'star', { size: 22 });
+      btn.style.color = active ? 'var(--color-secondary)' : 'var(--text-muted)';
+    }
   });
 }
 
@@ -417,8 +424,8 @@ async function submitPinModal() {
   closePinSetupModal();
   showToast(
     _pinModalMode === 'change'
-      ? (isAr ? '✅ تم تحديث رمز PIN بنجاح' : '✅ PIN updated successfully')
-      : (isAr ? '✅ تم تفعيل قفل التطبيق بنجاح' : '✅ App PIN lock enabled'),
+      ? (isAr ? 'تم تحديث رمز PIN بنجاح' : 'PIN updated successfully')
+      : (isAr ? 'تم تفعيل قفل التطبيق بنجاح' : 'App PIN lock enabled'),
     'ok'
   );
 }
@@ -473,8 +480,8 @@ function syncJuzOrderUI() {
         const isAr = getLang() !== 'en';
         showToast(
           order === 'reverse'
-            ? (isAr ? '✅ تم اختيار الترتيب العكسي (الجزء 1 = عمّ)' : "✅ Set to Reverse Order (Juz 1 = 'Amma)")
-            : (isAr ? '✅ تم اختيار الترتيب العادي (الجزء 1 = الم)' : '✅ Set to Standard Order (Juz 1 = Al-Baqarah)'),
+            ? (isAr ? 'تم اختيار الترتيب العكسي (الجزء 1 = عمّ)' : "Set to Reverse Order (Juz 1 = 'Amma)")
+            : (isAr ? 'تم اختيار الترتيب العادي (الجزء 1 = الم)' : 'Set to Standard Order (Juz 1 = Al-Baqarah)'),
           'ok'
         );
       }

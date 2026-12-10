@@ -2144,7 +2144,7 @@ function renderBkList() {
           <div class="bk-name">${escapeHtml(label)}</div>
           <div class="bk-time">${escapeHtml(b.time || '')}</div>
         </div>
-        <button type="button" class="bk-del" onclick="event.stopPropagation(); deleteBookmark(${i})">✕</button>
+        <button type="button" class="bk-del" onclick="event.stopPropagation(); deleteBookmark(${i})" aria-label="Delete">${typeof ttIcon === 'function' ? ttIcon('x', { size: 15 }) : '&times;'}</button>
       </div>`;
   }).join('');
 }

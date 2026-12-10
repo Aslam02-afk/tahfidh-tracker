@@ -594,19 +594,20 @@
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-labelledby', 'exportModalTitle');
 
+    const ic = function (name, size) { return typeof ttIcon === 'function' ? ttIcon(name, { size: size || 16 }) : ''; };
     modal.innerHTML =
       '<div class="tt-modal-box" style="max-width:440px; max-height:90vh; overflow-y:auto;">' +
         '<div class="tt-modal-header">' +
-          '<div class="tt-modal-title" id="exportModalTitle">📤 ' + escapeHtml(isAr ? 'مشاركة / تصدير السجل' : 'Share / Export Record') + '</div>' +
-          '<button type="button" class="tt-icon-btn" id="exportCloseBtn" aria-label="' + (isAr ? 'إغلاق' : 'Close') + '">✕</button>' +
+          '<div class="tt-modal-title tt-icon-inline" id="exportModalTitle">' + ic('share', 18) + '<span>' + escapeHtml(isAr ? 'مشاركة / تصدير السجل' : 'Share / Export Record') + '</span></div>' +
+          '<button type="button" class="tt-icon-btn" id="exportCloseBtn" aria-label="' + (isAr ? 'إغلاق' : 'Close') + '">' + (ic('x', 16) || '&times;') + '</button>' +
         '</div>' +
 
         '<div class="form-group">' +
           '<label class="form-label">' + escapeHtml(isAr ? '1. اختر نطاق التقرير' : '1. Choose Scope') + '</label>' +
           '<div class="export-option-grid">' +
-            '<button type="button" class="export-opt-btn" data-exp-scope="exams"><span>🏆</span><span>' + escapeHtml(isAr ? 'الاختبارات فقط' : 'Exams Only') + '</span></button>' +
-            '<button type="button" class="export-opt-btn" data-exp-scope="custom"><span>📅</span><span>' + escapeHtml(isAr ? 'شهر / فترة' : 'Custom / Month') + '</span></button>' +
-            '<button type="button" class="export-opt-btn" data-exp-scope="full"><span>📚</span><span>' + escapeHtml(isAr ? 'السجل الكامل' : 'Full Record') + '</span></button>' +
+            '<button type="button" class="export-opt-btn" data-exp-scope="exams"><span>' + ic('trophy', 20) + '</span><span>' + escapeHtml(isAr ? 'الاختبارات فقط' : 'Exams Only') + '</span></button>' +
+            '<button type="button" class="export-opt-btn" data-exp-scope="custom"><span>' + ic('calendar', 20) + '</span><span>' + escapeHtml(isAr ? 'شهر / فترة' : 'Custom / Month') + '</span></button>' +
+            '<button type="button" class="export-opt-btn" data-exp-scope="full"><span>' + ic('layers', 20) + '</span><span>' + escapeHtml(isAr ? 'السجل الكامل' : 'Full Record') + '</span></button>' +
           '</div>' +
         '</div>' +
 
@@ -630,9 +631,9 @@
         '<div class="form-group">' +
           '<label class="form-label">' + escapeHtml(isAr ? '2. اختر صيغة التصدير' : '2. Choose Format') + '</label>' +
           '<div class="export-option-grid">' +
-            '<button type="button" class="export-opt-btn" data-exp-fmt="message"><span>💬</span><span>' + escapeHtml(isAr ? 'رسالة' : 'Message') + '</span></button>' +
-            '<button type="button" class="export-opt-btn" data-exp-fmt="picture"><span>🖼️</span><span>' + escapeHtml(isAr ? 'صورة PNG' : 'Picture') + '</span></button>' +
-            '<button type="button" class="export-opt-btn" data-exp-fmt="pdf"><span>📄</span><span>' + escapeHtml(isAr ? 'ملف PDF' : 'PDF') + '</span></button>' +
+            '<button type="button" class="export-opt-btn" data-exp-fmt="message"><span>' + ic('message', 20) + '</span><span>' + escapeHtml(isAr ? 'رسالة' : 'Message') + '</span></button>' +
+            '<button type="button" class="export-opt-btn" data-exp-fmt="picture"><span>' + ic('image', 20) + '</span><span>' + escapeHtml(isAr ? 'صورة PNG' : 'Picture') + '</span></button>' +
+            '<button type="button" class="export-opt-btn" data-exp-fmt="pdf"><span>' + ic('file-text', 20) + '</span><span>' + escapeHtml(isAr ? 'ملف PDF' : 'PDF') + '</span></button>' +
           '</div>' +
         '</div>' +
 
@@ -643,8 +644,8 @@
 
         '<div class="tt-actions" style="flex-wrap:wrap;">' +
           '<button type="button" class="btn btn-secondary" id="exportCancelBtn">' + escapeHtml(isAr ? 'إغلاق' : 'Close') + '</button>' +
-          '<button type="button" class="btn btn-secondary" id="exportCopyBtn" style="display:none;">📋 ' + escapeHtml(isAr ? 'نسخ' : 'Copy') + '</button>' +
-          '<button type="button" class="btn btn-primary" id="exportRunBtn">📤 ' + escapeHtml(isAr ? 'تصدير / مشاركة' : 'Export / Share') + '</button>' +
+          '<button type="button" class="btn btn-secondary tt-icon-inline" id="exportCopyBtn" style="display:none;">' + ic('copy', 15) + '<span>' + escapeHtml(isAr ? 'نسخ' : 'Copy') + '</span></button>' +
+          '<button type="button" class="btn btn-primary tt-icon-inline" id="exportRunBtn">' + ic('share', 15) + '<span>' + escapeHtml(isAr ? 'تصدير / مشاركة' : 'Export / Share') + '</span></button>' +
         '</div>' +
       '</div>';
 
@@ -672,13 +673,13 @@
 
       const runBtn = modal.querySelector('#exportRunBtn');
       if (state.format === 'message') {
-        runBtn.textContent = isAr ? '💬 مشاركة عبر واتساب' : '💬 Share via WhatsApp';
+        runBtn.innerHTML = ic('message', 16) + '<span>' + escapeHtml(isAr ? 'مشاركة عبر واتساب' : 'Share via WhatsApp') + '</span>';
         const rpt = currentReport();
         modal.querySelector('#exportMsgPreview').value = formatReportMessage(rpt, isAr);
       } else if (state.format === 'picture') {
-        runBtn.textContent = isAr ? '🖼️ تحميل / مشاركة الصورة' : '🖼️ Download / Share PNG';
+        runBtn.innerHTML = ic('image', 16) + '<span>' + escapeHtml(isAr ? 'تحميل / مشاركة الصورة' : 'Download / Share PNG') + '</span>';
       } else {
-        runBtn.textContent = isAr ? '📄 تحميل / مشاركة PDF' : '📄 Download / Share PDF';
+        runBtn.innerHTML = ic('file-text', 16) + '<span>' + escapeHtml(isAr ? 'تحميل / مشاركة PDF' : 'Download / Share PDF') + '</span>';
       }
     }
 
@@ -713,11 +714,11 @@
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           await navigator.clipboard.writeText(txt);
-          showToast(isAr ? '✅ تم نسخ الرسالة' : '✅ Message copied to clipboard', 'ok');
+          showToast(isAr ? 'تم نسخ الرسالة' : 'Message copied to clipboard', 'ok');
         } else {
           modal.querySelector('#exportMsgPreview').select();
           document.execCommand('copy');
-          showToast(isAr ? '✅ تم نسخ الرسالة' : '✅ Message copied', 'ok');
+          showToast(isAr ? 'تم نسخ الرسالة' : 'Message copied', 'ok');
         }
       } catch (_) {
         showToast(isAr ? 'تعذّر النسخ التلقائي' : 'Could not copy automatically', 'warn');
@@ -744,7 +745,7 @@
           const text = formatReportMessage(report, isAr);
           const phone = (report.student.phone || '').replace(/\D/g, '');
           window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank');
-          showToast(isAr ? '✅ تم فتح واتساب بالتقرير' : '✅ Opened WhatsApp with report', 'ok');
+          showToast(isAr ? 'تم فتح واتساب بالتقرير' : 'Opened WhatsApp with report', 'ok');
         } else if (state.format === 'picture') {
           await ensureReportFontsLoaded();
           const canvases = renderReportToCanvases(report, isAr, true);
@@ -752,7 +753,7 @@
           if (!blob) throw new Error('PNG render failed');
           const res = await shareOrDownloadBlob(blob, fileBase + '.png', getScopeTitle(report, isAr));
           if (res !== 'cancelled') {
-            showToast(isAr ? '✅ تم تصدير صورة التقرير (PNG)' : '✅ Report image (PNG) exported', 'ok');
+            showToast(isAr ? 'تم تصدير صورة التقرير (PNG)' : 'Report image (PNG) exported', 'ok');
           }
         } else if (state.format === 'pdf') {
           if (!window.OfflinePdfWriter) throw new Error('Offline PDF writer unavailable');
@@ -761,7 +762,7 @@
           const pdfBlob = window.OfflinePdfWriter.createA4PdfBlobFromCanvases(canvases, 0.92);
           const res = await shareOrDownloadBlob(pdfBlob, fileBase + '.pdf', getScopeTitle(report, isAr));
           if (res !== 'cancelled') {
-            showToast(isAr ? '✅ تم تصدير ملف PDF بنجاح (دون إنترنت)' : '✅ Offline A4 PDF exported', 'ok');
+            showToast(isAr ? 'تم تصدير ملف PDF بنجاح (دون إنترنت)' : 'Offline A4 PDF exported', 'ok');
           }
         }
       } catch (err) {

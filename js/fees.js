@@ -120,8 +120,9 @@
 
     let html = '';
     if (_unpaidPeriods.length === 0) {
-      html = `<div style="color:#16A34A; font-weight:700; text-align:center; padding:8px;">
-        ✅ ${isAr ? 'جميع الفترات مدفوعة' : 'All periods paid'}
+      const checkSvg = typeof ttIcon === 'function' ? ttIcon('check-circle', { size: 16 }) : '';
+      html = `<div style="color:#16A34A; font-weight:700; text-align:center; padding:8px; display:flex; align-items:center; justify-content:center; gap:6px;">
+        ${checkSvg}<span>${isAr ? 'جميع الفترات مدفوعة' : 'All periods paid'}</span>
       </div>`;
     } else {
       _unpaidPeriods.forEach(p => {

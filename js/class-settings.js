@@ -250,8 +250,8 @@
     saveBtn.textContent = isAr ? 'جارٍ الحفظ...' : 'Saving...';
     try {
       await syncPushScheduleIfEnabled();
-      showPushStatus(isAr ? '✅ تم حفظ جدول الحلقة بنجاح' : '✅ Class schedule saved', 'ok');
-      showToast(isAr ? '✅ تم حفظ جدول الحلقة بنجاح' : '✅ Class schedule saved', 'ok');
+      showPushStatus(isAr ? 'تم حفظ جدول الحلقة بنجاح' : 'Class schedule saved', 'ok');
+      showToast(isAr ? 'تم حفظ جدول الحلقة بنجاح' : 'Class schedule saved', 'ok');
       if (window.TahfidhNotify && halaqah.remindersEnabled) {
         window.TahfidhNotify.checkDueClassReminders({ source: 'schedule-save' });
       }
@@ -267,7 +267,9 @@
   function showPushStatus(msg, tone) {
     const el = qs('pushStatusPill');
     if (!el) return;
-    el.textContent = msg;
+    const iconName = tone === 'error' ? 'x-circle' : (tone === 'warn' ? 'alert-triangle' : 'check-circle');
+    const svg = typeof ttIcon === 'function' ? ttIcon(iconName, { size: 15 }) : '';
+    el.innerHTML = `<span style="display:inline-flex; align-items:center; gap:6px;">${svg}<span>${escapeHtml(msg)}</span></span>`;
     el.className = 'cs-status-pill show';
     if (tone === 'error') {
       el.style.background = '#FEE2E2';
@@ -572,12 +574,12 @@
     if (backgroundPushActive) {
       showPushStatus(
         isAr
-          ? `✅ تم تفعيل تنبيهات الحلقة بنجاح (${halaqah.reminderTime})`
-          : `✅ Class reminders active (${halaqah.reminderTime})`,
+          ? `تم تفعيل تنبيهات الحلقة بنجاح (${halaqah.reminderTime})`
+          : `Class reminders active (${halaqah.reminderTime})`,
         'ok'
       );
     } else {
-      showPushStatus(pushWarnMsg || (isAr ? `✅ تم تفعيل تنبيهات الحلقة (${halaqah.reminderTime})` : `✅ Class reminders active (${halaqah.reminderTime})`), 'warn');
+      showPushStatus(pushWarnMsg || (isAr ? `تم تفعيل تنبيهات الحلقة (${halaqah.reminderTime})` : `Class reminders active (${halaqah.reminderTime})`), 'warn');
     }
   }
 
@@ -666,8 +668,8 @@
           syncTestNotificationUI();
           showPushStatus(
             isAr
-              ? '✅ تم التحقق من الإشعارات بنجاح على هذا الجهاز'
-              : '✅ Notifications verified on this device',
+              ? 'تم التحقق من الإشعارات بنجاح على هذا الجهاز'
+              : 'Notifications verified on this device',
             'ok'
           );
         } else {

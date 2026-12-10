@@ -46,8 +46,9 @@
           <option value="5" selected>5</option>
           <option value="7">7</option>
         </select>
-        <button type="button" id="liveRegenAllBtn" class="btn btn-secondary live-mini-btn">
-          🔀 <span data-i18n="liveNewPassages">مواضع جديدة</span>
+        <button type="button" id="liveRegenAllBtn" class="btn btn-secondary live-mini-btn tt-icon-inline">
+          <span data-tt-icon="shuffle" data-tt-size="14"></span>
+          <span data-i18n="liveNewPassages">مواضع جديدة</span>
         </button>
       </div>
       <button type="button" id="liveSwapOneBtn" class="btn btn-secondary live-mini-btn">
@@ -80,8 +81,9 @@
 
     <!-- Prominent Undo Bar -->
     <div class="live-undo-bar">
-      <button type="button" id="liveUndoBtn" class="btn btn-secondary live-undo-btn" disabled>
-        ↩ <span id="liveUndoBtnText" data-i18n="liveUndoLast">تراجع</span>
+      <button type="button" id="liveUndoBtn" class="btn btn-secondary live-undo-btn tt-icon-inline" style="justify-content:center;" disabled>
+        <span data-tt-icon="undo" data-tt-size="15"></span>
+        <span id="liveUndoBtnText" data-i18n="liveUndoLast">تراجع</span>
       </button>
       <button type="button" id="liveResetAllBtn" class="btn btn-secondary live-reset-all-btn">
         ↺ <span data-i18n="liveResetScore">تصفير</span>
@@ -97,8 +99,9 @@
   </section>
 
   <div class="standalone-action-wrap" style="margin-bottom:24px;">
-    <button type="button" id="liveFinishSaveBtn" class="btn btn-success btn-full" style="font-size:1.05rem; padding:0.9rem; font-weight:900;">
-      ✅ <span data-i18n="liveFinishSave">إنهاء وحفظ الاختبار</span>
+    <button type="button" id="liveFinishSaveBtn" class="btn btn-success btn-full" style="font-size:1.05rem; padding:0.9rem; font-weight:900; display:flex; align-items:center; justify-content:center; gap:8px;">
+      <span data-tt-icon="check-circle" data-tt-size="19"></span>
+      <span data-i18n="liveFinishSave">إنهاء وحفظ الاختبار</span>
     </button>
   </div>
 
@@ -108,7 +111,10 @@
 <div id="postExamShareModal" class="tt-modal" role="dialog" aria-modal="true" aria-labelledby="postExamModalTitle">
   <div class="tt-modal-box" style="max-width:420px;">
     <div class="tt-modal-header">
-      <div class="tt-modal-title" id="postExamModalTitle">✅ <span data-i18n="postExamSavedTitle">تم حفظ النتيجة — إرسال لولي الأمر؟</span></div>
+      <div class="tt-modal-title tt-icon-inline" id="postExamModalTitle">
+        <span data-tt-icon="check-circle" data-tt-size="19" style="color:var(--success);"></span>
+        <span data-i18n="postExamSavedTitle">تم حفظ النتيجة — إرسال لولي الأمر؟</span>
+      </div>
     </div>
 
     <div id="postExamSummaryBox" class="post-exam-summary-box"></div>
@@ -119,14 +125,17 @@
         <span data-i18n="postExamSendMsg">إرسال رسالة واتساب</span>
       </button>
       <button type="button" id="postExamCopyBtn" class="btn btn-secondary btn-full post-exam-btn">
-        📋 <span data-i18n="postExamCopyMsg">نسخ رسالة النتيجة</span>
+        <span data-tt-icon="copy" data-tt-size="17"></span>
+        <span data-i18n="postExamCopyMsg">نسخ رسالة النتيجة</span>
       </button>
       <div class="grid-2" style="gap:8px;">
         <button type="button" id="postExamPictureBtn" class="btn btn-secondary post-exam-btn">
-          🖼️ <span data-i18n="postExamSendPic">إرسال صورة</span>
+          <span data-tt-icon="image" data-tt-size="17"></span>
+          <span data-i18n="postExamSendPic">إرسال صورة</span>
         </button>
         <button type="button" id="postExamPdfBtn" class="btn btn-secondary post-exam-btn">
-          📄 <span data-i18n="postExamSendPdf">إرسال PDF</span>
+          <span data-tt-icon="file-text" data-tt-size="17"></span>
+          <span data-i18n="postExamSendPdf">إرسال PDF</span>
         </button>
       </div>
       <button type="button" id="postExamDoneBtn" class="btn btn-primary btn-full post-exam-btn" style="margin-top:4px;">
@@ -136,6 +145,7 @@
   </div>
 </div>
 
+<script src="js/icons.js"></script>
 <script src="js/photo-store.js"></script>
 <script src="js/db.js"></script>
 <script src="js/i18n.js"></script>
