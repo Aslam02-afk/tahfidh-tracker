@@ -96,10 +96,10 @@
             <div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">${escapeHtml(rangeTxt)}</div>
           </div>
           <div style="display:flex; gap:6px; flex-shrink:0;">
-            <button type="button" class="btn btn-secondary" style="padding:0.4rem 0.6rem;" data-h-action="edit" data-h-id="${safeId}" title="Edit">
+            <button type="button" class="btn btn-secondary" style="padding:0.4rem 0.6rem;" data-h-action="edit" data-h-id="${safeId}" title="Edit" aria-label="${escapeHtml(isAr ? 'تعديل الإجازة' : 'Edit holiday')}">
               <img src="icons/edit icon.svg" style="width:15px; height:15px;" alt="">
             </button>
-            <button type="button" class="btn btn-danger-soft" style="padding:0.4rem 0.6rem;" data-h-action="delete" data-h-id="${safeId}" title="Delete">
+            <button type="button" class="btn btn-danger-soft" style="padding:0.4rem 0.6rem;" data-h-action="delete" data-h-id="${safeId}" title="Delete" aria-label="${escapeHtml(isAr ? 'حذف الإجازة' : 'Delete holiday')}">
               <img src="icons/delete icon.svg" style="width:15px; height:15px;" alt="">
             </button>
           </div>
@@ -123,11 +123,11 @@
     const label     = qs('holidayLabel').value.trim();
 
     if (!startDate || !endDate) {
-      alert(isAr ? 'يرجى تحديد تاريخ البداية والنهاية' : 'Please choose both start and end dates');
+      showToast(isAr ? 'يرجى تحديد تاريخ البداية والنهاية' : 'Please choose both start and end dates', 'warn');
       return;
     }
     if (startDate > endDate) {
-      alert(isAr ? 'تاريخ البداية يجب أن يكون قبل أو يساوي تاريخ النهاية' : 'Start date must be on or before end date');
+      showToast(isAr ? 'تاريخ البداية يجب أن يكون قبل أو يساوي تاريخ النهاية' : 'Start date must be on or before end date', 'warn');
       return;
     }
 
@@ -156,7 +156,7 @@
 
   qs('cancelHolidayEditBtn').onclick = resetHolidayForm;
 
-  qs('holidaysList').addEventListener('click', function(e) {
+  qs('holidaysList').addEventListener('click', async function(e) {
     const btn = e.target.closest('[data-h-action]');
     if (!btn) return;
     const action = btn.dataset.hAction;
@@ -175,11 +175,18 @@
       qs('cancelHolidayEditBtn').style.display = 'inline-block';
       qs('holidayStart').focus();
     } else if (action === 'delete') {
-      if (!confirm(isAr ? 'حذف هذه الإجازة؟' : 'Delete this holiday?')) return;
+      const confirmed = await showConfirm(isAr ? 'هل تريد حذف هذه الإجازة؟' : 'Delete this holiday?', {
+        title: isAr ? 'حذف الإجازة' : 'Delete Holiday',
+        confirmText: isAr ? 'حذف' : 'Delete',
+        cancelText: isAr ? 'إلغاء' : 'Cancel',
+        danger: true
+      });
+      if (!confirmed) return;
       halaqah.holidays = holidays.filter(h => h.id !== id);
       saveClass(halaqah);
       if (qs('editingHolidayId').value === id) resetHolidayForm();
       renderHolidaysList();
+      showToast(isAr ? 'تم حذف الإجازة' : 'Holiday deleted', 'ok');
       syncPushScheduleIfEnabled();
     }
   });
@@ -231,14 +238,28 @@
   }
 
   qs('saveScheduleBtn').onclick = async function() {
+    const saveBtn = this;
     if (!saveScheduleFields()) return;
     if (window.TahfidhNotify) {
       window.TahfidhNotify.resetClassReminderSent(classId);
     }
-    showPushStatus(isAr ? '✅ تم حفظ جدول الحلقة بنجاح' : '✅ Class schedule saved', 'ok');
-    await syncPushScheduleIfEnabled();
-    if (window.TahfidhNotify && halaqah.remindersEnabled) {
-      window.TahfidhNotify.checkDueClassReminders({ source: 'schedule-save' });
+    const origText = saveBtn.textContent;
+    saveBtn.disabled = true;
+    saveBtn.classList.add('is-loading');
+    saveBtn.setAttribute('aria-busy', 'true');
+    saveBtn.textContent = isAr ? 'جارٍ الحفظ...' : 'Saving...';
+    try {
+      await syncPushScheduleIfEnabled();
+      showPushStatus(isAr ? '✅ تم حفظ جدول الحلقة بنجاح' : '✅ Class schedule saved', 'ok');
+      showToast(isAr ? '✅ تم حفظ جدول الحلقة بنجاح' : '✅ Class schedule saved', 'ok');
+      if (window.TahfidhNotify && halaqah.remindersEnabled) {
+        window.TahfidhNotify.checkDueClassReminders({ source: 'schedule-save' });
+      }
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.classList.remove('is-loading');
+      saveBtn.removeAttribute('aria-busy');
+      saveBtn.textContent = origText;
     }
   };
 
@@ -406,7 +427,17 @@
   }
 
   qs('remindersToggle').onchange = async function() {
-    const enabled = this.checked;
+    const toggleEl = this;
+    const enabled = toggleEl.checked;
+    toggleEl.disabled = true;
+    try {
+      await handleRemindersToggleChange(toggleEl, enabled);
+    } finally {
+      toggleEl.disabled = false;
+    }
+  };
+
+  async function handleRemindersToggleChange(toggleEl, enabled) {
     saveScheduleFields();
 
     if (!enabled) {
@@ -444,7 +475,7 @@
     // Request browser notification permission
     if (!('Notification' in window) || !('serviceWorker' in navigator)) {
       console.warn('[TahfidhNotify] Cannot enable reminders: Notification or serviceWorker API missing.');
-      this.checked = false;
+      toggleEl.checked = false;
       showPushStatus(
         isAr ? 'متصفحك لا يدعم إشعارات الويب (على iPhone ثبّت التطبيق على الشاشة الرئيسية أولاً)' : 'Web Push is not supported in this browser (on iOS, add to Home Screen first)',
         'error'
@@ -463,7 +494,7 @@
     }
     if (perm !== 'granted') {
       console.warn('[TahfidhNotify] Notification permission not granted:', perm);
-      this.checked = false;
+      toggleEl.checked = false;
       showPushStatus(
         isAr ? 'تم رفض إذن الإشعارات. فعّله من إعدادات المتصفح.' : 'Notification permission denied. Please enable it in browser settings.',
         'error'
@@ -478,7 +509,7 @@
 
     if (!sw.reg) {
       console.error('[TahfidhNotify] Service worker registration missing while enabling reminders:', sw);
-      this.checked = false;
+      toggleEl.checked = false;
       showPushStatus(formatNotifyFailure(sw), 'error');
       return;
     }
@@ -548,7 +579,7 @@
     } else {
       showPushStatus(pushWarnMsg || (isAr ? `✅ تم تفعيل تنبيهات الحلقة (${halaqah.reminderTime})` : `✅ Class reminders active (${halaqah.reminderTime})`), 'warn');
     }
-  };
+  }
 
   // ── 4. One-Time Test Notification Confirmation (per device) ──────────────
   const TEST_NOTIF_CONFIRMED_KEY = 'tahfidh_test_notification_confirmed';

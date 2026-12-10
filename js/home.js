@@ -73,7 +73,7 @@ function renderClasses() {
     return `
       <article class="card" style="cursor:pointer; position:relative; ${cardBgStyle}" data-action="open-class" data-class-id="${safeId}">
         <button type="button" style="position:absolute;top:10px;inset-inline-end:10px;background:none;border:none;padding:5px;cursor:pointer;opacity:0.45;z-index:1;"
-          data-action="edit-class" data-class-id="${safeId}">
+          data-action="edit-class" data-class-id="${safeId}" aria-label="${escapeHtml(t('edit'))}">
           <img src="icons/edit icon.svg" style="width:18px;height:18px;" alt="">
         </button>
         <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
@@ -102,7 +102,7 @@ function renderClasses() {
         </div>
         <div style="display:flex; gap:8px; margin-top:12px;">
           <button type="button" class="btn btn-danger-soft" style="flex:1; padding:0.35rem 0.8rem; display:flex; align-items:center; justify-content:center; gap:6px;"
-            data-action="delete-class" data-class-id="${safeId}">
+            data-action="delete-class" data-class-id="${safeId}" aria-label="${escapeHtml(getLang() === 'en' ? 'Delete class' : 'حذف الحلقة')}">
             <img src="icons/delete icon.svg" style="width:18px; height:18px;" alt="">
           </button>
         </div>
@@ -110,12 +110,20 @@ function renderClasses() {
   }).join('');
 }
 
-function confirmDeleteClass(id, name) {
+async function confirmDeleteClass(id, name) {
   const h = getHalaqahById(id);
   const label = name !== undefined ? name : (h ? h.name : '');
-  if (confirm(t('confirmDeleteClass').replace('$1', label))) {
+  const isAr = getLang() !== 'en';
+  const confirmed = await showConfirm(t('confirmDeleteClass').replace('$1', label), {
+    title: isAr ? 'حذف الحلقة' : 'Delete Class',
+    confirmText: isAr ? 'حذف' : 'Delete',
+    cancelText: isAr ? 'إلغاء' : 'Cancel',
+    danger: true
+  });
+  if (confirmed) {
     deleteClass(id);
     renderClasses();
+    showToast(isAr ? 'تم حذف الحلقة' : 'Class deleted', 'ok');
   }
 }
 

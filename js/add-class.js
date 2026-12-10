@@ -67,7 +67,7 @@
         qs('teacherPhotoClearBtn').style.display = 'block';
       })
       .catch(function() {
-        alert(getLang() === 'ar' ? 'تعذّر قراءة الصورة. يرجى اختيار صورة صالحة.' : 'Could not read image. Please choose a valid image file.');
+        showToast(getLang() === 'ar' ? 'تعذّر قراءة الصورة. يرجى اختيار صورة صالحة.' : 'Could not read image. Please choose a valid image file.', 'error');
         input.value = '';
       });
   };
@@ -167,7 +167,7 @@
   // ── Save ──────────────────────────────────────────────────────────────────
   qs("btnSave").onclick = function() {
     const name = qs("className").value.trim();
-    if (!name) { alert(t('enterClassName')); return; }
+    if (!name) { showToast(t('enterClassName'), 'warn'); qs("className").focus(); return; }
 
     const feesEnabled = qs('feesEnabled').checked;
 
@@ -201,9 +201,16 @@
     location.href = isEdit ? 'class.html?classId=' + encodeURIComponent(halaqah.id) : 'index.html';
   };
 
-  qs("btnDelete").onclick = function() {
+  qs("btnDelete").onclick = async function() {
     const h = getHalaqahById(classId);
-    if (confirm(t('confirmDeleteClassFull').replace('$1', h ? h.name : ''))) {
+    const isAr = getLang() !== 'en';
+    const confirmed = await showConfirm(t('confirmDeleteClassFull').replace('$1', h ? h.name : ''), {
+      title: isAr ? 'حذف الحلقة' : 'Delete Class',
+      confirmText: isAr ? 'حذف' : 'Delete',
+      cancelText: isAr ? 'إلغاء' : 'Cancel',
+      danger: true
+    });
+    if (confirmed) {
       deleteClass(classId);
       location.href = 'index.html';
     }

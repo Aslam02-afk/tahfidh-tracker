@@ -17,11 +17,11 @@
 <div id="tab-settings" class="app-tab-view active" data-tab="settings">
 
 <header class="app-header">
-  <button class="menu-btn" onclick="if(typeof navigateToTab==='function'){navigateToTab('home');}else{location.href='index.html';}" title="Back"><img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
+  <button class="menu-btn" onclick="if(typeof navigateToTab==='function'){navigateToTab('home');}else{location.href='index.html';}" title="Back" aria-label="Back"><img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
   <div class="app-title" data-i18n="settings">الإعدادات</div>
   <div style="display:flex; gap:4px;">
-    <button data-lang-toggle class="lang-switcher" onclick="toggleLang()" title="Language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
-    <button data-dark-toggle data-icon-size="20" class="lang-switcher" onclick="toggleDarkMode()"><img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
+    <button data-lang-toggle class="lang-switcher" onclick="toggleLang()" title="Language" aria-label="Switch language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
+    <button data-dark-toggle data-icon-size="20" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode"><img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
   </div>
 </header>
 
@@ -178,11 +178,11 @@
 <footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
 
 <!-- Rate Modal -->
-<div class="tt-modal" id="rateModal">
+<div class="tt-modal" id="rateModal" role="dialog" aria-modal="true" aria-labelledby="rateModalTitle">
   <div class="tt-modal-box">
     <div class="tt-modal-header">
       <div class="tt-modal-title" id="rateModalTitle" data-i18n="rateModalTitle">قيّم Tahfidh Tracker</div>
-      <button class="tt-icon-btn" id="rateCloseBtn" type="button">✕</button>
+      <button class="tt-icon-btn" id="rateCloseBtn" type="button" aria-label="Close">✕</button>
     </div>
     <div class="tt-stars" id="starContainer">
       <button type="button" class="tt-star" data-value="1">☆</button>
@@ -201,7 +201,7 @@
 </div>
 
 <!-- Thank You Modal -->
-<div class="tt-modal" id="thankYouModal">
+<div class="tt-modal" id="thankYouModal" role="dialog" aria-modal="true" aria-labelledby="thankYouTitle">
   <div class="tt-modal-box tt-thanks">
     <div class="tt-thanks-icon">🌟</div>
     <div class="tt-modal-title" id="thankYouTitle" data-i18n="thankTitle">شكرًا لك!</div>

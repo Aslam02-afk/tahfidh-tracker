@@ -15,14 +15,14 @@
 <body translate="no" class="notranslate">
 
   <header class="app-header">
-    <button class="menu-btn" onclick="history.back()" title="Back"><img src="icons/back icon.svg" class="icon-back"
+    <button class="menu-btn" onclick="history.back()" title="Back" aria-label="Back"><img src="icons/back icon.svg" class="icon-back"
         style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
     <div class="app-title" id="pageTitle" data-i18n="addNewClass">إضافة حلقة جديدة</div>
     <div style="display:flex; gap:4px;">
-      <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language"><img
+      <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language"><img
           src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);"
           alt="Language"></button>
-      <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()"><img src="icons/day time icon.svg"
+      <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode"><img src="icons/day time icon.svg"
           style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
     </div>
   </header>

@@ -49,14 +49,14 @@
   <div id="appTabStage" class="app-tab-stage">
     <div id="tab-home" class="app-tab-view active" data-tab="home">
       <header class="app-header">
-        <button id="langToggle" data-lang-toggle class="lang-switcher" onclick="toggleLang()" title="Language">
+        <button id="langToggle" data-lang-toggle class="lang-switcher" onclick="toggleLang()" title="Language" aria-label="Switch language">
           <img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language">
         </button>
         <div style="text-align:center;">
           <div class="app-title" data-i18n="appTitle">متتبع التحفيظ</div>
           <div style="font-size:0.75rem; opacity:0.85;" data-i18n="appSub">نظام إدارة التحفيظ</div>
         </div>
-        <button id="darkToggle" data-dark-toggle data-icon-size="20" class="lang-switcher" onclick="toggleDarkMode()">
+        <button id="darkToggle" data-dark-toggle data-icon-size="20" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode">
           <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
         </button>
       </header>
@@ -99,7 +99,7 @@
       </footer>
 
       <!-- Rate Prompt Modal -->
-      <div class="tt-modal" id="ratePromptModal" onclick="if(event.target===this) document.getElementById('ratePromptModal').classList.remove('show')">
+      <div class="tt-modal" id="ratePromptModal" role="dialog" aria-modal="true" aria-label="Rate Tahfidh Tracker" onclick="if(event.target===this) document.getElementById('ratePromptModal').classList.remove('show')">
         <div class="tt-modal-box" style="text-align:center; max-width:360px;">
           <div style="margin-bottom:8px;">
             <img src="icons/star-gold icon.svg" style="width:52px; height:52px;" alt="Star">

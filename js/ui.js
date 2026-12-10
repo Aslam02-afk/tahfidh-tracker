@@ -746,3 +746,241 @@ function surahSearchInput(id, selected) {
     }
   };
 })();
+
+// ===== Shared Non-Blocking Toasts, Accessible Confirm Modal & Offline Banner =====
+(function setupSharedFeedbackUI() {
+  const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function isArabicUI() {
+    return typeof getLang === 'function' ? getLang() !== 'en' : true;
+  }
+
+  // ── 1. Non-Blocking Toast Notifications ──────────────────────────────────
+  function getToastHost() {
+    let host = document.getElementById('ttToastHost');
+    if (!host && document.body) {
+      host = document.createElement('div');
+      host.id = 'ttToastHost';
+      host.className = 'tt-toast-host';
+      host.setAttribute('role', 'status');
+      host.setAttribute('aria-live', 'polite');
+      host.setAttribute('aria-atomic', 'true');
+      document.body.appendChild(host);
+    }
+    return host;
+  }
+
+  function showToast(message, tone, durationMs) {
+    const text = String(message == null ? '' : message).trim();
+    if (!text) return;
+    const host = getToastHost();
+    if (!host) {
+      console.log('[Toast]', text);
+      return;
+    }
+
+    const normalizedTone = tone === 'success' ? 'ok' : (tone || 'info');
+    const toast = document.createElement('div');
+    toast.className = 'tt-toast' + (normalizedTone !== 'info' ? ' tt-toast-' + normalizedTone : '');
+    toast.setAttribute('role', normalizedTone === 'error' ? 'alert' : 'status');
+    toast.textContent = text;
+
+    let closed = false;
+    const dismiss = function () {
+      if (closed) return;
+      closed = true;
+      toast.classList.add('tt-toast-out');
+      setTimeout(function () {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 200);
+    };
+
+    toast.addEventListener('click', dismiss);
+
+    // Keep stack tidy (max 3 visible toasts)
+    while (host.children.length >= 3) {
+      host.removeChild(host.firstChild);
+    }
+    host.appendChild(toast);
+
+    const ttl = typeof durationMs === 'number'
+      ? durationMs
+      : (normalizedTone === 'error' ? 5000 : 3500);
+    if (ttl > 0) setTimeout(dismiss, ttl);
+  }
+
+  // ── 2. Accessible Confirmation Modal (RTL/LTR, Escape, Focus Trap) ───────
+  let activeConfirmResolver = null;
+  let previousFocusEl = null;
+
+  function ensureConfirmModal() {
+    let modal = document.getElementById('ttConfirmModal');
+    if (modal) return modal;
+    if (!document.body) return null;
+
+    modal = document.createElement('div');
+    modal.id = 'ttConfirmModal';
+    modal.className = 'tt-modal';
+    modal.setAttribute('role', 'alertdialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'ttConfirmTitle');
+    modal.setAttribute('aria-describedby', 'ttConfirmMessage');
+
+    modal.innerHTML =
+      '<div class="tt-modal-box" style="max-width:380px;">' +
+        '<div class="tt-modal-header">' +
+          '<div class="tt-modal-title" id="ttConfirmTitle"></div>' +
+          '<button type="button" class="tt-icon-btn" id="ttConfirmCloseBtn" aria-label="Close">✕</button>' +
+        '</div>' +
+        '<div class="tt-confirm-msg" id="ttConfirmMessage"></div>' +
+        '<div class="tt-confirm-actions">' +
+          '<button type="button" class="btn btn-secondary" id="ttConfirmCancelBtn"></button>' +
+          '<button type="button" class="btn btn-primary" id="ttConfirmOkBtn"></button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+
+    const closeWith = function (accepted) {
+      modal.classList.remove('show');
+      const resolve = activeConfirmResolver;
+      activeConfirmResolver = null;
+      if (previousFocusEl && typeof previousFocusEl.focus === 'function') {
+        try { previousFocusEl.focus(); } catch (_) {}
+      }
+      previousFocusEl = null;
+      if (resolve) resolve(Boolean(accepted));
+    };
+
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) closeWith(false);
+    });
+    modal.querySelector('#ttConfirmCloseBtn').addEventListener('click', function () { closeWith(false); });
+    modal.querySelector('#ttConfirmCancelBtn').addEventListener('click', function () { closeWith(false); });
+    modal.querySelector('#ttConfirmOkBtn').addEventListener('click', function () { closeWith(true); });
+    modal._closeWith = closeWith;
+    return modal;
+  }
+
+  function showConfirm(message, options) {
+    const opts = options || {};
+    const modal = ensureConfirmModal();
+    if (!modal) {
+      return Promise.resolve(false);
+    }
+
+    // Cancel any existing open confirmation before opening a new one
+    if (activeConfirmResolver && typeof modal._closeWith === 'function') {
+      modal._closeWith(false);
+    }
+
+    const isAr = isArabicUI();
+    const titleEl  = modal.querySelector('#ttConfirmTitle');
+    const msgEl    = modal.querySelector('#ttConfirmMessage');
+    const cancelEl = modal.querySelector('#ttConfirmCancelBtn');
+    const okEl     = modal.querySelector('#ttConfirmOkBtn');
+    const closeEl  = modal.querySelector('#ttConfirmCloseBtn');
+
+    titleEl.textContent  = opts.title || (opts.danger ? (isAr ? 'تأكيد الحذف' : 'Confirm Action') : (isAr ? 'تأكيد' : 'Confirm'));
+    msgEl.textContent    = String(message || '');
+    cancelEl.textContent = opts.cancelText || (isAr ? 'إلغاء' : 'Cancel');
+    okEl.textContent     = opts.confirmText || (isAr ? 'تأكيد' : 'Confirm');
+    okEl.className       = 'btn ' + (opts.danger ? 'btn-danger' : 'btn-primary');
+    closeEl.setAttribute('aria-label', isAr ? 'إغلاق' : 'Close');
+
+    previousFocusEl = document.activeElement;
+    modal.classList.add('show');
+
+    setTimeout(function () {
+      try { (opts.danger ? cancelEl : okEl).focus(); } catch (_) {}
+    }, 20);
+
+    return new Promise(function (resolve) {
+      activeConfirmResolver = resolve;
+    });
+  }
+
+  // ── 3. Global Modal Escape-to-Close & Focus Trap ─────────────────────────
+  function getTopOpenModal() {
+    const modals = document.querySelectorAll('.tt-modal.show, .surah-modal.show, .bk-modal.show');
+    return modals.length ? modals[modals.length - 1] : null;
+  }
+
+  document.addEventListener('keydown', function (e) {
+    const topModal = getTopOpenModal();
+    if (!topModal) return;
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (topModal.id === 'ttConfirmModal' && typeof topModal._closeWith === 'function') {
+        topModal._closeWith(false);
+      } else {
+        topModal.classList.remove('show');
+      }
+      return;
+    }
+
+    if (e.key === 'Tab') {
+      const focusables = Array.from(topModal.querySelectorAll(FOCUSABLE_SELECTOR))
+        .filter(function (el) { return el.offsetParent !== null; });
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last  = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !topModal.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else {
+        if (document.activeElement === last || !topModal.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+  });
+
+  // ── 4. Offline Connectivity Banner ───────────────────────────────────────
+  function ensureOfflineBanner() {
+    let banner = document.getElementById('ttOfflineBanner');
+    if (!banner && document.body) {
+      banner = document.createElement('div');
+      banner.id = 'ttOfflineBanner';
+      banner.className = 'tt-offline-banner';
+      banner.setAttribute('role', 'status');
+      banner.setAttribute('aria-live', 'polite');
+      document.body.appendChild(banner);
+    }
+    return banner;
+  }
+
+  function updateOfflineBanner(announceOnline) {
+    const banner = ensureOfflineBanner();
+    if (!banner) return;
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const isAr = isArabicUI();
+    if (offline) {
+      banner.textContent = isAr
+        ? '📡 أنت غير متصل — يتم حفظ التعديلات محلياً'
+        : '📡 You are offline — changes are saved locally';
+      banner.classList.add('show');
+    } else {
+      const wasVisible = banner.classList.contains('show');
+      banner.classList.remove('show');
+      if (announceOnline && wasVisible) {
+        showToast(isAr ? '✅ عاد الاتصال بالإنترنت' : '✅ Back online', 'ok', 2500);
+      }
+    }
+  }
+
+  window.addEventListener('offline', function () { updateOfflineBanner(false); });
+  window.addEventListener('online', function () { updateOfflineBanner(true); });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { updateOfflineBanner(false); });
+  } else {
+    updateOfflineBanner(false);
+  }
+
+  window.showToast = showToast;
+  window.showConfirm = showConfirm;
+})();

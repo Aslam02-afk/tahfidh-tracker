@@ -243,12 +243,30 @@ function adjustQuranFont(delta) {
 }
 
 // ── Load Quran JSON Data ──────────────────────────────────────────────────
+function setQuranControlsDisabled(disabled) {
+  ['quranTitleJumpBtn', 'bkBtn', 'quranMoreBtn', 'btnPrev', 'btnNext'].forEach(function(id) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = Boolean(disabled);
+  });
+  const scrollEl = document.getElementById('mushafScroll');
+  if (scrollEl) scrollEl.setAttribute('aria-busy', disabled ? 'true' : 'false');
+}
+
 async function loadQuranData() {
   applyQuranFontStep();
   syncAudioUI();
+  setQuranControlsDisabled(true);
+
+  const loadingEl = document.getElementById('loadingState');
+  if (loadingEl) {
+    loadingEl.style.display = '';
+    loadingEl.setAttribute('role', 'status');
+    loadingEl.setAttribute('aria-live', 'polite');
+  }
 
   try {
     const res  = await fetch('kfgqpc_hafs_smart_data/hafs_smart_v8.json');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const json = await res.json();
     const verses = Array.isArray(json) ? json : (json.verses || json.data || Object.values(json));
 
@@ -290,14 +308,18 @@ async function loadQuranData() {
     }
 
     quranData = pagesByNum;
+    setQuranControlsDisabled(false);
     renderPage(currentPage, 'fade');
   } catch (err) {
-    const loadingEl = document.getElementById('loadingState');
+    setQuranControlsDisabled(false);
     if (loadingEl) {
       loadingEl.innerHTML =
         '<div style="color:#DC2626;text-align:center;padding:20px;">' +
         escapeHtml(_isEn() ? 'Could not load Quran data.' : 'تعذّر تحميل بيانات القرآن.') +
-        '<br><small>' + escapeHtml(err && err.message ? err.message : err) + '</small></div>';
+        '<br><small>' + escapeHtml(err && err.message ? err.message : err) + '</small>' +
+        '<div style="margin-top:12px;"><button type="button" class="btn btn-primary" onclick="loadQuranData()">' +
+        escapeHtml(_isEn() ? 'Retry' : 'إعادة المحاولة') +
+        '</button></div></div>';
     }
   }
 }

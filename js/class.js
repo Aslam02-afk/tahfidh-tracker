@@ -146,7 +146,7 @@
           : 'invert(48%) sepia(79%) saturate(476%) hue-rotate(86deg)';  // green
         feeIcon = `
           <button type="button" style="background:none; border:none; cursor:pointer; padding:2px;"
-            data-action="open-fees" data-student-id="${safeStudentId}">
+            data-action="open-fees" data-student-id="${safeStudentId}" aria-label="${escapeHtml(getLang() === 'en' ? 'Student fees' : 'رسوم الطالب')}">
             <img src="icons/fee icon.svg" style="width:22px; height:22px; filter:${feeColor};" alt="fees">
           </button>`;
       }
@@ -176,12 +176,12 @@
             </div>
             <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
               ${feeIcon}
-              <button type="button" style="background:none; border:none; padding:2px; cursor:pointer; display:flex; align-items:center;" data-action="toggle-star" data-student-id="${safeStudentId}">
-                <img src="icons/${s.starred ? 'star-gold icon.svg' : 'star-outline icon.svg'}" style="width:20px; height:20px;" alt="Star">
+              <button type="button" style="background:none; border:none; padding:2px; cursor:pointer; display:flex; align-items:center;" data-action="toggle-star" data-student-id="${safeStudentId}" aria-label="${escapeHtml(getLang() === 'en' ? 'Toggle favorite' : 'تفضيل الطالب')}">
+                <img src="icons/${s.starred ? 'star-gold icon.svg' : 'star-outline icon.svg'}" style="width:20px; height:20px;" alt="">
               </button>
               <a href="add-student.html?classId=${encClassId}&studentId=${encStudentId}"
                 style="display:flex; align-items:center; opacity:0.45;"
-                data-action="edit-student">
+                data-action="edit-student" aria-label="${escapeHtml(t('edit'))}">
                 <img src="icons/edit icon.svg" style="width:16px; height:16px;" alt="">
               </a>
             </div>
@@ -193,7 +193,7 @@
               <span>${escapeHtml(t('takeRecord'))}</span>
             </button>
             <button type="button" class="btn btn-danger-soft" style="display:flex; align-items:center; justify-content:center; padding:0.5rem 0.75rem;"
-              data-action="delete-student" data-student-id="${safeStudentId}"><img src="icons/delete icon.svg" style="width:18px; height:18px;" alt=""></button>
+              data-action="delete-student" data-student-id="${safeStudentId}" aria-label="${escapeHtml(getLang() === 'en' ? 'Delete student' : 'حذف الطالب')}"><img src="icons/delete icon.svg" style="width:18px; height:18px;" alt=""></button>
           </div>
         </article>`;
     }).join('');
@@ -208,12 +208,20 @@
     renderPage();
   };
 
-  window.confirmDeleteStudent = function(id, name) {
+  window.confirmDeleteStudent = async function(id, name) {
     const s = getStudentById(id);
     const label = name !== undefined ? name : (s ? s.name : '');
-    if (confirm(t('confirmDeleteStudent').replace('$1', label))) {
+    const isAr = getLang() !== 'en';
+    const confirmed = await showConfirm(t('confirmDeleteStudent').replace('$1', label), {
+      title: isAr ? 'حذف الطالب' : 'Delete Student',
+      confirmText: isAr ? 'حذف' : 'Delete',
+      cancelText: isAr ? 'إلغاء' : 'Cancel',
+      danger: true
+    });
+    if (confirmed) {
       deleteStudent(id);
       renderPage();
+      showToast(isAr ? 'تم حذف الطالب' : 'Student deleted', 'ok');
     }
   };
 
@@ -252,14 +260,14 @@
   const weekBtn = qs('weeklyReportBtn');
   if (weekBtn) weekBtn.onclick = () => {
     const students = getStudentsByClass(classId);
-    if (!students.length) return alert(t('noStudentsAlert'));
+    if (!students.length) return showToast(t('noStudentsAlert'), 'warn');
     showStudentReportPicker('weekly', classId);
   };
 
   const monthBtn = qs('monthlyReportBtn');
   if (monthBtn) monthBtn.onclick = () => {
     const students = getStudentsByClass(classId);
-    if (!students.length) return alert(t('noStudentsAlert'));
+    if (!students.length) return showToast(t('noStudentsAlert'), 'warn');
     showStudentReportPicker('monthly', classId);
   };
 

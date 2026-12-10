@@ -130,7 +130,7 @@
 <body translate="no" class="notranslate">
 
 <header class="app-header">
-  <button class="menu-btn" id="backToClassBtn" title="Back">
+  <button class="menu-btn" id="backToClassBtn" title="Back" aria-label="Back">
     <img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back">
   </button>
   <div style="text-align:center;">
@@ -138,10 +138,10 @@
     <div id="csClassSub" style="font-size:0.8rem; opacity:0.88;"></div>
   </div>
   <div style="display:flex; gap:4px;">
-    <button data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language">
+    <button data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language">
       <img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language">
     </button>
-    <button data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()">
+    <button data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode">
       <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
     </button>
   </div>

@@ -52,12 +52,10 @@ function dbSave(data) {
       localStorage.setItem(DB_KEY, serialized);
     } catch (err) {
       console.error('[DB] Failed to save data (storage quota exceeded):', err);
-      alert(
-        '⚠️ تعذّر حفظ البيانات لأن مساحة التخزين ممتلئة.\n' +
-        'يُرجى تصدير نسخة احتياطية من الإعدادات أو تقليل الصور المرفوعة.\n\n' +
-        '⚠️ Could not save data because browser storage is full.\n' +
-        'Please export a backup from Settings or remove large photos.'
-      );
+      const quotaMsg =
+        '⚠️ تعذّر حفظ البيانات لأن مساحة التخزين ممتلئة. يُرجى تصدير نسخة احتياطية من الإعدادات أو تقليل الصور.\n' +
+        '⚠️ Storage full — export a backup from Settings or remove large photos.';
+      if (typeof showToast === 'function') showToast(quotaMsg, 'error', 6500);
       return false;
     }
   }
@@ -113,17 +111,16 @@ function _tryEmergencyRestore() {
 // ── Show a notice when auto-restore happens ───────────────────────────────
 function _showRestoreNotice() {
   setTimeout(function() {
-    const msg =
-      '⚠️ تم استعادة بياناتك تلقائيًا من النسخة الاحتياطية.\n' +
-      'يُرجى تصدير نسخة احتياطية الآن من الإعدادات.\n\n' +
-      '⚠️ Your data was automatically restored from backup.\n' +
-      'Please export a backup now from Settings.';
-    alert(msg);
+    const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
+    const msg = isAr
+      ? '⚠️ تم استعادة بياناتك تلقائيًا من النسخة الاحتياطية. يُرجى تصدير نسخة من الإعدادات.'
+      : '⚠️ Your data was automatically restored from backup. Please export a backup from Settings.';
+    if (typeof showToast === 'function') showToast(msg, 'warn', 6000);
   }, 1000);
 }
 
 // ── Weekly backup reminder ────────────────────────────────────────────────
-function checkBackupReminder() {
+async function checkBackupReminder() {
   try {
     const last = localStorage.getItem(DB_REMIND_KEY);
     const now  = Date.now();
@@ -136,13 +133,20 @@ function checkBackupReminder() {
 
     localStorage.setItem(DB_REMIND_KEY, String(now));
 
-    const msg =
-      '💾 تذكير: يُنصح بتصدير نسخة احتياطية من بياناتك أسبوعيًا.\n' +
-      'هل تريد الذهاب إلى الإعدادات الآن؟\n\n' +
-      '💾 Reminder: It is recommended to export a backup weekly.\n' +
-      'Go to Settings now?';
+    const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
+    const msg = isAr
+      ? '💾 تذكير: يُنصح بتصدير نسخة احتياطية من بياناتك أسبوعيًا. هل تريد الذهاب إلى الإعدادات الآن؟'
+      : '💾 Reminder: It is recommended to export a backup weekly. Go to Settings now?';
 
-    if (confirm(msg)) {
+    const ok = typeof showConfirm === 'function'
+      ? await showConfirm(msg, {
+          title: isAr ? 'النسخ الاحتياطي الأسبوعي' : 'Weekly Backup Reminder',
+          confirmText: isAr ? 'الذهاب للإعدادات' : 'Go to Settings',
+          cancelText: isAr ? 'لاحقاً' : 'Later'
+        })
+      : false;
+
+    if (ok) {
       if (typeof navigateToTab === 'function') {
         navigateToTab('settings');
       } else {

@@ -5,24 +5,31 @@ const API_BASE = '';
 
 function doImport() {
   const file = qs('importFile').files[0];
-  if (!file) { alert(t('selectFile')); return; }
+  if (!file) { showToast(t('selectFile'), 'warn'); return; }
   const reader = new FileReader();
   reader.onload = e => {
     if (importDB(e.target.result)) {
-      alert(t('importSuccess'));
-      location.reload();
+      showToast(t('importSuccess'), 'ok', 1800);
+      setTimeout(() => location.reload(), 900);
     } else {
-      alert(t('importFail'));
+      showToast(t('importFail'), 'error');
     }
   };
   reader.readAsText(file);
 }
 
-function clearAllData() {
-  if (confirm(t('clearConfirm'))) {
+async function clearAllData() {
+  const isAr = getLang() !== 'en';
+  const confirmed = await showConfirm(t('clearConfirm'), {
+    title: isAr ? 'مسح جميع البيانات' : 'Clear All Data',
+    confirmText: isAr ? 'مسح نهائي' : 'Delete All',
+    cancelText: isAr ? 'إلغاء' : 'Cancel',
+    danger: true
+  });
+  if (confirmed) {
     dbClearAll();
-    alert(t('clearDone'));
-    location.href = 'index.html';
+    showToast(t('clearDone'), 'ok', 1600);
+    setTimeout(() => { location.href = 'index.html'; }, 800);
   }
 }
 
@@ -37,10 +44,10 @@ async function shareApp() {
     try { await navigator.share(data); } catch (_) {}
   } else if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url)
-      .then(() => alert(t('shareCopied')))
-      .catch(() => prompt(t('shareBtn'), url));
+      .then(() => showToast(t('shareCopied'), 'ok'))
+      .catch(() => showToast(url, 'info', 6000));
   } else {
-    prompt(t('shareBtn'), url);
+    showToast(url, 'info', 6000);
   }
 }
 
@@ -52,13 +59,13 @@ async function sendContactMessage() {
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!email || !emailRegex.test(email)) {
-    alert(t('invalidEmail'));
+    showToast(t('invalidEmail'), 'warn');
     qs('contactEmail')?.focus();
     return;
   }
 
   if (!message) {
-    alert(t('pleaseWriteMessage'));
+    showToast(t('pleaseWriteMessage'), 'warn');
     qs('contactMessage')?.focus();
     return;
   }
@@ -68,6 +75,8 @@ async function sendContactMessage() {
   const originalText = btnLabel ? btnLabel.textContent : (btn ? btn.textContent : '');
   if (btn) {
     btn.disabled = true;
+    btn.classList.add('is-loading');
+    btn.setAttribute('aria-busy', 'true');
     if (btnLabel) btnLabel.textContent = t('contactSending');
     else btn.textContent = t('contactSending');
   }
@@ -90,13 +99,19 @@ async function sendContactMessage() {
       throw new Error(data.error || 'Failed to send');
     }
 
-    alert(t('contactSentSuccess'));
+    showToast(t('contactSentSuccess'), 'ok');
     if (qs('contactMessage')) qs('contactMessage').value = '';
   } catch (err) {
     console.error('[send-contact]', err);
-    const shouldFallback = confirm(
+    const isAr = getLang() !== 'en';
+    const shouldFallback = await showConfirm(
       t('contactSendError') + '\n\n' +
-      (getLang() === 'ar' ? 'هل تود فتح تطبيق البريد لإرسالها كبديل؟' : 'Would you like to open your email client as fallback?')
+      (isAr ? 'هل تود فتح تطبيق البريد لإرسالها كبديل؟' : 'Would you like to open your email client as fallback?'),
+      {
+        title: isAr ? 'تعذّر الإرسال المباشر' : 'Direct Send Failed',
+        confirmText: isAr ? 'فتح البريد' : 'Open Email',
+        cancelText: isAr ? 'إلغاء' : 'Cancel'
+      }
     );
     if (shouldFallback) {
       const mailSubject = encodeURIComponent("Tahfidh Tracker – " + subject);
@@ -111,6 +126,8 @@ async function sendContactMessage() {
   } finally {
     if (btn) {
       btn.disabled = false;
+      btn.classList.remove('is-loading');
+      btn.removeAttribute('aria-busy');
       if (btnLabel) btnLabel.textContent = originalText;
       else btn.textContent = originalText;
     }
@@ -210,20 +227,40 @@ function syncThankYouText() {
 }
 
 async function submitRating() {
-  if (!selectedStars) { alert(t("selectRating")); return; }
+  if (!selectedStars) { showToast(t("selectRating"), 'warn'); return; }
+  const submitBtn = qs("rateSubmitBtn");
+  const originalLabel = submitBtn ? submitBtn.textContent : '';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.classList.add('is-loading');
+    submitBtn.setAttribute('aria-busy', 'true');
+    submitBtn.textContent = t('contactSending');
+  }
+
+  const starsToShow = selectedStars;
   const name    = qs("rateName")?.value?.trim()    || "";
   const message = qs("rateMessage")?.value?.trim() || "";
   const payload = {
-    rating:    selectedStars,
+    rating:    starsToShow,
     comment:   [name, message].filter(Boolean).join("\n") || "",
     timestamp: new Date().toLocaleString('en-GB', { timeZone: 'Asia/Riyadh', hour12: false }),
     createdAt: new Date().toISOString()
   };
-  enqueueFeedback(payload);
-  closeRateModal();
-  openThankYouModal(selectedStars);
-  resetRateForm();
-  flushFeedbackQueue().catch(() => {});
+
+  try {
+    enqueueFeedback(payload);
+    await flushFeedbackQueue().catch(() => {});
+    closeRateModal();
+    openThankYouModal(starsToShow);
+    resetRateForm();
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('is-loading');
+      submitBtn.removeAttribute('aria-busy');
+      submitBtn.textContent = originalLabel || t("send");
+    }
+  }
 }
 
 (function initRateUs() {

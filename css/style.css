@@ -1355,3 +1355,154 @@ html.dark .card img[src*="upload icon"] {
 html.dark .btn-danger img[src*="delete icon"] {
   filter: brightness(0) saturate(100%) invert(78%) sepia(24%) saturate(1800%) hue-rotate(314deg) brightness(102%) contrast(98%);
 }
+
+/* -------- Accessible Focus-Visible Rings -------- */
+:where(button, a, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+  outline: 2.5px solid var(--color-secondary);
+  outline-offset: 2px;
+}
+
+.app-header :where(button, a):focus-visible {
+  outline-color: #F7F0E7;
+}
+
+/* -------- Disabled / Loading Button State -------- */
+button:disabled,
+.btn:disabled,
+.btn.is-loading {
+  opacity: 0.62;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* -------- Shared Non-Blocking Toast Notifications -------- */
+.tt-toast-host {
+  position: fixed;
+  left: 50%;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(92vw, 420px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 9998;
+  pointer-events: none;
+}
+
+.tt-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.5;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text-main);
+  cursor: pointer;
+  white-space: pre-line;
+  animation: ttToastIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tt-toast.tt-toast-out {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.tt-toast-ok {
+  background: #ECFDF5;
+  color: #166534;
+  border-color: rgba(22, 163, 74, 0.3);
+}
+html.dark .tt-toast-ok {
+  background: #0F291E;
+  color: #86EFAC;
+  border-color: rgba(134, 239, 172, 0.3);
+}
+
+.tt-toast-error {
+  background: #FEF2F2;
+  color: #991B1B;
+  border-color: rgba(220, 38, 38, 0.3);
+}
+html.dark .tt-toast-error {
+  background: #2C1215;
+  color: #FCA5A5;
+  border-color: rgba(248, 113, 113, 0.32);
+}
+
+.tt-toast-warn {
+  background: #FFFBEB;
+  color: #92400E;
+  border-color: rgba(198, 106, 28, 0.35);
+}
+html.dark .tt-toast-warn {
+  background: #2B200F;
+  color: #FCD34D;
+  border-color: rgba(252, 211, 77, 0.3);
+}
+
+@keyframes ttToastIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* -------- Offline Connectivity Banner -------- */
+.tt-offline-banner {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-16px);
+  z-index: 9996;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid rgba(198, 106, 28, 0.4);
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+  max-width: calc(100vw - 24px);
+  text-align: center;
+}
+
+.tt-offline-banner.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}
+
+html.dark .tt-offline-banner {
+  background: #2B200F;
+  color: #FDE68A;
+  border-color: rgba(253, 230, 138, 0.32);
+}
+
+/* -------- Shared Accessible Confirmation Modal -------- */
+.tt-confirm-msg {
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--text-main);
+  white-space: pre-line;
+  margin: 10px 0 16px;
+}
+
+.tt-confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.tt-confirm-actions .btn {
+  flex: 1;
+}
