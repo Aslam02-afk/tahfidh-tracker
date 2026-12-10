@@ -281,3 +281,65 @@ test('Juz numbering preference defaults to null and toMushafJuz/formatJuzLabel h
   const revMsg = ctx.TahfidhReportExport.formatReportMessage(revRpt, false);
   assert.match(revMsg, /Juz 1 — عمّ/);
 });
+
+test('Class session default persists per class/date and bulkSaveClassDars saves lectures across checked students & exports', () => {
+  const { ctx } = loadExamContext();
+
+  ctx.saveClass({ id: 'cls_bulk', name: 'Halaqah Bulk', teacher: 'Ustadh Ahmad' });
+  ctx.saveStudent({ id: 'st_1', classId: 'cls_bulk', name: 'Hamza', course: 'hifdh' });
+  ctx.saveStudent({ id: 'st_2', classId: 'cls_bulk', name: 'Anas', course: 'hifdh' });
+  ctx.saveStudent({ id: 'st_3', classId: 'cls_bulk', name: 'Saad', course: 'hifdh' });
+
+  // Class session mode storage
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'tahfidh');
+  ctx.setClassSessionDefault('cls_bulk', '2026-12-10', 'dars');
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'dars');
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-11'), 'tahfidh');
+
+  // Pre-record st_2 as explicitly late so we verify explicit attendance is preserved
+  ctx.upsertDailyRecord({
+    studentId: 'st_2',
+    classId: 'cls_bulk',
+    date: '2026-12-10',
+    attendance: 'late',
+    autoAbsent: false
+  });
+
+  // Bulk save to st_1 and st_2 only (st_3 unchecked / absent)
+  const result = ctx.bulkSaveClassDars({
+    classId: 'cls_bulk',
+    date: '2026-12-10',
+    topic: 'Virtues of Surah Al-Mulk',
+    note: 'Interactive Q&A session',
+    studentIds: ['st_1', 'st_2']
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.count, 2);
+
+  // Verify st_1 got marked present + dars record + lesson entry
+  const rec1 = ctx.getDailyRecord('st_1', '2026-12-10');
+  assert.equal(rec1.attendance, 'present');
+  assert.equal(rec1.sessionType, 'dars');
+  assert.equal(rec1.dars.topic, 'Virtues of Surah Al-Mulk');
+  assert.equal(ctx.getStudentLessons('st_1').length, 1);
+
+  // Verify st_2 kept explicit 'late' attendance + received dars record
+  const rec2 = ctx.getDailyRecord('st_2', '2026-12-10');
+  assert.equal(rec2.attendance, 'late');
+  assert.equal(rec2.sessionType, 'dars');
+  assert.equal(rec2.dars.topic, 'Virtues of Surah Al-Mulk');
+
+  // Verify unchecked st_3 was not modified
+  assert.equal(ctx.getDailyRecord('st_3', '2026-12-10'), null);
+  assert.equal(ctx.getStudentLessons('st_3').length, 0);
+
+  // Verify exported Custom Date & Full Record reports include the bulk-saved lecture
+  const customRpt = ctx.TahfidhReportExport.buildReportData('st_1', 'cls_bulk', {
+    scope: 'custom',
+    fromDate: '2026-12-10',
+    toDate: '2026-12-10'
+  });
+  const customMsg = ctx.TahfidhReportExport.formatReportMessage(customRpt, false);
+  assert.match(customMsg, /Virtues of Surah Al-Mulk/);
+  assert.match(customMsg, /Interactive Q&A session/);
+});

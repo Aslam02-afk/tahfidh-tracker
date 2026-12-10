@@ -470,6 +470,127 @@ function deleteStudentLesson(studentId, lessonId) {
   return dbSave(data);
 }
 
+// ===== Class Session Default Mode (shared across class.html & record.html) =====
+const CLASS_SESSION_DEFAULTS_KEY = 'tahfidh_session_defaults_v1';
+
+function _loadClassSessionDefaultsMap() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CLASS_SESSION_DEFAULTS_KEY) || '{}');
+    return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function getClassSessionDefault(classId, dateStr) {
+  if (!classId || !dateStr) return 'tahfidh';
+  const map = _loadClassSessionDefaultsMap();
+  const val = map[classId + ':' + dateStr];
+  return (val === 'exam' || val === 'dars' || val === 'tahfidh') ? val : 'tahfidh';
+}
+
+function setClassSessionDefault(classId, dateStr, mode) {
+  if (!classId || !dateStr) return;
+  const safeMode = (mode === 'exam' || mode === 'dars' || mode === 'tahfidh') ? mode : 'tahfidh';
+  try {
+    const map = _loadClassSessionDefaultsMap();
+    map[classId + ':' + dateStr] = safeMode;
+    const keys = Object.keys(map);
+    if (keys.length > 60) {
+      keys.slice(0, keys.length - 60).forEach(k => { delete map[k]; });
+    }
+    localStorage.setItem(CLASS_SESSION_DEFAULTS_KEY, JSON.stringify(map));
+  } catch (_) {}
+}
+
+/**
+ * Atomically saves a Custom Dars / Lecture entry across all selected students in a class.
+ * Marks attendance as 'present' when not already explicitly recorded on that date.
+ */
+function bulkSaveClassDars(opts) {
+  const o = opts || {};
+  const classId = o.classId;
+  const dateStr = o.date || localDateStr();
+  const cleanTopic = String(o.topic || '').trim();
+  const cleanNote  = String(o.note  || '').trim();
+  const targetIds  = Array.isArray(o.studentIds) ? new Set(o.studentIds.map(String)) : null;
+
+  if (!classId || !cleanTopic || !targetIds || targetIds.size === 0) {
+    return { ok: false, count: 0 };
+  }
+
+  const data = dbLoad();
+  const nowIso = new Date().toISOString();
+  let updatedCount = 0;
+
+  data.students.forEach(s => {
+    if (!s || s.classId !== classId || !targetIds.has(String(s.id))) return;
+    if (!Array.isArray(s.lessons)) s.lessons = [];
+
+    const recKey = `${s.id}_${dateStr}`;
+    const recIdx = data.records.findIndex(r => `${r.studentId}_${r.date}` === recKey);
+    const existingRec = recIdx >= 0 ? data.records[recIdx] : null;
+
+    const lessonId = (existingRec && existingRec.lessonId)
+      ? String(existingRec.lessonId)
+      : ('ls_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
+
+    const cleanLesson = {
+      id:        lessonId,
+      studentId: s.id,
+      classId:   classId,
+      date:      dateStr,
+      topic:     cleanTopic,
+      note:      cleanNote,
+      updatedAt: nowIso
+    };
+
+    const lIdx = s.lessons.findIndex(x => x && x.id === lessonId);
+    if (lIdx >= 0) {
+      cleanLesson.createdAt = s.lessons[lIdx].createdAt || nowIso;
+      s.lessons[lIdx] = cleanLesson;
+    } else {
+      cleanLesson.createdAt = nowIso;
+      s.lessons.unshift(cleanLesson);
+    }
+
+    const attendance = (existingRec && existingRec.attendance && !existingRec.autoAbsent)
+      ? existingRec.attendance
+      : 'present';
+
+    const newRec = {
+      studentId:       s.id,
+      classId:         classId,
+      date:            dateStr,
+      attendance:      attendance,
+      autoAbsent:      false,
+      sessionType:     'dars',
+      lessonId:        lessonId,
+      dars:            { topic: cleanTopic, note: cleanNote },
+      teacherComments: cleanNote,
+      noHifdh:         true,
+      tahfidhEnabled:  false,
+      murajaahEnabled: false
+    };
+
+    if (recIdx >= 0) data.records[recIdx] = newRec;
+    else data.records.unshift(newRec);
+
+    s.lastUpdated = dateStr;
+    if (!s.attendance) s.attendance = {};
+    s.attendance[dateStr] = attendance;
+    const studentRecords = data.records.filter(r => r.studentId === s.id);
+    s.absences = studentRecords.filter(r => r.attendance === 'absent').length;
+    s.late     = studentRecords.filter(r => r.attendance === 'late').length;
+
+    updatedCount++;
+  });
+
+  if (updatedCount === 0) return { ok: false, count: 0 };
+  const saved = dbSave(data);
+  return { ok: Boolean(saved), count: saved ? updatedCount : 0 };
+}
+
 // ===== Records =====
 function upsertDailyRecord(record) {
   const data = dbLoad();

@@ -11,8 +11,6 @@
   var today        = halaqah ? getNowInTimezone(halaqah.timezone).dateStr : localDateStr();
   var course       = student ? (student.course || 'hifdh') : 'hifdh';
 
-  var SESSION_DEFAULTS_KEY = 'tahfidh_session_defaults_v1';
-
   // Finalize any ended past regular class days before loading records
   if (classId && typeof finalizeAutoAbsences === 'function') {
     finalizeAutoAbsences(classId);
@@ -22,43 +20,12 @@
     qs("studentNameDisplay").textContent = student.name;
   }
 
-  // ── Class-level default session mode per (classId, date) ──────────────────
-  function loadSessionDefaultsMap() {
-    try {
-      var parsed = JSON.parse(localStorage.getItem(SESSION_DEFAULTS_KEY) || '{}');
-      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
-    } catch (_) {
-      return {};
-    }
-  }
-
-  function getClassSessionDefault(cid, dateStr) {
-    var map = loadSessionDefaultsMap();
-    var val = map[cid + ':' + dateStr];
-    return (val === 'exam' || val === 'dars' || val === 'tahfidh') ? val : 'tahfidh';
-  }
-
-  function setClassSessionDefault(cid, dateStr, mode) {
-    if (!cid || !dateStr) return;
-    try {
-      var map = loadSessionDefaultsMap();
-      map[cid + ':' + dateStr] = mode;
-      // Keep map compact (last 60 class-date entries)
-      var keys = Object.keys(map);
-      if (keys.length > 60) {
-        keys.slice(0, keys.length - 60).forEach(function (k) { delete map[k]; });
-      }
-      localStorage.setItem(SESSION_DEFAULTS_KEY, JSON.stringify(map));
-    } catch (_) {}
-  }
-
   // ── Page State ────────────────────────────────────────────────────────────
   var currentDate     = (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) ? paramDate : today;
   var currentAtt      = 'present';
   var sessionType     = (paramMode === 'exam' || paramMode === 'dars' || paramMode === 'tahfidh')
     ? paramMode
     : getClassSessionDefault(classId, currentDate);
-  var hasStudentModeOverride = Boolean(paramMode || paramExamId);
   var tahfidhOn       = true;
   var murajaahOn      = true;
   var lastHifdhRef    = null;
@@ -259,10 +226,7 @@
     var sel = qs('studentSessionType');
     if (!sel) return;
     sel.onchange = function() {
-      var nextMode = this.value;
-      var clsDef = getClassSessionDefault(classId, currentDate);
-      hasStudentModeOverride = (nextMode !== clsDef);
-      sessionType = nextMode;
+      sessionType = this.value;
       renderCourseSection();
       renderLastReadBanners();
     };
@@ -955,19 +919,15 @@
       return;
     }
 
-    // Determine effective session mode: explicit override > saved record mode > class default
+    // Determine effective session mode: explicit URL override > saved record mode > class session set on class.html
     var classDefault = getClassSessionDefault(classId, currentDate);
-    if (qs('classSessionDefault')) qs('classSessionDefault').value = classDefault;
 
     if (forcedMode) {
       sessionType = forcedMode;
-      hasStudentModeOverride = (forcedMode !== classDefault);
     } else if (rec && (rec.sessionType === 'exam' || rec.sessionType === 'dars' || rec.sessionType === 'tahfidh')) {
       sessionType = rec.sessionType;
-      hasStudentModeOverride = (rec.sessionType !== classDefault);
     } else {
       sessionType = classDefault;
-      hasStudentModeOverride = false;
     }
 
     // Load associated exam or lesson for this date if any
@@ -1241,24 +1201,11 @@
     qs('recordDate').onchange = function() {
       currentDate = this.value;
       paramExamId = '';
-      hasStudentModeOverride = false;
       syncRecordHijriLabel(currentDate);
       if (classId && typeof finalizeAutoAbsences === 'function') {
         finalizeAutoAbsences(classId, currentDate, currentDate);
       }
       loadRecord(getDailyRecord(studentId, currentDate));
-    };
-  }
-
-  if (qs('classSessionDefault')) {
-    qs('classSessionDefault').onchange = function() {
-      var mode = this.value;
-      setClassSessionDefault(classId, currentDate, mode);
-      if (!hasStudentModeOverride) {
-        sessionType = mode;
-        renderCourseSection();
-        renderLastReadBanners();
-      }
     };
   }
 
