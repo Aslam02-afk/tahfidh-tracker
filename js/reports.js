@@ -154,7 +154,7 @@ function renderRecordBlock(r, course, isAr, studentExams) {
 function showStudentReportPicker(type, classId) {
   const isAr     = getLang() === 'ar';
   const students = getStudentsByClass(classId);
-  if (!students.length) { alert(t('noStudentsAlert')); return; }
+  if (!students.length) { showToast(t('noStudentsAlert'), 'warn'); return; }
 
   const existing = document.getElementById('studentPickerModal');
   if (existing) existing.remove();
@@ -272,7 +272,7 @@ function _submitDateRange() {
   var fromDate = document.getElementById('rptFromDate').value;
   var toDate   = document.getElementById('rptToDate').value;
   if (!fromDate || !toDate || fromDate > toDate) {
-    alert(getLang() === 'ar' ? 'تاريخ البداية يجب أن يكون قبل تاريخ النهاية' : 'From date must be before To date');
+    showToast(getLang() === 'ar' ? 'تاريخ البداية يجب أن يكون قبل تاريخ النهاية' : 'From date must be before To date', 'warn');
     return;
   }
   closeDateRangeModal();
@@ -540,7 +540,7 @@ function _generateDocReport(studentId, classId, fromDate, toDate, format) {
 
   const html = buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, title, periodLabel, format, fromDate, toDate);
   const win  = window.open('', '_blank');
-  if (!win) { alert(isAr ? 'يرجى السماح بالنوافذ المنبثقة' : 'Please allow popups'); return; }
+  if (!win) { showToast(isAr ? 'يرجى السماح بالنوافذ المنبثقة' : 'Please allow popups', 'warn'); return; }
   win.document.write(html);
   win.document.close();
 }

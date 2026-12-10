@@ -15,6 +15,24 @@
   const examDate  = (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) ? paramDate : today;
   const paramExamId = getQueryParam('examId') || '';
 
+  // Graceful fallback when studentId is missing or deleted
+  if (!student) {
+    const isArMissing = typeof getLang === 'function' ? getLang() !== 'en' : true;
+    const mainEl = document.querySelector('.live-exam-main');
+    const backHref = classId ? `class.html?classId=${encodeURIComponent(classId)}` : 'index.html';
+    if (qs('liveStudentName')) qs('liveStudentName').textContent = isArMissing ? 'اختبار مباشر' : 'Live Exam';
+    if (qs('liveExamBackBtn')) qs('liveExamBackBtn').onclick = () => { location.href = backHref; };
+    if (mainEl) {
+      mainEl.innerHTML =
+        '<section class="card" style="text-align:center; padding:2rem; margin-top:12px;">' +
+          '<div style="font-size:1.1rem; font-weight:900; margin-bottom:8px;">' + escapeHtml(isArMissing ? 'الطالب غير موجود' : 'Student Not Found') + '</div>' +
+          '<div style="font-size:0.85rem; color:var(--text-muted); margin-bottom:14px;">' + escapeHtml(isArMissing ? 'يرجى اختيار طالب من الحلقة لبدء الاختبار المباشر.' : 'Please select a student from a class to start a live exam.') + '</div>' +
+          '<button type="button" class="btn btn-primary" onclick="location.href=\'' + backHref + '\'">' + escapeHtml(isArMissing ? 'العودة' : 'Go Back') + '</button>' +
+        '</section>';
+    }
+    return;
+  }
+
   // Parse scope parameters from query string
   const scopeParam = getQueryParam('scope') || 'single';
   const scopeMode  = (scopeParam === 'multi' || scopeParam === 'custom') ? scopeParam : 'single';
@@ -320,12 +338,17 @@
   }
 
   // ── Save Exam & Open Post-Exam Parent Sharing Popup ───────────────────────
+  let _isSavingExam = false;
   function saveExamAndPromptShare() {
+    if (_isSavingExam) return;
     const isAr = isArLang();
     if (!studentId || !student) {
       showToast(isAr ? 'لم يتم العثور على الطالب' : 'Student not found', 'error');
       return;
     }
+    _isSavingExam = true;
+    const finishBtn = qs('liveFinishSaveBtn');
+    if (finishBtn) finishBtn.disabled = true;
 
     const noteVal = qs('liveExamNote') ? qs('liveExamNote').value.trim() : '';
     const calc = ex.calculateRubricScore(state.mistakes);
@@ -366,6 +389,8 @@
     });
 
     if (!savedExam) {
+      _isSavingExam = false;
+      if (finishBtn) finishBtn.disabled = false;
       showToast(isAr ? 'تعذّر حفظ نتيجة الاختبار' : 'Could not save exam result', 'error');
       return;
     }
@@ -400,6 +425,8 @@
 
     state.examId = savedExam.id;
     state.savedExam = savedExam;
+    _isSavingExam = false;
+    if (finishBtn) finishBtn.disabled = false;
     showPostExamShareModal(savedExam);
   }
 

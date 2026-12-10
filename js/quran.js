@@ -1671,10 +1671,10 @@ function playQueueIndex(idx) {
   highlightPlayingAyah(item.surah, item.ayah);
   syncAudioUI();
 
-  quranAudio.play().catch(() => {
-    stopQuranAudio();
-    showToast(_isEn() ? 'Audio requires an internet connection' : 'تشغيل التلاوة يتطلب اتصالاً بالإنترنت');
-  });
+    quranAudio.play().catch(() => {
+      stopQuranAudio();
+      _showQuranToast(_isEn() ? 'Audio requires an internet connection' : 'تشغيل التلاوة يتطلب اتصالاً بالإنترنت');
+    });
 }
 
 function buildPageAudioQueue() {
@@ -1729,7 +1729,7 @@ quranAudio.addEventListener('ended', function() {
 quranAudio.addEventListener('error', function() {
   if (audioPlaying) {
     stopQuranAudio();
-    showToast(_isEn() ? 'Could not load recitation audio' : 'تعذّر تحميل صوت التلاوة');
+    _showQuranToast(_isEn() ? 'Could not load recitation audio' : 'تعذّر تحميل صوت التلاوة');
   }
 });
 
@@ -2072,7 +2072,7 @@ function toggleBookmark() {
   if (idx >= 0) {
     bks.splice(idx, 1);
     saveBookmarks(bks);
-    showToast(en ? 'Bookmark removed' : 'تم حذف الإشارة المرجعية');
+    _showQuranToast(en ? 'Bookmark removed' : 'تم حذف الإشارة المرجعية');
   } else {
     const firstVerse = quranData[currentPage]?.[0];
     const surahNum   = firstVerse ? firstVerse[FIELDS.surahField] : 1;
@@ -2085,7 +2085,7 @@ function toggleBookmark() {
       time: new Date().toLocaleString(en ? 'en-US' : 'ar-SA')
     });
     saveBookmarks(bks);
-    showToast(en ? 'Page bookmarked' : 'تمت إضافة الإشارة المرجعية');
+    _showQuranToast(en ? 'Page bookmarked' : 'تمت إضافة الإشارة المرجعية');
   }
   updateBookmarkBtn();
   // Refresh subtle bookmark indicator dot in minimal page header
@@ -2157,8 +2157,12 @@ function getLastRead() {
   return parseInt(localStorage.getItem(LAST_READ_KEY) || '0', 10) || 0;
 }
 
-// ── Toast Notification ────────────────────────────────────────────────────
-function showToast(msg) {
+// ── Toast Notification (scoped so it never shadows js/ui.js showToast) ───
+function _showQuranToast(msg) {
+  if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+    window.showToast(msg, 'info', 2200);
+    return;
+  }
   let toast = document.getElementById('quranToast');
   if (!toast) {
     toast = document.createElement('div');

@@ -153,7 +153,7 @@
     const checked   = [...document.querySelectorAll('#periodCheckboxes input[type=checkbox]:checked')].map(cb => cb.value);
 
     if (!checked.length) {
-      alert(getLang() === 'ar' ? 'يرجى اختيار فترة واحدة على الأقل' : 'Please select at least one period');
+      showToast(getLang() === 'ar' ? 'يرجى اختيار فترة واحدة على الأقل' : 'Please select at least one period', 'warn');
       return;
     }
 
@@ -219,12 +219,12 @@
     const isAr    = getLang() === 'ar';
     const phone   = (_student.phone || '').replace(/[^0-9]/g, '');
     if (!phone) {
-      alert(isAr ? 'لا يوجد رقم هاتف مسجل لولي الأمر لهذا الطالب' : 'No parent phone number registered for this student');
+      showToast(isAr ? 'لا يوجد رقم هاتف مسجل لولي الأمر لهذا الطالب' : 'No parent phone number registered for this student', 'warn');
       return;
     }
     const summary = getTotalBalance(_student, _halaqah);
     if (!summary.unpaidPeriods.length) {
-      alert(isAr ? 'لا توجد رسوم متأخرة لهذا الطالب' : 'No outstanding fees for this student');
+      showToast(isAr ? 'لا توجد رسوم متأخرة لهذا الطالب' : 'No outstanding fees for this student', 'info');
       return;
     }
 
@@ -251,9 +251,14 @@
 
   // ── Render ────────────────────────────────────────────────────────────────
 
-  window.deletePayment = function(paymentId) {
+  window.deletePayment = async function(paymentId) {
     const isAr = getLang() === 'ar';
-    const conf = confirm(isAr ? 'هل أنت متأكد من حذف هذه الدفعة؟' : 'Are you sure you want to delete this payment record?');
+    const conf = await showConfirm(isAr ? 'هل أنت متأكد من حذف هذه الدفعة؟' : 'Are you sure you want to delete this payment record?', {
+      title: isAr ? 'حذف الدفعة' : 'Delete Payment',
+      confirmText: isAr ? 'حذف' : 'Delete',
+      cancelText: isAr ? 'إلغاء' : 'Cancel',
+      danger: true
+    });
     if (!conf) return;
 
     const data = dbLoad();
@@ -274,7 +279,12 @@
     const container = qs('feesContainer');
 
     if (!_student || !_halaqah) {
-      container.innerHTML = '<div class="card">طالب غير موجود</div>';
+      const isArMissing = getLang() !== 'en';
+      const backHref = classId ? `class.html?classId=${encodeURIComponent(classId)}` : 'index.html';
+      container.innerHTML = `<div class="card" style="text-align:center; padding:2rem;">
+        <div style="font-size:1.05rem; font-weight:900; margin-bottom:8px;">${escapeHtml(isArMissing ? 'الطالب غير موجود' : 'Student Not Found')}</div>
+        <button type="button" class="btn btn-primary" onclick="location.href='${backHref}'">${escapeHtml(isArMissing ? 'العودة' : 'Go Back')}</button>
+      </div>`;
       return;
     }
 

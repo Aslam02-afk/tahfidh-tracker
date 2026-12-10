@@ -3,6 +3,7 @@
   const classId = getQueryParam("classId");
   const today   = localDateStr();
   let activeSessionDate = today;
+  let _bulkSaving = false;
   const uncheckedBulkIds = new Set();
 
   // Get start of current week (Saturday as first day for Arabic calendar)
@@ -78,6 +79,23 @@
     }
     const data    = dbLoad();
     const halaqah = data.halaqah.find(h => h.id === classId);
+    const container = qs('studentsContainer');
+    if (!halaqah) {
+      const isAr = getLang() !== 'en';
+      ['classSessionCard'].forEach(id => { const el = qs(id); if (el) el.style.display = 'none'; });
+      const sumCard = document.querySelector('.class-summary-card');
+      if (sumCard) sumCard.style.display = 'none';
+      if (container) {
+        container.innerHTML = `
+          <div class="card" style="text-align:center; padding:2rem;">
+            <div style="font-size:1.1rem; font-weight:900; margin-bottom:8px;">${escapeHtml(isAr ? 'الحلقة غير موجودة' : 'Class Not Found')}</div>
+            <div style="font-size:0.85rem; color:var(--text-muted); margin-bottom:14px;">${escapeHtml(isAr ? 'ربما تم حذف هذه الحلقة أو أن الرابط غير صالح.' : 'This class may have been deleted or the link is invalid.')}</div>
+            <button type="button" class="btn btn-primary" onclick="location.href='index.html'">${escapeHtml(isAr ? 'العودة للرئيسية' : 'Back to Home')}</button>
+          </div>`;
+      }
+      return;
+    }
+
     const students = data.students.filter(s => s.classId === classId);
     const query    = (qs('searchInput') ? qs('searchInput').value : '').trim().toLowerCase();
     const tzToday  = halaqah ? getNowInTimezone(halaqah.timezone).dateStr : today;
@@ -100,7 +118,6 @@
     if (qs('studentCount')) qs('studentCount').textContent  = students.length;
 
     const filtered = query ? students.filter(s => s.name.toLowerCase().includes(query)) : students;
-    const container = qs('studentsContainer');
     if (!container) return;
 
     if (filtered.length === 0) {
@@ -330,6 +347,7 @@
   const bulkSaveBtn = qs('bulkDarsSaveBtn');
   if (bulkSaveBtn) {
     bulkSaveBtn.onclick = function () {
+      if (_bulkSaving) return;
       const isAr = getLang() !== 'en';
       const topicEl = qs('bulkDarsTopic');
       const noteEl  = qs('bulkDarsNote');
@@ -352,28 +370,37 @@
         return;
       }
 
-      const res = bulkSaveClassDars({
-        classId: classId,
-        date: activeSessionDate,
-        topic: topic,
-        note: note,
-        studentIds: selectedIds
-      });
+      _bulkSaving = true;
+      bulkSaveBtn.disabled = true;
+      try {
+        const res = bulkSaveClassDars({
+          classId: classId,
+          date: activeSessionDate,
+          topic: topic,
+          note: note,
+          studentIds: selectedIds
+        });
 
-      if (!res || !res.ok) {
-        showToast(isAr ? 'تعذّر حفظ الدرس' : 'Could not save lecture', 'error');
-        return;
+        if (!res || !res.ok) {
+          showToast(isAr ? 'تعذّر حفظ الدرس' : 'Could not save lecture', 'error');
+          return;
+        }
+
+        if (topicEl) topicEl.value = '';
+        if (noteEl)  noteEl.value  = '';
+        renderPage();
+        showToast(
+          isAr
+            ? `✅ تم حفظ الدرس لجميع الطلاب المحددين (${res.count})`
+            : `✅ Saved lecture to ${res.count} student${res.count === 1 ? '' : 's'}`,
+          'ok'
+        );
+      } finally {
+        setTimeout(() => {
+          _bulkSaving = false;
+          bulkSaveBtn.disabled = false;
+        }, 350);
       }
-
-      if (topicEl) topicEl.value = '';
-      if (noteEl)  noteEl.value  = '';
-      renderPage();
-      showToast(
-        isAr
-          ? `✅ تم حفظ الدرس لجميع الطلاب المحددين (${res.count})`
-          : `✅ Saved lecture to ${res.count} student${res.count === 1 ? '' : 's'}`,
-        'ok'
-      );
     };
   }
 

@@ -416,21 +416,35 @@
 
     if (isAdj) {
       const key = action.key;
-      const delta = Number(action.delta) || 0;
-      if (!key || !delta) return null;
+      const rawDelta = Number(action.delta) || 0;
+      if (!key || !rawDelta) return null;
+
+      // Clamp stepper delta to the category's real [0, MAX] bounds so invisible overflow never accumulates
+      const curCalc = calculateRubricScore(mistakes);
+      let curVal = 0;
+      let maxVal = 0;
+      if (key === 'hifdhAdj')        { curVal = curCalc.hifdhScore;   maxVal = MAX_HIFDH; }
+      else if (key === 'tajweedAdj') { curVal = curCalc.tajweedScore; maxVal = MAX_TAJWEED; }
+      else if (key === 'fluencyAdj') { curVal = curCalc.fluencyScore; maxVal = MAX_FLUENCY; }
+      else return null;
+
+      const targetVal = clamp(roundHalf(curVal + rawDelta), 0, maxVal);
+      const effectiveDelta = roundHalf(targetVal - curVal);
+      if (!effectiveDelta) return null;
+
       const entry = {
         id: id,
         isAdj: true,
         key: key,
         category: action.category || key.replace('Adj', ''),
-        label: action.label || (delta > 0 ? '+' + delta : String(delta)),
-        labelEn: action.labelEn || action.label || (delta > 0 ? '+' + delta : String(delta)),
-        labelAr: action.labelAr || action.label || (delta > 0 ? '+' + delta : String(delta)),
-        points: Math.abs(delta),
-        delta: delta,
+        label: action.label || (effectiveDelta > 0 ? '+' + effectiveDelta : String(effectiveDelta)),
+        labelEn: action.labelEn || action.label || (effectiveDelta > 0 ? '+' + effectiveDelta : String(effectiveDelta)),
+        labelAr: action.labelAr || action.label || (effectiveDelta > 0 ? '+' + effectiveDelta : String(effectiveDelta)),
+        points: Math.abs(effectiveDelta),
+        delta: effectiveDelta,
         questionIndex: Number.isFinite(Number(action.questionIndex)) ? Number(action.questionIndex) : 0
       };
-      mistakes[key] = roundHalf((Number(mistakes[key]) || 0) + delta);
+      mistakes[key] = roundHalf((Number(mistakes[key]) || 0) + effectiveDelta);
       history.push(entry);
       return entry;
     }

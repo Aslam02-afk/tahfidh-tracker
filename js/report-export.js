@@ -189,7 +189,12 @@
             parts.push((isAr ? 'القاعدة: ' : 'Qaida: ') + (r.qaida.bookName || '') + ' (' + (r.qaida.fromPage || '') + '–' + (r.qaida.toPage || '') + ')');
           }
           lines.push('• [' + d + '] ' + (parts.length ? parts.join(' | ') : (isAr ? 'حاضر' : 'Present')));
-          if (r.teacherComments) lines.push('  📝 ' + r.teacherComments);
+          const noteParts = [
+            r.teacherComments,
+            r.tahfidh && r.tahfidh.notes,
+            r.murajaah && r.murajaah.notes
+          ].map(n => String(n || '').trim()).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i);
+          if (noteParts.length) lines.push('  📝 ' + noteParts.join(' · '));
         });
         lines.push('');
       }
@@ -315,7 +320,12 @@
               parts.push((r.qaida.bookName || '') + ' (' + (r.qaida.fromPage || '') + '–' + (r.qaida.toPage || '') + ')');
             }
             summary = parts.join('  |  ') || (isAr ? 'حاضر' : 'Present');
-            if (r.teacherComments) summary += ' — ' + r.teacherComments;
+            const noteParts = [
+              r.teacherComments,
+              r.tahfidh && r.tahfidh.notes,
+              r.murajaah && r.murajaah.notes
+            ].map(n => String(n || '').trim()).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i);
+            if (noteParts.length) summary += ' — ' + noteParts.join(' · ');
           }
           blocks.push({
             kind: 'record',

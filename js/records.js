@@ -20,6 +20,25 @@
     qs("studentNameDisplay").textContent = student.name;
   }
 
+  // Graceful fallback when studentId is missing or refers to a deleted student
+  if (!student) {
+    var isArMissing = getLang() !== 'en';
+    ['attendanceCard', 'saveCard', 'offDayCard'].forEach(function (id) {
+      var el = qs(id);
+      if (el) el.style.display = 'none';
+    });
+    var backHref = classId ? ('class.html?classId=' + encodeURIComponent(classId)) : 'index.html';
+    if (qs('courseSection')) {
+      qs('courseSection').innerHTML =
+        '<section class="card" style="text-align:center; padding:2rem;">' +
+          '<div style="font-size:1.05rem; font-weight:900; margin-bottom:8px;">' + escapeHtml(isArMissing ? 'الطالب غير موجود' : 'Student Not Found') + '</div>' +
+          '<div style="font-size:0.84rem; color:var(--text-muted); margin-bottom:14px;">' + escapeHtml(isArMissing ? 'ربما تم حذف الطالب أو أن الرابط غير صالح.' : 'This student may have been deleted or the link is invalid.') + '</div>' +
+          '<button type="button" class="btn btn-primary" onclick="location.href=\'' + backHref + '\'">' + escapeHtml(isArMissing ? 'العودة' : 'Go Back') + '</button>' +
+        '</section>';
+    }
+    return;
+  }
+
   // ── Page State ────────────────────────────────────────────────────────────
   var currentDate     = (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) ? paramDate : today;
   var currentAtt      = 'present';
@@ -1030,7 +1049,9 @@
   }
 
   // --- Save Session (Tahfidh / Exam / Custom Dars) ---
+  var _isSavingRecord = false;
   function saveCurrentSession() {
+    if (_isSavingRecord) return;
     var existingRec = getDailyRecord(studentId, currentDate);
     var isAway      = (currentAtt === 'absent' || currentAtt === 'excused');
     var isAr        = getLang() !== 'en';
@@ -1183,6 +1204,8 @@
     }
 
     if (!upsertDailyRecord(record)) return;
+    _isSavingRecord = true;
+    if (qs('btnSave')) qs('btnSave').disabled = true;
     showToast(t('savedAlert'), 'ok', 1500);
     setTimeout(function () { history.back(); }, 600);
   }

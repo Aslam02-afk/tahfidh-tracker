@@ -47,7 +47,7 @@
         qs('studentPhotoClearBtn').style.display = 'block';
       })
       .catch(function() {
-        alert(getLang() === 'ar' ? 'تعذّر قراءة الصورة. يرجى اختيار صورة صالحة.' : 'Could not read image. Please choose a valid image file.');
+        showToast(getLang() === 'ar' ? 'تعذّر قراءة الصورة. يرجى اختيار صورة صالحة.' : 'Could not read image. Please choose a valid image file.', 'warn');
         input.value = '';
       });
   };
@@ -123,7 +123,7 @@
 
   qs("btnSave").onclick = () => {
     const name = qs("studentName").value.trim();
-    if (!name) { alert(t('enterStudentName')); return; }
+    if (!name) { showToast(t('enterStudentName'), 'warn'); qs("studentName").focus(); return; }
 
     const examJuzVal     = qs("examJuz").value.trim();
     const examPercentVal = qs("examPercent").value.trim();
@@ -173,15 +173,24 @@
           feeStartMonth: feeStartMonth,
           feeAmount:     feeAmount,
           feePayments:   [],
+          exams:         [],
+          lessons:       [],
         };
 
     if (!saveStudent(student)) return;
     location.href = `class.html?classId=${encodeURIComponent(student.classId)}`;
   };
 
-  qs("btnDelete").onclick = () => {
+  qs("btnDelete").onclick = async () => {
     const s = getStudentById(studentId);
-    if (confirm(t('confirmDeleteStudentFull').replace('$1', s ? s.name : ''))) {
+    const isAr = getLang() !== 'en';
+    const ok = await showConfirm(t('confirmDeleteStudentFull').replace('$1', s ? s.name : ''), {
+      title: isAr ? 'حذف الطالب' : 'Delete Student',
+      confirmText: isAr ? 'حذف' : 'Delete',
+      cancelText: isAr ? 'إلغاء' : 'Cancel',
+      danger: true
+    });
+    if (ok) {
       deleteStudent(studentId);
       const targetClassId = (s && s.classId) || effectiveClassId;
       location.href = targetClassId ? `class.html?classId=${encodeURIComponent(targetClassId)}` : 'index.html';

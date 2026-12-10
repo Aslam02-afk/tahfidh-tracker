@@ -127,7 +127,18 @@
     const student   = data.students.find(s => s.id === studentId);
     const halaqah   = data.halaqah.find(h => h.id === classId);
     const container = qs('studentDetailContainer');
-    if (!container || !student) return;
+    if (!container) return;
+    if (!student) {
+      const isArMissing = getLang() !== 'en';
+      const backHref = classId ? `class.html?classId=${encodeURIComponent(classId)}` : 'index.html';
+      container.innerHTML = `
+        <section class="card" style="text-align:center; padding:2rem;">
+          <div style="font-size:1.05rem; font-weight:900; margin-bottom:8px;">${escapeHtml(isArMissing ? 'الطالب غير موجود' : 'Student Not Found')}</div>
+          <div style="font-size:0.84rem; color:var(--text-muted); margin-bottom:14px;">${escapeHtml(isArMissing ? 'ربما تم حذف هذا الطالب أو أن الرابط غير صالح.' : 'This student may have been deleted or the link is invalid.')}</div>
+          <button type="button" class="btn btn-primary" onclick="location.href='${backHref}'">${escapeHtml(isArMissing ? 'العودة' : 'Go Back')}</button>
+        </section>`;
+      return;
+    }
 
     const course  = student.course || 'hifdh';
     const locale  = getLang() === 'en' ? 'en-US' : 'ar-SA';
@@ -335,8 +346,13 @@
             body += `<div>${r.qaida.bookName ? `<b>${escapeHtml(r.qaida.bookName)}</b> — ` : ''}${escapeHtml(t('fromPage'))} <b>${escapeHtml(r.qaida.fromPage || '—')}</b> ${escapeHtml(t('toPage'))} <b>${escapeHtml(r.qaida.toPage || '—')}</b></div>`;
           }
         }
-        if (r.teacherComments) {
-          body += `<div style="margin-top:4px; font-size:0.8rem; color:var(--text-muted);">📝 ${escapeHtml(r.teacherComments)}</div>`;
+        const noteParts = [
+          r.teacherComments,
+          r.tahfidh && r.tahfidh.notes,
+          r.murajaah && r.murajaah.notes
+        ].map(n => String(n || '').trim()).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i);
+        if (noteParts.length) {
+          body += `<div style="margin-top:4px; font-size:0.8rem; color:var(--text-muted);">📝 ${escapeHtml(noteParts.join(' · '))}</div>`;
         }
 
         rec += `

@@ -296,7 +296,20 @@ function deleteClass(classId) {
   const studentIds = data.students.filter(s => s.classId === classId).map(s => s.id);
   data.halaqah  = data.halaqah.filter(h => h.id !== classId);
   data.students = data.students.filter(s => s.classId !== classId);
-  data.records  = data.records.filter(r => !studentIds.includes(r.studentId));
+  data.records  = data.records.filter(r => r.classId !== classId && !studentIds.includes(r.studentId));
+  // Clean up any per-class session default entries stored for this class
+  try {
+    const map = _loadClassSessionDefaultsMap();
+    const prefix = String(classId) + ':';
+    let removedAny = false;
+    Object.keys(map).forEach(k => {
+      if (k.startsWith(prefix)) {
+        delete map[k];
+        removedAny = true;
+      }
+    });
+    if (removedAny) localStorage.setItem(CLASS_SESSION_DEFAULTS_KEY, JSON.stringify(map));
+  } catch (_) {}
   if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isSupported()) {
     TahfidhPhotoStore.deletePhoto(TahfidhPhotoStore.makeClassRef(classId)).catch(() => {});
     studentIds.forEach(sid => TahfidhPhotoStore.deletePhoto(TahfidhPhotoStore.makeStudentRef(sid)).catch(() => {}));
@@ -316,6 +329,12 @@ function getStudentsByClass(classId) {
 function saveStudent(student) {
   const data = dbLoad();
   const next = Object.assign({}, student);
+  if (!Array.isArray(next.exams)) next.exams = [];
+  if (!Array.isArray(next.lessons)) next.lessons = [];
+  if (!Array.isArray(next.feePayments)) next.feePayments = [];
+  if (!next.attendance || typeof next.attendance !== 'object' || Array.isArray(next.attendance)) {
+    next.attendance = {};
+  }
   if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isSupported() && next.id) {
     const ref = TahfidhPhotoStore.makeStudentRef(next.id);
     if (TahfidhPhotoStore.isValidDataUrl(next.studentPhoto)) {
@@ -400,12 +419,22 @@ function deleteStudentExam(studentId, examId) {
   const s = data.students.find(x => x.id === studentId);
   if (!s || !Array.isArray(s.exams)) return false;
   s.exams = s.exams.filter(x => x && x.id !== examId);
-  // Also unlink from any daily record referencing this examId
-  data.records.forEach(r => {
-    if (r && r.studentId === studentId && r.examId === examId) {
-      delete r.examId;
-      delete r.examSummary;
+  // Cleanly unlink or remove any daily record tied exclusively to this deleted exam
+  data.records = data.records.filter(r => {
+    if (!r || r.studentId !== studentId || r.examId !== examId) return true;
+    const hasOtherCourseData = Boolean(
+      (r.tahfidh && r.tahfidh.surahFrom) ||
+      (r.murajaah && r.murajaah.surahFrom) ||
+      (r.talqin && (r.talqin.startedFrom || r.talqin.endedAt)) ||
+      (r.qaida && (r.qaida.bookName || r.qaida.fromPage))
+    );
+    if (!hasOtherCourseData && r.sessionType === 'exam') {
+      return false;
     }
+    delete r.examId;
+    delete r.examSummary;
+    if (r.sessionType === 'exam') r.sessionType = 'tahfidh';
+    return true;
   });
   const latest = s.exams.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
   if (latest) {
@@ -467,6 +496,22 @@ function deleteStudentLesson(studentId, lessonId) {
   const s = data.students.find(x => x.id === studentId);
   if (!s || !Array.isArray(s.lessons)) return false;
   s.lessons = s.lessons.filter(x => x && x.id !== lessonId);
+  data.records = data.records.filter(r => {
+    if (!r || r.studentId !== studentId || r.lessonId !== lessonId) return true;
+    const hasOtherCourseData = Boolean(
+      (r.tahfidh && r.tahfidh.surahFrom) ||
+      (r.murajaah && r.murajaah.surahFrom) ||
+      (r.talqin && (r.talqin.startedFrom || r.talqin.endedAt)) ||
+      (r.qaida && (r.qaida.bookName || r.qaida.fromPage))
+    );
+    if (!hasOtherCourseData && r.sessionType === 'dars') {
+      return false;
+    }
+    delete r.lessonId;
+    delete r.dars;
+    if (r.sessionType === 'dars') r.sessionType = 'tahfidh';
+    return true;
+  });
   return dbSave(data);
 }
 
