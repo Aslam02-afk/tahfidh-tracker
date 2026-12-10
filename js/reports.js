@@ -857,10 +857,10 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
 
   const fontOrigin = (typeof location !== 'undefined' && location.origin && location.origin !== 'null') ? location.origin : '';
   const amiriCss =
-    '@font-face{font-family:"Amiri";font-weight:400;font-style:normal;font-display:swap;src:url("' + fontOrigin + '/assets/fonts/Amiri-Regular.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC;}'
-    + '@font-face{font-family:"Amiri";font-weight:400;font-style:normal;font-display:swap;src:url("' + fontOrigin + '/assets/fonts/Amiri-Latin-Regular.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F;}'
-    + '@font-face{font-family:"Amiri";font-weight:700;font-style:normal;font-display:swap;src:url("' + fontOrigin + '/assets/fonts/Amiri-Bold.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC;}'
-    + '@font-face{font-family:"Amiri";font-weight:700;font-style:normal;font-display:swap;src:url("' + fontOrigin + '/assets/fonts/Amiri-Latin-Bold.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F;}';
+    '@font-face{font-family:"Amiri";font-weight:400;font-style:normal;font-display:swap;size-adjust:118%;src:url("' + fontOrigin + '/assets/fonts/Amiri-Regular.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC;}'
+    + '@font-face{font-family:"Amiri";font-weight:400;font-style:normal;font-display:swap;size-adjust:118%;src:url("' + fontOrigin + '/assets/fonts/Amiri-Latin-Regular.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F;}'
+    + '@font-face{font-family:"Amiri";font-weight:700;font-style:normal;font-display:swap;size-adjust:118%;src:url("' + fontOrigin + '/assets/fonts/Amiri-Bold.woff2") format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC;}'
+    + '@font-face{font-family:"Amiri";font-weight:700;font-style:normal;font-display:swap;size-adjust:118%;src:url("' + fontOrigin + '/assets/fonts/Amiri-Latin-Bold.woff2") format("woff2");unicode-range:U+0000-00FF,U+2000-206F;}';
   const reportFontFamily = isAr ? '"Amiri",serif' : '"Segoe UI",Tahoma,Arial,"Amiri",sans-serif';
 
   return '<!DOCTYPE html><html dir="' + dir + '" lang="' + (isAr ? 'ar' : 'en') + '"><head>'

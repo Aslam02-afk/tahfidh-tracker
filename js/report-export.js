@@ -208,10 +208,10 @@
     try {
       const sample = 'متتبع التحفيظ سجل الاختبارات 0123456789';
       await Promise.allSettled([
-        document.fonts.load('400 16px Amiri', sample),
-        document.fonts.load('700 16px Amiri', sample),
-        document.fonts.load('400 24px Amiri', sample),
-        document.fonts.load('700 24px Amiri', sample)
+        document.fonts.load('400 18px Amiri', sample),
+        document.fonts.load('700 18px Amiri', sample),
+        document.fonts.load('400 28px Amiri', sample),
+        document.fonts.load('700 47px Amiri', sample)
       ]);
       if (document.fonts.ready) {
         await document.fonts.ready;
@@ -232,6 +232,9 @@
     const xStart = isAr ? (W - PAD) : PAD;
     const xEnd   = isAr ? PAD : (W - PAD);
     const fontFamily = isAr ? '"Amiri", serif' : '"Segoe UI", Tahoma, Arial, "Amiri", sans-serif';
+    // Scale Amiri by ~18% in Arabic PNG/PDF reports for comfortable phone readability
+    const fontScale = isAr ? 1.18 : 1;
+    const fs = (px) => Math.round(px * fontScale);
 
     // Build flat render rows first so we can paginate cleanly for PDF or size tightly for PNG
     const blocks = [];
@@ -314,14 +317,15 @@
     }
 
     function blockHeight(b) {
-      if (b.kind === 'section') return 58;
-      if (b.kind === 'empty') return 64;
-      if (b.kind === 'exam') return b.note ? 136 : 104;
-      return 74;
+      if (b.kind === 'section') return isAr ? 68 : 58;
+      if (b.kind === 'empty') return isAr ? 74 : 64;
+      if (b.kind === 'exam') return b.note ? (isAr ? 162 : 136) : (isAr ? 124 : 104);
+      return isAr ? 90 : 74;
     }
 
-    const headerH = 290;
-    const footerH = 70;
+    const bannerH = isAr ? 232 : 210;
+    const headerH = isAr ? 320 : 290;
+    const footerH = isAr ? 76 : 70;
 
     function newPageCanvas(h) {
       const c = document.createElement('canvas');
@@ -336,42 +340,43 @@
 
     function drawHeader(ctx, pageNum) {
       // Deep Navy Banner
-      const grad = ctx.createLinearGradient(0, 0, W, 220);
+      const grad = ctx.createLinearGradient(0, 0, W, bannerH + 10);
       grad.addColorStop(0, '#0C2D54');
       grad.addColorStop(0.5, '#164875');
       grad.addColorStop(1, '#0C2D54');
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, 210);
+      ctx.fillRect(0, 0, W, bannerH);
 
       // Antique Gold accent line
       ctx.fillStyle = '#B7902E';
-      ctx.fillRect(0, 210, W, 8);
+      ctx.fillRect(0, bannerH, W, 8);
 
       ctx.fillStyle = '#F3D98B';
-      ctx.font = 'bold 24px ' + fontFamily;
+      ctx.font = 'bold ' + fs(24) + 'px ' + fontFamily;
       ctx.textAlign = alignStart;
-      ctx.fillText(isAr ? 'متتبع التحفيظ — برنامج الهدى' : 'Tahfidh Tracker — Al Hudaa Program', xStart, 56);
+      ctx.fillText(isAr ? 'متتبع التحفيظ — برنامج الهدى' : 'Tahfidh Tracker — Al Hudaa Program', xStart, isAr ? 60 : 56);
 
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 40px ' + fontFamily;
-      ctx.fillText(report.student.name, xStart, 118);
+      ctx.font = 'bold ' + fs(40) + 'px ' + fontFamily;
+      ctx.fillText(report.student.name, xStart, isAr ? 130 : 118);
 
       ctx.fillStyle = 'rgba(255,255,255,0.88)';
-      ctx.font = 'bold 24px ' + fontFamily;
+      ctx.font = 'bold ' + fs(24) + 'px ' + fontFamily;
       const subLine = [
         report.halaqah && report.halaqah.name ? report.halaqah.name : '',
         title
       ].filter(Boolean).join('  •  ');
-      ctx.fillText(subLine, xStart, 166);
+      ctx.fillText(subLine, xStart, isAr ? 186 : 166);
 
       if (pageNum > 1) {
         ctx.textAlign = alignEnd;
-        ctx.font = 'bold 20px ' + fontFamily;
-        ctx.fillText((isAr ? 'صفحة ' : 'Page ') + pageNum, xEnd, 56);
+        ctx.font = 'bold ' + fs(20) + 'px ' + fontFamily;
+        ctx.fillText((isAr ? 'صفحة ' : 'Page ') + pageNum, xEnd, isAr ? 60 : 56);
       }
 
       // Stats strip
-      const statsY = 236;
+      const statsY = bannerH + 26;
+      const pillH = isAr ? 52 : 44;
       const pills = report.scope === 'exams'
         ? [
             (isAr ? 'الاختبارات: ' : 'Exams: ') + report.stats.totalExams,
@@ -390,12 +395,12 @@
         ctx.fillStyle = '#F8FAFC';
         ctx.strokeStyle = '#E2E8F0';
         ctx.lineWidth = 2;
-        ctx.fillRect(px, statsY, pillW, 44);
-        ctx.strokeRect(px, statsY, pillW, 44);
+        ctx.fillRect(px, statsY, pillW, pillH);
+        ctx.strokeRect(px, statsY, pillW, pillH);
         ctx.fillStyle = '#0C2D54';
-        ctx.font = 'bold 21px ' + fontFamily;
+        ctx.font = 'bold ' + fs(21) + 'px ' + fontFamily;
         ctx.textAlign = 'center';
-        ctx.fillText(txt, px + pillW / 2, statsY + 30);
+        ctx.fillText(txt, px + pillW / 2, statsY + (isAr ? 35 : 30));
       });
     }
 
@@ -403,12 +408,12 @@
       ctx.strokeStyle = '#E2E8F0';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(PAD, h - 54);
-      ctx.lineTo(W - PAD, h - 54);
+      ctx.moveTo(PAD, h - (isAr ? 58 : 54));
+      ctx.lineTo(W - PAD, h - (isAr ? 58 : 54));
       ctx.stroke();
 
       ctx.fillStyle = '#5A6B7F';
-      ctx.font = '400 18px ' + fontFamily;
+      ctx.font = '400 ' + fs(18) + 'px ' + fontFamily;
       ctx.textAlign = 'center';
       ctx.fillText('Tahfidh Tracker • Al Hudaa Program | ' + localDateStr(), W / 2, h - 22);
     }
@@ -416,24 +421,24 @@
     function drawBlock(ctx, b, y) {
       if (b.kind === 'section') {
         ctx.fillStyle = '#0C2D54';
-        ctx.font = 'bold 26px ' + fontFamily;
+        ctx.font = 'bold ' + fs(26) + 'px ' + fontFamily;
         ctx.textAlign = alignStart;
-        ctx.fillText(b.text, xStart, y + 34);
+        ctx.fillText(b.text, xStart, y + (isAr ? 40 : 34));
         ctx.fillStyle = '#B7902E';
-        ctx.fillRect(PAD, y + 46, CONTENT_W, 3);
-        return 58;
+        ctx.fillRect(PAD, y + (isAr ? 54 : 46), CONTENT_W, 3);
+        return isAr ? 68 : 58;
       }
 
       if (b.kind === 'empty') {
         ctx.fillStyle = '#64748B';
-        ctx.font = '400 22px ' + fontFamily;
+        ctx.font = '400 ' + fs(22) + 'px ' + fontFamily;
         ctx.textAlign = 'center';
-        ctx.fillText(b.text, W / 2, y + 38);
-        return 64;
+        ctx.fillText(b.text, W / 2, y + (isAr ? 44 : 38));
+        return isAr ? 74 : 64;
       }
 
       if (b.kind === 'exam') {
-        const h = b.note ? 124 : 92;
+        const h = b.note ? (isAr ? 148 : 124) : (isAr ? 110 : 92);
         ctx.fillStyle = '#F8FAFC';
         ctx.strokeStyle = 'rgba(183, 144, 46, 0.55)';
         ctx.lineWidth = 2;
@@ -441,46 +446,47 @@
         ctx.strokeRect(PAD, y + 6, CONTENT_W, h);
 
         ctx.fillStyle = '#0C2D54';
-        ctx.font = 'bold 24px ' + fontFamily;
+        ctx.font = 'bold ' + fs(24) + 'px ' + fontFamily;
         ctx.textAlign = alignStart;
-        ctx.fillText(b.scope + '  (' + b.date + ')', isAr ? (W - PAD - 18) : (PAD + 18), y + 40);
+        ctx.fillText(b.scope + '  (' + b.date + ')', isAr ? (W - PAD - 18) : (PAD + 18), y + (isAr ? 46 : 40));
 
         ctx.fillStyle = b.gradeColor || '#047857';
-        ctx.font = 'bold 24px ' + fontFamily;
+        ctx.font = 'bold ' + fs(24) + 'px ' + fontFamily;
         ctx.textAlign = alignEnd;
-        ctx.fillText(b.pct + ' · ' + b.grade, isAr ? (PAD + 18) : (W - PAD - 18), y + 40);
+        ctx.fillText(b.pct + ' · ' + b.grade, isAr ? (PAD + 18) : (W - PAD - 18), y + (isAr ? 46 : 40));
 
         ctx.fillStyle = '#475569';
-        ctx.font = '400 19px ' + fontFamily;
+        ctx.font = '400 ' + fs(19) + 'px ' + fontFamily;
         ctx.textAlign = alignStart;
-        ctx.fillText(b.sub, isAr ? (W - PAD - 18) : (PAD + 18), y + 76);
+        ctx.fillText(b.sub, isAr ? (W - PAD - 18) : (PAD + 18), y + (isAr ? 88 : 76));
 
         if (b.note) {
           ctx.fillStyle = '#64748B';
-          ctx.font = '400 18px ' + fontFamily;
+          ctx.font = '400 ' + fs(18) + 'px ' + fontFamily;
           const noteLine = wrapCanvasText(ctx, '📝 ' + b.note, CONTENT_W - 36)[0];
-          ctx.fillText(noteLine, isAr ? (W - PAD - 18) : (PAD + 18), y + 110);
+          ctx.fillText(noteLine, isAr ? (W - PAD - 18) : (PAD + 18), y + (isAr ? 128 : 110));
         }
-        return h + 12;
+        return h + (isAr ? 14 : 12);
       }
 
       // Daily record row
+      const rowH = isAr ? 78 : 64;
       ctx.fillStyle = '#FFFFFF';
       ctx.strokeStyle = '#E2E8F0';
       ctx.lineWidth = 1.5;
-      ctx.fillRect(PAD, y + 4, CONTENT_W, 64);
-      ctx.strokeRect(PAD, y + 4, CONTENT_W, 64);
+      ctx.fillRect(PAD, y + 4, CONTENT_W, rowH);
+      ctx.strokeRect(PAD, y + 4, CONTENT_W, rowH);
 
       ctx.fillStyle = '#0C2D54';
-      ctx.font = 'bold 19px ' + fontFamily;
+      ctx.font = 'bold ' + fs(19) + 'px ' + fontFamily;
       ctx.textAlign = alignStart;
-      ctx.fillText(b.date + '  [' + b.tag + ']', isAr ? (W - PAD - 16) : (PAD + 16), y + 30);
+      ctx.fillText(b.date + '  [' + b.tag + ']', isAr ? (W - PAD - 16) : (PAD + 16), y + (isAr ? 34 : 30));
 
       ctx.fillStyle = '#334155';
-      ctx.font = '400 18px ' + fontFamily;
+      ctx.font = '400 ' + fs(18) + 'px ' + fontFamily;
       const line = wrapCanvasText(ctx, b.summary, CONTENT_W - 36)[0];
-      ctx.fillText(line, isAr ? (W - PAD - 16) : (PAD + 16), y + 56);
-      return 74;
+      ctx.fillText(line, isAr ? (W - PAD - 16) : (PAD + 16), y + (isAr ? 66 : 56));
+      return isAr ? 90 : 74;
     }
 
     if (singleTallCanvas) {
