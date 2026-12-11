@@ -641,6 +641,22 @@ button[id^="cardTheme-"].btn-secondary {
 }
 
 /* Attendance Status Buttons */
+.att-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.att-status-grid .btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
 .btn-att-present {
   background: #18D66D !important;
   color: #FFFFFF !important;
@@ -687,13 +703,6 @@ button[id^="cardTheme-"].btn-secondary {
 .btn-att-late:hover:not(:active) {
   background: #B45309 !important;
   color: #FFFFFF !important;
-}
-
-.btn-att-present img,
-.btn-att-absent img,
-.btn-att-excused img,
-.btn-att-late img {
-  filter: brightness(0) invert(1) !important;
 }
 
 .badge-female {
@@ -1292,6 +1301,7 @@ body, .card, .app-header, .tt-modal-box, .rate-card, .form-input, .form-select, 
   font-size: 1rem;
   color: rgba(247,240,231,0.88);
   font-weight: 500;
+  text-align: center;
   animation: splashFadeUp 0.45s ease 0.3s both;
 }
 

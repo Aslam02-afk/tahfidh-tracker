@@ -92,11 +92,11 @@
       <span data-i18n="attendance">الحضور</span>
       <span id="autoAbsentTag" class="auto-absent-tag" style="display:none;"></span>
     </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button id="attPresent" class="btn btn-secondary" style="flex:1; min-width:calc(50% - 8px); display:flex; align-items:center; justify-content:center; gap:6px;" onclick="setAtt('present')"><img src="icons/check-circle icon.svg" style="width:18px; height:18px;" alt=""><span data-i18n="present">حاضر</span></button>
-      <button id="attAbsent"  class="btn btn-secondary" style="flex:1; min-width:calc(50% - 8px); display:flex; align-items:center; justify-content:center; gap:6px;" onclick="setAtt('absent')"><img src="icons/x-circle icon.svg" style="width:18px; height:18px;" alt=""><span data-i18n="absent">غائب</span></button>
-      <button id="attLate"    class="btn btn-secondary" style="flex:1; min-width:calc(50% - 8px); display:flex; align-items:center; justify-content:center; gap:6px;" onclick="setAtt('late')"><img src="icons/clock icon.svg" style="width:18px; height:18px;" alt=""><span data-i18n="lateLabel">متأخر</span></button>
-      <button id="attExcused" class="btn btn-secondary" style="flex:1; min-width:calc(50% - 8px); display:flex; align-items:center; justify-content:center; gap:6px;" onclick="setAtt('excused')"><img src="icons/shield-check icon.svg" style="width:18px; height:18px;" alt=""><span data-i18n="excused">معذور</span></button>
+    <div class="att-status-grid">
+      <button id="attPresent" type="button" class="btn btn-secondary" onclick="setAtt('present')"><span data-i18n="present">حاضر</span></button>
+      <button id="attAbsent"  type="button" class="btn btn-secondary" onclick="setAtt('absent')"><span data-i18n="absent">غائب</span></button>
+      <button id="attLate"    type="button" class="btn btn-secondary" onclick="setAtt('late')"><span data-i18n="lateLabel">متأخر</span></button>
+      <button id="attExcused" type="button" class="btn btn-secondary" onclick="setAtt('excused')"><span data-i18n="excused">معذور</span></button>
     </div>
   </section>
 
