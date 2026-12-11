@@ -32,12 +32,12 @@
 
       <div class="form-group">
         <label class="form-label" data-i18n="className">اسم الحلقة *</label>
-        <input id="className" class="form-input" placeholder="مثال: الصفوف الأولية" required />
+        <input id="className" class="form-input" data-i18n-ph="classNamePh" placeholder="مثال: الصفوف الأولية" required />
       </div>
 
       <div class="form-group">
         <label class="form-label" data-i18n="teacherNameLabel">اسم المعلم</label>
-        <input id="teacherName" class="form-input" placeholder="مثال: عبدالله" />
+        <input id="teacherName" class="form-input" data-i18n-ph="teacherNamePh" placeholder="مثال: عبدالله" />
       </div>
 
       <div class="form-group">
@@ -115,11 +115,11 @@
 
       <!-- Card Theme -->
       <div class="form-group">
-        <label class="form-label">تصميم بطاقة الحلقة</label>
+        <label class="form-label" data-i18n="cardThemeLabel">تصميم بطاقة الحلقة</label>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
           <button type="button" id="cardTheme-none" class="btn btn-primary"
             style="flex:1; min-width:52px; height:52px; border-radius:10px; font-size:0.75rem; font-weight:700;"
-            onclick="selectCardTheme('none')">بلا</button>
+            onclick="selectCardTheme('none')" data-i18n="cardThemeNone">بلا</button>
           <button type="button" id="cardTheme-pink" class="btn btn-secondary"
             style="flex:1; min-width:52px; height:52px; border-radius:10px; padding:0; overflow:hidden; border:2px solid var(--border);"
             onclick="selectCardTheme('pink')">
@@ -141,82 +141,82 @@
 
       <!-- Class Days — SINGLE SECTION -->
       <div class="form-group" style="border-top:2px solid var(--border); padding-top:16px; margin-top:8px;">
-        <label class="form-label" style="margin-bottom:10px; display:flex; align-items:center; gap:6px;"><span data-tt-icon="calendar" data-tt-size="16"></span><span>أيام الحلقة | Class Days</span></label>
+        <label class="form-label" style="margin-bottom:10px; display:flex; align-items:center; gap:6px;"><span data-tt-icon="calendar" data-tt-size="16"></span><span data-i18n="classDaysLabel">أيام الحلقة</span></label>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" id="day-sat" class="btn btn-secondary"
             style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
-            onclick="toggleDay('sat')">السبت</button>
+            onclick="toggleDay('sat')" data-i18n="daySat">السبت</button>
           <button type="button" id="day-sun" class="btn btn-secondary"
             style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
-            onclick="toggleDay('sun')">الأحد</button>
+            onclick="toggleDay('sun')" data-i18n="daySun">الأحد</button>
           <button type="button" id="day-mon" class="btn btn-secondary"
             style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
-            onclick="toggleDay('mon')">الاثنين</button>
+            onclick="toggleDay('mon')" data-i18n="dayMon">الاثنين</button>
           <button type="button" id="day-tue" class="btn btn-secondary"
             style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
-            onclick="toggleDay('tue')">الثلاثاء</button>
+            onclick="toggleDay('tue')" data-i18n="dayTue">الثلاثاء</button>
           <button type="button" id="day-wed" class="btn btn-secondary"
             style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
-            onclick="toggleDay('wed')">الأربعاء</button>
+            onclick="toggleDay('wed')" data-i18n="dayWed">الأربعاء</button>
           <button type="button" id="day-thu" class="btn btn-secondary"
             style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
-            onclick="toggleDay('thu')">الخميس</button>
+            onclick="toggleDay('thu')" data-i18n="dayThu">الخميس</button>
           <button type="button" id="day-fri" class="btn btn-secondary"
             style="flex:1; min-width:calc(33% - 8px); padding:0.5rem; font-size:0.82rem;"
-            onclick="toggleDay('fri')">الجمعة</button>
+            onclick="toggleDay('fri')" data-i18n="dayFri">الجمعة</button>
         </div>
         <input type="hidden" id="classDays" value="[]" />
-        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:8px;">اتركها فارغة إذا كانت الحلقة يومية |
-          Leave empty for daily</div>
+        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:8px;" data-i18n="classDaysHint">اتركها فارغة إذا كانت الحلقة يومية</div>
       </div>
 
       <!-- Fee System -->
       <div class="form-group" style="border-top:2px solid var(--border); padding-top:16px; margin-top:8px;">
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <label class="form-label" style="margin:0; display:flex; align-items:center; gap:6px;">
-            <img src="icons/fee icon.svg" style="width:18px;height:18px;vertical-align:middle;"> نظام الرسوم
+            <img src="icons/fee icon.svg" style="width:18px;height:18px;vertical-align:middle;" alt="">
+            <span data-i18n="feeSystemLabel">نظام الرسوم</span>
           </label>
           <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
             <input type="checkbox" id="feesEnabled" onchange="toggleFeeSection(this.checked)"
               style="width:20px; height:20px; cursor:pointer;" />
-            <span style="font-size:0.88rem; color:var(--text-muted);">تفعيل</span>
+            <span style="font-size:0.88rem; color:var(--text-muted);" data-i18n="enableLabel">تفعيل</span>
           </label>
         </div>
       </div>
 
       <div id="feeSectionWrap" style="display:none;">
         <div class="form-group">
-          <label class="form-label">دورية الرسوم</label>
+          <label class="form-label" data-i18n="feePeriodLabel">دورية الرسوم</label>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" id="feePeriod-monthly" class="btn btn-primary"
               style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;"
-              onclick="selectFeePeriod('monthly')">شهري</button>
+              onclick="selectFeePeriod('monthly')" data-i18n="feeMonthly">شهري</button>
             <button type="button" id="feePeriod-weekly" class="btn btn-secondary"
               style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;"
-              onclick="selectFeePeriod('weekly')">أسبوعي</button>
+              onclick="selectFeePeriod('weekly')" data-i18n="feeWeekly">أسبوعي</button>
             <button type="button" id="feePeriod-term" class="btn btn-secondary"
               style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;"
-              onclick="selectFeePeriod('term')">فصل دراسي</button>
+              onclick="selectFeePeriod('term')" data-i18n="feeTerm">فصل دراسي</button>
             <button type="button" id="feePeriod-custom" class="btn btn-secondary"
               style="flex:1; min-width:calc(50% - 8px); padding:0.5rem; font-size:0.85rem;"
-              onclick="selectFeePeriod('custom')">مخصص</button>
+              onclick="selectFeePeriod('custom')" data-i18n="feeCustom">مخصص</button>
           </div>
           <input type="hidden" id="feePeriod" value="monthly" />
         </div>
         <div class="form-group">
-          <label class="form-label">العملة</label>
-          <input id="feeCurrency" class="form-input" placeholder="مثال: SAR، USD، KES، ريال" />
+          <label class="form-label" data-i18n="feeCurrencyLabel">العملة</label>
+          <input id="feeCurrency" class="form-input" data-i18n-ph="feeCurrencyPh" placeholder="مثال: SAR، USD، KES، ريال" />
         </div>
         <div class="form-group">
           <label class="form-label" style="display:flex; align-items:center; gap:6px;"><img src="icons/bank icon.svg"
-              style="width:16px; height:16px;" alt=""> التحويل البنكي (اختياري)</label>
-          <input id="feeBankName" class="form-input" placeholder="اسم البنك" style="margin-bottom:8px;" />
-          <input id="feeBankAccount" class="form-input" placeholder="رقم الحساب / IBAN" />
+              style="width:16px; height:16px;" alt=""> <span data-i18n="bankTransferOpt">التحويل البنكي (اختياري)</span></label>
+          <input id="feeBankName" class="form-input" data-i18n-ph="bankNamePh" placeholder="اسم البنك" style="margin-bottom:8px;" />
+          <input id="feeBankAccount" class="form-input" data-i18n-ph="bankAccountPh" placeholder="رقم الحساب / IBAN" />
         </div>
         <div class="form-group">
           <label class="form-label" style="display:flex; align-items:center; gap:6px;"><img src="icons/wallet icon.svg"
-              style="width:16px; height:16px;" alt=""> المحفظة الإلكترونية (اختياري)</label>
-          <input id="feeStcNumber" class="form-input" placeholder="رقم الجوال أو المحفظة" />
+              style="width:16px; height:16px;" alt=""> <span data-i18n="eWalletOpt">المحفظة الإلكترونية (اختياري)</span></label>
+          <input id="feeStcNumber" class="form-input" data-i18n-ph="eWalletPh" placeholder="رقم الجوال أو المحفظة" />
         </div>
       </div>
 

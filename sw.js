@@ -1,5 +1,6 @@
-// Service Worker – Tahfidh Tracker v111
-const CACHE = 'tahfidh-v111';
+// Service Worker – Tahfidh Tracker v112
+const CACHE = 'tahfidh-v112';
+const AUDIO_CACHE_NAME = 'tahfidh-quran-audio-v1';
 
 // ── ESSENTIAL files only — must exist on server ───────────────────────────
 const PRECACHE = [
@@ -153,7 +154,7 @@ self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(k => k !== CACHE).map(k => {
+        keys.filter(k => k !== CACHE && k !== AUDIO_CACHE_NAME).map(k => {
           console.log('[SW] Deleting old cache:', k);
           return caches.delete(k);
         })
@@ -192,7 +193,17 @@ self.addEventListener('fetch', e => {
   );
   if (isNetworkOnly) return;
 
-  // Skip cross-origin requests
+  // Serve downloaded Quran recitation audio cache-first from dedicated AUDIO_CACHE_NAME
+  if (url.hostname === 'everyayah.com' || url.hostname.endsWith('.everyayah.com')) {
+    e.respondWith(
+      caches.open(AUDIO_CACHE_NAME).then(cache =>
+        cache.match(e.request, { ignoreSearch: true }).then(cached => cached || fetch(e.request))
+      )
+    );
+    return;
+  }
+
+  // Skip other cross-origin requests
   if (url.origin !== self.location.origin) return;
 
   if (isAppShell(url, e.request)) {

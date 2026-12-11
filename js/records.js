@@ -705,7 +705,7 @@
         <div id="tahfidhOffMsg" style="display:none; text-align:center; padding:0.75rem; color:var(--text-muted); font-weight:700;">OFF</div>
         <div class="form-group" style="margin-top:12px; margin-bottom:0;">
           <label class="form-label" data-i18n="hifdhNotes">ملاحظات الحفظ</label>
-          <textarea id="tNotes" class="form-input" rows="2" placeholder="ملاحظات..."></textarea>
+          <textarea id="tNotes" class="form-input" rows="2" data-i18n-ph="notesPh" placeholder="${escapeHtml(t('notesPh'))}"></textarea>
         </div>
       </section>`;
     }
@@ -756,7 +756,7 @@
         <div id="murajaahOffMsg" style="display:none; text-align:center; padding:0.75rem; color:var(--text-muted); font-weight:700;">OFF</div>
         <div class="form-group" style="margin-top:12px; margin-bottom:0;">
           <label class="form-label" data-i18n="murajaahNotes">ملاحظات المراجعة</label>
-          <textarea id="mNotes" class="form-input" rows="2" placeholder="ملاحظات..."></textarea>
+          <textarea id="mNotes" class="form-input" rows="2" data-i18n-ph="notesPh" placeholder="${escapeHtml(t('notesPh'))}"></textarea>
         </div>
       </section>`;
     }
@@ -826,16 +826,32 @@
   }
 
   // --- Holiday / Weekend Switch-Off UI ---
-  function applyOffDayState(dateStr) {
+  var overrideOffDates = new Set();
+
+  function applyOffDayState(dateStr, existingRec) {
     halaqah = getHalaqahById(classId) || halaqah;
     var off = halaqah ? getOffDayInfo(halaqah, dateStr) : { isOff: false };
     var offCard     = qs('offDayCard');
     var attCard     = qs('attendanceCard');
     var courseSec   = qs('courseSection');
     var saveCard    = qs('saveCard');
+    var dateInput   = qs('recordDate');
 
-    // Allow viewing/editing an explicit exam even if opened directly
-    if (off.isOff && !paramExamId) {
+    // Always keep date picker visible, interactive, and unlocked
+    if (dateInput) {
+      dateInput.disabled = false;
+      dateInput.readOnly = false;
+    }
+
+    var isBlocked = typeof shouldBlockRecordDate === 'function'
+      ? shouldBlockRecordDate(halaqah, dateStr, {
+          allowOverride: overrideOffDates.has(dateStr),
+          hasExistingExam: Boolean(paramExamId),
+          hasExistingRecord: Boolean(existingRec && !existingRec.autoAbsent)
+        })
+      : Boolean(off.isOff && !paramExamId && !overrideOffDates.has(dateStr) && !(existingRec && !existingRec.autoAbsent));
+
+    if (isBlocked) {
       if (attCard)     attCard.style.display     = 'none';
       if (courseSec)   courseSec.style.display   = 'none';
       if (saveCard)    saveCard.style.display    = 'none';
@@ -845,19 +861,18 @@
       var isHol  = off.type === 'holiday' && off.holiday;
       var resumeFrom = isHol ? off.holiday.endDate : dateStr;
       var nextYmd    = getNextClassDate(halaqah, resumeFrom);
+      var prevYmd    = typeof getPrevClassDate === 'function' ? getPrevClassDate(halaqah, dateStr) : addDaysYmd(dateStr, -1);
       var nextFmt    = nextYmd
-        ? new Date(nextYmd + 'T00:00:00').toLocaleDateString(locale, { weekday: 'long', month: 'short', day: 'numeric' })
+        ? new Date(nextYmd + 'T00:00:00').toLocaleDateString(locale, { weekday: 'long', month: 'short', day: 'numeric', calendar: 'gregory' })
         : '';
 
-      var title = isHol
-        ? (isAr ? 'إجازة — لا توجد حلقة اليوم' : 'Holiday — Class Off')
-        : (isAr ? 'عطلة أسبوعية — لا توجد حلقة' : 'Weekend — Class Off');
+      var title = isHol ? t('holidayClassOffTitle') : t('weekendClassOffTitle');
 
       var sub = '';
       if (isHol) {
         var h = off.holiday;
-        var sFmt = new Date(h.startDate + 'T00:00:00').toLocaleDateString(locale, { month: 'short', day: 'numeric' });
-        var eFmt = new Date(h.endDate   + 'T00:00:00').toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+        var sFmt = new Date(h.startDate + 'T00:00:00').toLocaleDateString(locale, { month: 'short', day: 'numeric', calendar: 'gregory' });
+        var eFmt = new Date(h.endDate   + 'T00:00:00').toLocaleDateString(locale, { month: 'short', day: 'numeric', calendar: 'gregory' });
         var rangeTxt = h.startDate === h.endDate ? sFmt : (sFmt + ' – ' + eFmt);
         sub = (h.label ? '<div style="font-weight:800; color:var(--primary); margin-top:6px;">' + escapeHtml(h.label) + '</div>' : '')
             + '<div style="font-size:0.86rem; color:var(--text-muted); margin-top:4px;">' + escapeHtml(rangeTxt) + '</div>';
@@ -865,30 +880,50 @@
 
       var resumeHtml = nextFmt
         ? '<div style="margin-top:14px; display:inline-block; background:rgba(183,144,46,0.16); border:1px solid rgba(183,144,46,0.35); color:var(--text-main); font-weight:800; font-size:0.86rem; padding:8px 14px; border-radius:12px;">'
-            + escapeHtml(isAr ? 'تستأنف الحلقة يوم ' + nextFmt : 'Classes resume on ' + nextFmt)
+            + escapeHtml(t('classesResumeOn').replace('$1', nextFmt))
           + '</div>'
         : '';
 
-      var hint = isAr
-        ? 'يمكنك اختيار يوم دراسي سابق من «اختر التاريخ» أعلاه لعرض أو تعديل سجل قديم.'
-        : 'You can pick a previous regular class day in the date picker above to view or edit an earlier record.';
+      var hint = t('offDayPastDateHint');
 
       if (offCard) {
         var offIcon = typeof ttIcon === 'function' ? ttIcon(isHol ? 'moon' : 'calendar', { size: 38 }) : '';
+        var prevBtnHtml = prevYmd
+          ? `<button type="button" id="offDayPrevClassBtn" class="btn btn-primary" style="flex:1; font-size:0.84rem; padding:0.65rem 0.9rem;">${escapeHtml(t('goToLastClassDay'))}</button>`
+          : '';
         offCard.innerHTML = `
           <div style="color:var(--color-secondary); margin-bottom:10px; display:flex; justify-content:center;">${offIcon}</div>
           <div style="font-size:1.1rem; font-weight:900; color:var(--text-main);">${escapeHtml(title)}</div>
           ${sub}
           ${resumeHtml}
           <div style="font-size:0.78rem; color:var(--text-muted); margin-top:14px; line-height:1.6;">${escapeHtml(hint)}</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:16px;">
+            ${prevBtnHtml}
+            <button type="button" id="recordAnywayBtn" class="btn btn-secondary" style="flex:1; font-size:0.84rem; padding:0.65rem 0.9rem;">${escapeHtml(t('recordAnyway'))}</button>
+          </div>
         `;
         offCard.style.display = 'block';
+
+        var prevBtn = qs('offDayPrevClassBtn');
+        if (prevBtn && prevYmd) {
+          prevBtn.onclick = function () {
+            switchRecordDate(prevYmd);
+          };
+        }
+        var anywayBtn = qs('recordAnywayBtn');
+        if (anywayBtn) {
+          anywayBtn.onclick = function () {
+            overrideOffDates.add(dateStr);
+            loadRecord(getDailyRecord(studentId, dateStr));
+          };
+        }
       }
       return true;
     }
 
     if (offCard)     offCard.style.display     = 'none';
     if (attCard)     attCard.style.display     = '';
+    if (courseSec)   courseSec.style.display   = '';
     if (saveCard)    saveCard.style.display    = '';
     return false;
   }
@@ -936,7 +971,7 @@
     tahfidhOn  = true;
     murajaahOn = true;
 
-    if (applyOffDayState(currentDate)) {
+    if (applyOffDayState(currentDate, rec)) {
       return;
     }
 
@@ -1219,18 +1254,31 @@
     }
   }
 
+  function switchRecordDate(nextYmd) {
+    if (!nextYmd) return;
+    currentDate = nextYmd;
+    paramExamId = '';
+    if (qs('recordDate') && qs('recordDate').value !== currentDate) {
+      qs('recordDate').value = currentDate;
+    }
+    syncRecordHijriLabel(currentDate);
+    if (classId && typeof finalizeAutoAbsences === 'function') {
+      finalizeAutoAbsences(classId, currentDate, currentDate);
+    }
+    loadRecord(getDailyRecord(studentId, currentDate));
+  }
+
   // --- Wire Dropdowns & Date Picker ---
   if (qs('recordDate')) {
     qs('recordDate').value = currentDate;
     syncRecordHijriLabel(currentDate);
     qs('recordDate').onchange = function() {
-      currentDate = this.value;
-      paramExamId = '';
-      syncRecordHijriLabel(currentDate);
-      if (classId && typeof finalizeAutoAbsences === 'function') {
-        finalizeAutoAbsences(classId, currentDate, currentDate);
+      switchRecordDate(this.value);
+    };
+    qs('recordDate').oninput = function() {
+      if (this.value && this.value !== currentDate) {
+        switchRecordDate(this.value);
       }
-      loadRecord(getDailyRecord(studentId, currentDate));
     };
   }
 

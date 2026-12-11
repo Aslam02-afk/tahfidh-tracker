@@ -1608,7 +1608,50 @@ function doGoto() {
   }
 }
 
-// ── Audio Player (EveryAyah per-ayah sequential streaming) ────────────────
+// ── Audio Player & Offline Recitations Cache (EveryAyah) ──────────────────
+const AUDIO_CACHE_NAME = 'tahfidh-quran-audio-v1';
+let activeAudioObjectUrl = null;
+let audioPlaySeq = 0;
+let audioErrorHandled = false;
+let audioDownloadCtrl = {
+  active: false,
+  cancelled: false,
+  abortController: null,
+  done: 0,
+  total: 0
+};
+
+function revokeActiveAudioUrl() {
+  if (activeAudioObjectUrl) {
+    try { URL.revokeObjectURL(activeAudioObjectUrl); } catch (_) {}
+    activeAudioObjectUrl = null;
+  }
+}
+
+function getAyahAudioUrl(reciter, surah, ayah) {
+  const sStr = String(surah).padStart(3, '0');
+  const aStr = String(ayah).padStart(3, '0');
+  return `https://everyayah.com/data/${reciter}/${sStr}${aStr}.mp3`;
+}
+
+function _showAudioToast(msg, tone) {
+  if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+    window.showToast(msg, tone || 'warn', 3200, { replaceKey: 'quran-audio' });
+    return;
+  }
+  _showQuranToast(msg);
+}
+
+function handleAudioPlaybackFailure() {
+  if (audioErrorHandled) return;
+  audioErrorHandled = true;
+  stopQuranAudio();
+  const msg = _isEn()
+    ? 'Recitation not downloaded — connect to internet or download it for offline playback'
+    : 'التلاوة غير محمّلة — اتصل بالإنترنت أو حمّلها للتشغيل بدون نت';
+  _showAudioToast(msg, 'warn');
+}
+
 function updateReciterSelectLabels() {
   const sel = document.getElementById('quranReciterSelect');
   if (!sel) return;
@@ -1652,6 +1695,8 @@ function syncAudioUI() {
         : `اضغط للاستماع لتلاوة صفحة ${currentPage}`;
     }
   }
+
+  refreshOfflineAudioStatus();
 }
 
 function highlightPlayingAyah(surah, ayah) {
@@ -1661,7 +1706,7 @@ function highlightPlayingAyah(surah, ayah) {
   if (el) el.classList.add('playing');
 }
 
-function playQueueIndex(idx) {
+async function playQueueIndex(idx) {
   if (!audioPlaying || idx >= audioQueue.length) {
     if (audioPlaying && currentPage < 604) {
       // Auto-advance to next page
@@ -1677,19 +1722,55 @@ function playQueueIndex(idx) {
     return;
   }
 
+  const mySeq = ++audioPlaySeq;
+  audioErrorHandled = false;
   audioQueueIdx = idx;
   const item = audioQueue[idx];
-  const sStr = String(item.surah).padStart(3, '0');
-  const aStr = String(item.ayah).padStart(3, '0');
-  quranAudio.src = `https://everyayah.com/data/${currentReciter}/${sStr}${aStr}.mp3`;
-  quranAudio.playbackRate = currentSpeed;
+  const url = getAyahAudioUrl(currentReciter, item.surah, item.ayah);
+
   highlightPlayingAyah(item.surah, item.ayah);
   syncAudioUI();
 
-    quranAudio.play().catch(() => {
-      stopQuranAudio();
-      _showQuranToast(_isEn() ? 'Audio requires an internet connection' : 'تشغيل التلاوة يتطلب اتصالاً بالإنترنت');
-    });
+  let srcToPlay = url;
+  let foundInCache = false;
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(AUDIO_CACHE_NAME);
+      const cachedRes = await cache.match(url);
+      if (mySeq !== audioPlaySeq || !audioPlaying) return;
+      if (cachedRes) {
+        foundInCache = true;
+        if (cachedRes.type !== 'opaque') {
+          const blob = await cachedRes.blob();
+          if (mySeq !== audioPlaySeq || !audioPlaying) return;
+          revokeActiveAudioUrl();
+          activeAudioObjectUrl = URL.createObjectURL(blob);
+          srcToPlay = activeAudioObjectUrl;
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (mySeq !== audioPlaySeq || !audioPlaying) return;
+
+  if (!foundInCache && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    handleAudioPlaybackFailure();
+    return;
+  }
+
+  if (srcToPlay === url) {
+    revokeActiveAudioUrl();
+  }
+  quranAudio.src = srcToPlay;
+  quranAudio.playbackRate = currentSpeed;
+
+  try {
+    await quranAudio.play();
+  } catch (_) {
+    if (mySeq === audioPlaySeq && audioPlaying) {
+      handleAudioPlaybackFailure();
+    }
+  }
 }
 
 function buildPageAudioQueue() {
@@ -1713,9 +1794,11 @@ function toggleQuranAudio() {
 }
 
 function stopQuranAudio() {
+  audioPlaySeq++;
   audioPlaying = false;
   quranAudio.pause();
   quranAudio.removeAttribute('src');
+  revokeActiveAudioUrl();
   highlightPlayingAyah(null, null);
   syncAudioUI();
 }
@@ -1737,14 +1820,263 @@ function setQuranSpeed(speed) {
   syncAudioUI();
 }
 
+// ── Offline Recitations Download Manager ──────────────────────────────────
+function openQuranOfflineControls() {
+  if (!audioDrawerOpen) {
+    setQuranAudioDrawer(true);
+  }
+  refreshOfflineAudioStatus();
+}
+
+function getCurrentPageAudioItems() {
+  const verses = (quranData && quranData[currentPage]) || [];
+  return verses.map(v => ({
+    surah: v[FIELDS.surahField],
+    ayah:  v[FIELDS.ayahField]
+  }));
+}
+
+function getCurrentSurahAudioItems() {
+  const pageVerses = (quranData && quranData[currentPage]) || [];
+  const surahNo = pageVerses.length ? Number(pageVerses[0][FIELDS.surahField]) : 1;
+  if (quranIndex && quranIndex.surahsByNumber && quranIndex.surahsByNumber.has(surahNo)) {
+    const entry = quranIndex.surahsByNumber.get(surahNo);
+    return (entry.verses || []).map(v => ({
+      surah: v[FIELDS.surahField],
+      ayah:  v[FIELDS.ayahField]
+    }));
+  }
+  const meta = SURAH_META.find(m => m[0] === surahNo);
+  const count = meta ? meta[2] : 0;
+  const items = [];
+  for (let a = 1; a <= count; a++) items.push({ surah: surahNo, ayah: a });
+  return items;
+}
+
+function syncDownloadProgressUI() {
+  const row = document.getElementById('quranDlProgressRow');
+  const label = document.getElementById('quranDlProgressLabel');
+  const fill = document.getElementById('quranDlProgressFill');
+  const pageBtn = document.getElementById('quranDlPageBtn');
+  const surahBtn = document.getElementById('quranDlSurahBtn');
+  const delBtn = document.getElementById('quranDeleteAudioBtn');
+
+  if (row) row.style.display = audioDownloadCtrl.active ? 'flex' : 'none';
+  if (label && audioDownloadCtrl.active) {
+    label.textContent = `${audioDownloadCtrl.done} / ${audioDownloadCtrl.total}`;
+  }
+  if (fill) {
+    const pct = audioDownloadCtrl.total > 0
+      ? Math.min(100, Math.round((audioDownloadCtrl.done / audioDownloadCtrl.total) * 100))
+      : 0;
+    fill.style.width = `${pct}%`;
+  }
+  if (pageBtn) pageBtn.disabled = audioDownloadCtrl.active;
+  if (surahBtn) surahBtn.disabled = audioDownloadCtrl.active;
+  if (delBtn && audioDownloadCtrl.active) delBtn.disabled = true;
+}
+
+async function refreshOfflineAudioStatus() {
+  const barBtn = document.getElementById('quranOfflineBarBtn');
+  const barIcon = document.getElementById('quranOfflineBarIcon');
+  const badge = document.getElementById('quranOfflineBadge');
+  const badgeTxt = document.getElementById('quranOfflineBadgeText');
+  const sizeEl = document.getElementById('quranOfflineSizeText');
+  const delBtn = document.getElementById('quranDeleteAudioBtn');
+
+  if (typeof caches === 'undefined') return;
+  try {
+    const cache = await caches.open(AUDIO_CACHE_NAME);
+    const keys = await cache.keys();
+    const cachedUrlSet = new Set(keys.map(req => req.url));
+
+    const pageItems = getCurrentPageAudioItems();
+    const surahItems = getCurrentSurahAudioItems();
+    const pageReady = pageItems.length > 0 && pageItems.every(it => cachedUrlSet.has(getAyahAudioUrl(currentReciter, it.surah, it.ayah)));
+    const surahReady = surahItems.length > 0 && surahItems.every(it => cachedUrlSet.has(getAyahAudioUrl(currentReciter, it.surah, it.ayah)));
+
+    if (barBtn) {
+      barBtn.classList.toggle('is-offline-ready', pageReady);
+    }
+    if (barIcon && typeof ttIcon === 'function') {
+      barIcon.innerHTML = ttIcon(pageReady ? 'check-circle' : 'download', { size: 18 });
+    }
+    if (badge) {
+      badge.style.display = (pageReady || surahReady) ? 'inline-flex' : 'none';
+      if (badgeTxt) {
+        const en = _isEn();
+        badgeTxt.textContent = surahReady
+          ? (en ? 'Surah offline-ready' : 'السورة جاهزة بدون نت')
+          : (en ? 'Page offline-ready' : 'الصفحة جاهزة بدون نت');
+      }
+    }
+
+    // Calculate approximate total downloaded audio size in MB
+    let totalBytes = 0;
+    for (let i = 0; i < keys.length; i++) {
+      try {
+        const res = await cache.match(keys[i]);
+        if (!res) continue;
+        const cl = Number(res.headers && res.headers.get('content-length'));
+        if (cl > 0) {
+          totalBytes += cl;
+        } else if (res.type !== 'opaque') {
+          const b = await res.clone().blob();
+          totalBytes += b.size || 0;
+        } else {
+          // Estimate ~45 KB per opaque Ayah clip when Content-Length is unavailable
+          totalBytes += 46080;
+        }
+      } catch (_) {}
+    }
+
+    const mb = (totalBytes / (1024 * 1024)).toFixed(1);
+    if (sizeEl) {
+      sizeEl.textContent = _isEn()
+        ? `Downloaded: ${mb} MB (${keys.length} clips)`
+        : `المحمّل: ${mb} MB (${keys.length} مقطع)`;
+    }
+    if (delBtn) {
+      delBtn.style.display = keys.length > 0 ? 'inline-flex' : 'none';
+      delBtn.disabled = audioDownloadCtrl.active;
+    }
+  } catch (_) {}
+}
+
+async function downloadAudioItems(items, scopeName) {
+  const en = _isEn();
+  if (audioDownloadCtrl.active) return;
+  if (!items || !items.length) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    _showAudioToast(
+      en ? 'An internet connection is required to download recitations' : 'يتطلب تحميل التلاوات اتصالاً بالإنترنت',
+      'warn'
+    );
+    return;
+  }
+  if (typeof caches === 'undefined') {
+    _showAudioToast(en ? 'Offline storage is unavailable in this browser' : 'التخزين بدون إنترنت غير مدعوم في هذا المتصفح', 'error');
+    return;
+  }
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  audioDownloadCtrl = {
+    active: true,
+    cancelled: false,
+    abortController: controller,
+    done: 0,
+    total: items.length
+  };
+  syncDownloadProgressUI();
+
+  let failed = 0;
+  try {
+    const cache = await caches.open(AUDIO_CACHE_NAME);
+    for (let i = 0; i < items.length; i++) {
+      if (audioDownloadCtrl.cancelled) break;
+      const url = getAyahAudioUrl(currentReciter, items[i].surah, items[i].ayah);
+      const existing = await cache.match(url);
+      if (existing) {
+        audioDownloadCtrl.done++;
+        syncDownloadProgressUI();
+        continue;
+      }
+
+      try {
+        let res = null;
+        try {
+          res = await fetch(url, { mode: 'cors', signal: controller ? controller.signal : undefined });
+        } catch (corsErr) {
+          if (audioDownloadCtrl.cancelled) break;
+          res = await fetch(url, { mode: 'no-cors', signal: controller ? controller.signal : undefined });
+        }
+        if (res && (res.ok || res.type === 'opaque')) {
+          await cache.put(url, res.clone());
+        } else {
+          failed++;
+        }
+      } catch (err) {
+        if (audioDownloadCtrl.cancelled) break;
+        failed++;
+      }
+      audioDownloadCtrl.done++;
+      syncDownloadProgressUI();
+    }
+  } finally {
+    const wasCancelled = audioDownloadCtrl.cancelled;
+    audioDownloadCtrl.active = false;
+    audioDownloadCtrl.abortController = null;
+    syncDownloadProgressUI();
+    await refreshOfflineAudioStatus();
+
+    if (wasCancelled) {
+      _showAudioToast(en ? 'Download cancelled' : 'تم إلغاء التحميل', 'info');
+    } else if (failed === 0) {
+      _showAudioToast(
+        en ? `${scopeName} downloaded for offline playback` : `تم تحميل ${scopeName} للتشغيل بدون إنترنت`,
+        'ok'
+      );
+    } else {
+      _showAudioToast(
+        en ? 'Some audio clips could not be downloaded. Check your connection and retry.' : 'تعذّر تحميل بعض المقاطع. تحقق من الاتصال وحاول مجدداً.',
+        'warn'
+      );
+    }
+  }
+}
+
+function downloadCurrentPageAudio() {
+  const items = getCurrentPageAudioItems();
+  downloadAudioItems(items, _isEn() ? `Page ${currentPage}` : `صفحة ${currentPage}`);
+}
+
+function downloadCurrentSurahAudio() {
+  const items = getCurrentSurahAudioItems();
+  const surahNo = items.length ? items[0].surah : 1;
+  const meta = SURAH_META.find(m => m[0] === surahNo);
+  const label = _isEn() ? (meta ? meta[5] : 'Surah') : (meta ? ('سورة ' + meta[1]) : 'السورة');
+  downloadAudioItems(items, label);
+}
+
+function cancelAudioDownload() {
+  if (!audioDownloadCtrl.active) return;
+  audioDownloadCtrl.cancelled = true;
+  if (audioDownloadCtrl.abortController) {
+    try { audioDownloadCtrl.abortController.abort(); } catch (_) {}
+  }
+}
+
+async function deleteDownloadedAudio() {
+  if (audioDownloadCtrl.active || typeof caches === 'undefined') return;
+  const en = _isEn();
+  const ok = typeof showConfirm === 'function'
+    ? await showConfirm(
+        en ? 'Delete all downloaded offline Quran recitations from this device?' : 'هل تريد حذف جميع تلاوات القرآن المحمّلة بدون إنترنت من هذا الجهاز؟',
+        {
+          title: en ? 'Delete Downloaded Audio' : 'حذف التلاوات المحمّلة',
+          confirmText: en ? 'Delete' : 'حذف',
+          cancelText: en ? 'Cancel' : 'إلغاء',
+          danger: true
+        }
+      )
+    : true;
+  if (!ok) return;
+  try {
+    await caches.delete(AUDIO_CACHE_NAME);
+    await refreshOfflineAudioStatus();
+    _showAudioToast(en ? 'Downloaded recitations deleted' : 'تم حذف التلاوات المحمّلة', 'ok');
+  } catch (_) {
+    _showAudioToast(en ? 'Could not delete audio cache' : 'تعذّر حذف التلاوات المحمّلة', 'error');
+  }
+}
+
 quranAudio.addEventListener('ended', function() {
   if (audioPlaying) playQueueIndex(audioQueueIdx + 1);
 });
 
 quranAudio.addEventListener('error', function() {
   if (audioPlaying) {
-    stopQuranAudio();
-    _showQuranToast(_isEn() ? 'Could not load recitation audio' : 'تعذّر تحميل صوت التلاوة');
+    handleAudioPlaybackFailure();
   }
 });
 

@@ -104,25 +104,21 @@
           <div style="margin-bottom:8px;">
             <img src="icons/star-gold icon.svg" style="width:52px; height:52px;" alt="Star">
           </div>
-          <div style="font-size:1.1rem; font-weight:900; color:var(--primary); margin-bottom:6px;">
+          <div style="font-size:1.1rem; font-weight:900; color:var(--primary); margin-bottom:6px;" data-i18n="ratePromptTitle">
             هل أعجبك التطبيق؟
           </div>
-          <div style="font-size:0.85rem; font-weight:700; color:var(--text-muted); margin-bottom:4px;">
-            Enjoying Tahfidh Tracker?
-          </div>
-          <div style="font-size:0.82rem; color:var(--text-muted); line-height:1.6; margin:10px 0 18px;">
-            يسعدنا معرفة رأيك — تقييمك يساعدنا على التحسين المستمر<br>
-            <span style="font-size:0.78rem;">Your feedback helps us improve the app</span>
+          <div style="font-size:0.82rem; color:var(--text-muted); line-height:1.6; margin:10px 0 18px;" data-i18n="ratePromptDesc">
+            يسعدنا معرفة رأيك — تقييمك يساعدنا على التحسين المستمر
           </div>
           <div style="display:flex; gap:10px;">
             <button class="btn btn-secondary" style="flex:1;"
-              onclick="document.getElementById('ratePromptModal').classList.remove('show')">
-              لاحقاً / Later
+              onclick="document.getElementById('ratePromptModal').classList.remove('show')" data-i18n="rateLater">
+              لاحقاً
             </button>
             <button class="btn btn-primary" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;"
               onclick="document.getElementById('ratePromptModal').classList.remove('show'); if(typeof navigateToTab==='function'){navigateToTab('settings','#rate');}else{location.href='settings.html#rate';}">
               <img src="icons/star-gold icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
-              <span>تقييم / Rate</span>
+              <span data-i18n="rateNow">تقييم</span>
             </button>
           </div>
         </div>

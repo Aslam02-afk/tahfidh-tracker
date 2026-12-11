@@ -369,6 +369,70 @@ thankMsg: "شكرًا لتقييمك.",
     backupBannerDesc: 'بياناتك محفوظة على جهازك فقط. احفظ نسخة احتياطية الآن لحمايتها.',
     backupNowBtn: 'نسخ احتياطي الآن',
     backupLaterBtn: 'لاحقاً',
+    cardThemeLabel: 'تصميم بطاقة الحلقة',
+    cardThemeNone: 'بلا',
+    classDaysLabel: 'أيام الحلقة',
+    classDaysHint: 'اتركها فارغة إذا كانت الحلقة يومية',
+    daySat: 'السبت',
+    daySun: 'الأحد',
+    dayMon: 'الاثنين',
+    dayTue: 'الثلاثاء',
+    dayWed: 'الأربعاء',
+    dayThu: 'الخميس',
+    dayFri: 'الجمعة',
+    feeSystemLabel: 'نظام الرسوم',
+    enableLabel: 'تفعيل',
+    feePeriodLabel: 'دورية الرسوم',
+    feeMonthly: 'شهري',
+    feeWeekly: 'أسبوعي',
+    feeTerm: 'فصل دراسي',
+    feeCustom: 'مخصص',
+    feeCurrencyLabel: 'العملة',
+    feeCurrencyPh: 'مثال: SAR، USD، KES، ريال',
+    bankTransferOpt: 'التحويل البنكي (اختياري)',
+    bankNamePh: 'اسم البنك',
+    bankAccountPh: 'رقم الحساب / IBAN',
+    eWalletOpt: 'المحفظة الإلكترونية (اختياري)',
+    eWalletPh: 'رقم الجوال أو المحفظة',
+    feeSettingsTitle: 'إعدادات الرسوم',
+    feeStartMonthLabel: 'تاريخ بدء الرسوم',
+    feeAmountStudentLabel: 'مبلغ الرسوم لهذا الطالب',
+    feesRecordTitle: 'سجل الرسوم',
+    recordNewPayment: 'تسجيل دفعة جديدة',
+    amountReceived: 'المبلغ المستلم',
+    coversLabel: 'يغطي',
+    paymentMethodLabel: 'طريقة الدفع',
+    bankTransfer: 'تحويل بنكي',
+    walletLabel: 'محفظة إلكترونية',
+    cashLabel: 'نقداً',
+    selectPaidPeriods: 'اختر الفترات المدفوعة',
+    savePayment: 'حفظ الدفعة',
+    teacherNamePhContact: 'اكتب اسمك',
+    contactMessagePh: 'اكتب رسالتك هنا...',
+    nameOptionalPh: 'الاسم (اختياري)',
+    suggestionsOptionalPh: 'اقتراحات أو ملاحظات (اختياري)',
+    ratePromptTitle: 'هل أعجبك التطبيق؟',
+    ratePromptDesc: 'يسعدنا معرفة رأيك — تقييمك يساعدنا على التحسين المستمر',
+    rateLater: 'لاحقاً',
+    rateNow: 'تقييم',
+    pinSetupTitle: 'إعداد رمز PIN',
+    pinCurrentLabel: 'الرمز الحالي (4 أرقام)',
+    pinNewLabel: 'رمز PIN الجديد (4 أرقام)',
+    pinConfirmLabel: 'تأكيد رمز PIN',
+    quranOfflineTitle: 'التلاوات بدون إنترنت',
+    quranOfflineReady: 'جاهز بدون إنترنت',
+    quranDownloadPage: 'تحميل الصفحة الحالية',
+    quranDownloadSurah: 'تحميل السورة الحالية',
+    quranDeleteAudio: 'حذف التلاوات المحمّلة',
+    bookmarkLabel: 'إشارة مرجعية',
+    moreOptionsLabel: 'المزيد',
+    back: 'رجوع',
+    holidayClassOffTitle: 'إجازة — لا توجد حلقة اليوم',
+    weekendClassOffTitle: 'عطلة أسبوعية — لا توجد حلقة',
+    classesResumeOn: 'تستأنف الحلقة يوم $1',
+    offDayPastDateHint: 'يمكنك اختيار يوم دراسي سابق من «اختر التاريخ» أعلاه لعرض أو تعديل سجل قديم.',
+    goToLastClassDay: 'الانتقال لآخر يوم دراسي',
+    recordAnyway: 'تسجيل رغم الإجازة',
     hifdhNotes: 'ملاحظات الحفظ',
     murajaahNotes: 'ملاحظات المراجعة',
 },
@@ -741,6 +805,70 @@ thankMsg: "Thank you for your rating.",
     backupBannerDesc: 'Your records are stored locally on this device. Export a backup to keep them safe.',
     backupNowBtn: 'Export Backup',
     backupLaterBtn: 'Later',
+    cardThemeLabel: 'Class Card Theme',
+    cardThemeNone: 'None',
+    classDaysLabel: 'Class Days',
+    classDaysHint: 'Leave empty if the class meets daily',
+    daySat: 'Saturday',
+    daySun: 'Sunday',
+    dayMon: 'Monday',
+    dayTue: 'Tuesday',
+    dayWed: 'Wednesday',
+    dayThu: 'Thursday',
+    dayFri: 'Friday',
+    feeSystemLabel: 'Fee System',
+    enableLabel: 'Enable',
+    feePeriodLabel: 'Fee Period',
+    feeMonthly: 'Monthly',
+    feeWeekly: 'Weekly',
+    feeTerm: 'Term',
+    feeCustom: 'Custom',
+    feeCurrencyLabel: 'Currency',
+    feeCurrencyPh: 'e.g. SAR, USD, KES',
+    bankTransferOpt: 'Bank Transfer (optional)',
+    bankNamePh: 'Bank name',
+    bankAccountPh: 'Account number / IBAN',
+    eWalletOpt: 'Mobile Wallet (optional)',
+    eWalletPh: 'Mobile or wallet number',
+    feeSettingsTitle: 'Fee Settings',
+    feeStartMonthLabel: 'Fee Start Month',
+    feeAmountStudentLabel: 'Fee Amount for This Student',
+    feesRecordTitle: 'Fee Record',
+    recordNewPayment: 'Record New Payment',
+    amountReceived: 'Amount Received',
+    coversLabel: 'Covers',
+    paymentMethodLabel: 'Payment Method',
+    bankTransfer: 'Bank Transfer',
+    walletLabel: 'Wallet',
+    cashLabel: 'Cash',
+    selectPaidPeriods: 'Select Paid Periods',
+    savePayment: 'Save Payment',
+    teacherNamePhContact: 'Enter your name',
+    contactMessagePh: 'Write your message here...',
+    nameOptionalPh: 'Name (optional)',
+    suggestionsOptionalPh: 'Suggestions or feedback (optional)',
+    ratePromptTitle: 'Enjoying Tahfidh Tracker?',
+    ratePromptDesc: 'Your feedback helps us keep improving the app for teachers.',
+    rateLater: 'Later',
+    rateNow: 'Rate',
+    pinSetupTitle: 'Set Up PIN',
+    pinCurrentLabel: 'Current PIN (4 digits)',
+    pinNewLabel: 'New PIN (4 digits)',
+    pinConfirmLabel: 'Confirm PIN',
+    quranOfflineTitle: 'Offline Recitations',
+    quranOfflineReady: 'Offline ready',
+    quranDownloadPage: 'Download Current Page',
+    quranDownloadSurah: 'Download Current Surah',
+    quranDeleteAudio: 'Delete Downloaded Audio',
+    bookmarkLabel: 'Bookmark',
+    moreOptionsLabel: 'More options',
+    back: 'Back',
+    holidayClassOffTitle: 'Holiday — Class Off',
+    weekendClassOffTitle: 'Weekend — Class Off',
+    classesResumeOn: 'Classes resume on $1',
+    offDayPastDateHint: 'You can pick a previous regular class day in the date picker above to view or edit an earlier record.',
+    goToLastClassDay: 'Go to Last Class Day',
+    recordAnyway: 'Record Anyway',
     hifdhNotes: 'Hifdh Notes',
     murajaahNotes: 'Murajaa Notes',
 }
@@ -896,14 +1024,17 @@ function toggleLang() {
 }
 
 function applyLang() {
+  if (typeof document === 'undefined' || !document.documentElement) return;
   const lang = getLang();
   document.documentElement.lang = lang;
   document.documentElement.dir  = lang === 'ar' ? 'rtl' : 'ltr';
   document.documentElement.setAttribute('translate', 'no');
   document.documentElement.classList.add('notranslate');
-  document.body.setAttribute('translate', 'no');
-  document.body.classList.add('notranslate');
-  document.body.style.direction = lang === 'ar' ? 'rtl' : 'ltr';
+  if (document.body) {
+    document.body.setAttribute('translate', 'no');
+    document.body.classList.add('notranslate');
+    document.body.style.direction = lang === 'ar' ? 'rtl' : 'ltr';
+  }
 
   // Update all data-i18n elements
   document.querySelectorAll('[data-i18n]').forEach(el => {
@@ -911,9 +1042,22 @@ function applyLang() {
     el.textContent = t(key);
   });
 
-  // Update all data-i18n-ph (placeholder)
-  document.querySelectorAll('[data-i18n-ph]').forEach(el => {
-    el.placeholder = t(el.getAttribute('data-i18n-ph'));
+  // Update all data-i18n-ph and data-i18n-placeholder attributes
+  document.querySelectorAll('[data-i18n-ph], [data-i18n-placeholder]').forEach(el => {
+    const key = el.getAttribute('data-i18n-ph') || el.getAttribute('data-i18n-placeholder');
+    if (key) el.placeholder = t(key);
+  });
+
+  // Update all data-i18n-aria attributes
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+    const key = el.getAttribute('data-i18n-aria');
+    if (key) el.setAttribute('aria-label', t(key));
+  });
+
+  // Update all data-i18n-title attributes
+  document.querySelectorAll('[data-i18n-title]').forEach(el => {
+    const key = el.getAttribute('data-i18n-title');
+    if (key) el.setAttribute('title', t(key));
   });
 
   // Update all data-i18n-html

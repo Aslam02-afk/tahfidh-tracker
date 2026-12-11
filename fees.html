@@ -13,7 +13,7 @@
 
 <header class="app-header">
   <button class="menu-btn" id="backBtn" title="Back" aria-label="Back"><img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
-  <div class="app-title" id="pageTitle">سجل الرسوم</div>
+  <div class="app-title" id="pageTitle" data-i18n="feesRecordTitle">سجل الرسوم</div>
   <div style="display:flex; gap:4px;">
     <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
     <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode">
@@ -29,11 +29,11 @@
 <!-- Payment Modal -->
 <div id="paymentModal" class="tt-modal" onclick="if(event.target===this) closePaymentModal()" style="display:none; align-items:flex-end;">
   <div class="tt-modal-box" style="border-radius:20px 20px 0 0; max-height:90vh; overflow-y:auto;">
-    <div style="font-size:1.1rem; font-weight:800; margin-bottom:16px; display:flex; align-items:center; gap:8px;"><img src="icons/wallet icon.svg" style="width:22px; height:22px;" alt=""> تسجيل دفعة جديدة</div>
+    <div style="font-size:1.1rem; font-weight:800; margin-bottom:16px; display:flex; align-items:center; gap:8px;"><img src="icons/wallet icon.svg" style="width:22px; height:22px;" alt=""> <span data-i18n="recordNewPayment">تسجيل دفعة جديدة</span></div>
 
     <!-- Amount input -->
     <div class="form-group">
-      <label class="form-label">المبلغ المستلم</label>
+      <label class="form-label" data-i18n="amountReceived">المبلغ المستلم</label>
       <div style="display:flex; align-items:center; gap:8px;">
         <input id="paymentAmount" class="form-input" type="number" min="0" placeholder="0" style="flex:1;"
           oninput="autoCalculatePeriods()" />
@@ -43,32 +43,32 @@
 
     <!-- Auto calculate hint -->
     <div id="autoCalcHint" style="font-size:0.82rem; color:#16A34A; font-weight:700; margin-bottom:12px; display:none;">
-      <span data-tt-icon="check-circle" data-tt-size="15"></span> يغطي <span id="autoCalcCount"></span>
+      <span data-tt-icon="check-circle" data-tt-size="15"></span> <span data-i18n="coversLabel">يغطي</span> <span id="autoCalcCount"></span>
     </div>
 
     <!-- Payment method -->
     <div class="form-group">
-      <label class="form-label">طريقة الدفع</label>
+      <label class="form-label" data-i18n="paymentMethodLabel">طريقة الدفع</label>
       <div style="display:flex; gap:8px;">
         <button type="button" id="methodBank" class="btn btn-primary" style="flex:1; padding:0.5rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;"
-          onclick="selectPaymentMethod('bank')"><img src="icons/bank icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt=""> تحويل بنكي</button>
+          onclick="selectPaymentMethod('bank')"><img src="icons/bank icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt=""> <span data-i18n="bankTransfer">تحويل بنكي</span></button>
         <button type="button" id="methodWallet" class="btn btn-secondary" style="flex:1; padding:0.5rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;"
-          onclick="selectPaymentMethod('wallet')"><img src="icons/wallet icon.svg" style="width:16px; height:16px;" alt=""> Wallet</button>
+          onclick="selectPaymentMethod('wallet')"><img src="icons/wallet icon.svg" style="width:16px; height:16px;" alt=""> <span data-i18n="walletLabel">محفظة إلكترونية</span></button>
         <button type="button" id="methodCash" class="btn btn-secondary" style="flex:1; padding:0.5rem; font-size:0.85rem; display:flex; align-items:center; justify-content:center; gap:4px;"
-          onclick="selectPaymentMethod('cash')"><img src="icons/cash icon.svg" style="width:16px; height:16px;" alt=""> نقداً</button>
+          onclick="selectPaymentMethod('cash')"><img src="icons/cash icon.svg" style="width:16px; height:16px;" alt=""> <span data-i18n="cashLabel">نقداً</span></button>
       </div>
       <input type="hidden" id="paymentMethod" value="bank" />
     </div>
 
     <!-- Manual period selection -->
     <div class="form-group">
-      <label class="form-label">اختر الفترات المدفوعة</label>
+      <label class="form-label" data-i18n="selectPaidPeriods">اختر الفترات المدفوعة</label>
       <div id="periodCheckboxes" style="display:flex; flex-direction:column; gap:6px; max-height:200px; overflow-y:auto;"></div>
     </div>
 
     <div style="display:flex; gap:8px; margin-top:8px;">
-      <button class="btn btn-secondary" style="flex:1;" onclick="closePaymentModal()">إلغاء</button>
-      <button class="btn btn-success" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="savePayment()"><img src="icons/save icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt=""> حفظ الدفعة</button>
+      <button class="btn btn-secondary" style="flex:1;" onclick="closePaymentModal()" data-i18n="cancel">إلغاء</button>
+      <button class="btn btn-success" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;" onclick="savePayment()"><img src="icons/save icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt=""> <span data-i18n="savePayment">حفظ الدفعة</span></button>
     </div>
   </div>
 </div>

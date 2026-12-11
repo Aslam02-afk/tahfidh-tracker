@@ -774,7 +774,7 @@ function surahSearchInput(id, selected) {
     return host;
   }
 
-  function showToast(message, tone, durationMs) {
+  function showToast(message, tone, durationMs, options) {
     const text = String(message == null ? '' : message).trim();
     if (!text) return;
     const host = getToastHost();
@@ -783,14 +783,30 @@ function surahSearchInput(id, selected) {
       return;
     }
 
+    const opts = options || {};
+    const replaceKey = opts.replaceKey ? String(opts.replaceKey) : '';
+    if (replaceKey) {
+      Array.from(host.querySelectorAll('[data-toast-key]')).forEach(function (el) {
+        if (el.getAttribute('data-toast-key') === replaceKey && el.parentNode) {
+          el.parentNode.removeChild(el);
+        }
+      });
+    }
+
     const normalizedTone = tone === 'success' ? 'ok' : (tone || 'info');
     const toast = document.createElement('div');
-    toast.className = 'tt-toast' + (normalizedTone !== 'info' ? ' tt-toast-' + normalizedTone : '');
+    const toneClass = normalizedTone === 'offline' ? ' tt-toast-warn' : (normalizedTone !== 'info' ? ' tt-toast-' + normalizedTone : '');
+    toast.className = 'tt-toast' + toneClass;
+    if (replaceKey) toast.setAttribute('data-toast-key', replaceKey);
     toast.setAttribute('role', normalizedTone === 'error' ? 'alert' : 'status');
     const cleanText = text.replace(/^[\u2705\u26A0\uFE0F\u274C\u{1F4BE}\u{1F4E1}\s]+/u, '').trim() || text;
-    const toneIconName = normalizedTone === 'ok'
-      ? 'check-circle'
-      : (normalizedTone === 'error' ? 'x-circle' : (normalizedTone === 'warn' ? 'alert-triangle' : 'info'));
+    const toneIconName = opts.icon || (
+      normalizedTone === 'offline'
+        ? 'wifi-off'
+        : (normalizedTone === 'ok'
+          ? 'check-circle'
+          : (normalizedTone === 'error' ? 'x-circle' : (normalizedTone === 'warn' ? 'alert-triangle' : 'info')))
+    );
     if (typeof ttIcon === 'function') {
       const iconWrap = document.createElement('span');
       iconWrap.style.display = 'inline-flex';
@@ -809,7 +825,7 @@ function surahSearchInput(id, selected) {
       toast.classList.add('tt-toast-out');
       setTimeout(function () {
         if (toast.parentNode) toast.parentNode.removeChild(toast);
-      }, 200);
+      }, 220);
     };
 
     toast.addEventListener('click', dismiss);
@@ -959,48 +975,29 @@ function surahSearchInput(id, selected) {
     }
   });
 
-  // ── 4. Offline Connectivity Banner ───────────────────────────────────────
-  function ensureOfflineBanner() {
-    let banner = document.getElementById('ttOfflineBanner');
-    if (!banner && document.body) {
-      banner = document.createElement('div');
-      banner.id = 'ttOfflineBanner';
-      banner.className = 'tt-offline-banner';
-      banner.setAttribute('role', 'status');
-      banner.setAttribute('aria-live', 'polite');
-      document.body.appendChild(banner);
-    }
-    return banner;
-  }
+  // ── 4. Auto-Dismissing Offline Connectivity Toast (~3s, tap-to-dismiss) ──
+  let lastKnownOnline = !(typeof navigator !== 'undefined' && navigator.onLine === false);
 
-  function updateOfflineBanner(announceOnline) {
-    const banner = ensureOfflineBanner();
-    if (!banner) return;
-    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  function notifyConnectivityChange(isNowOnline) {
     const isAr = isArabicUI();
-    if (offline) {
-      const offlineMsg = isAr
-        ? 'أنت غير متصل — يتم حفظ التعديلات محلياً'
-        : 'You are offline — changes are saved locally';
-      const wifiIcon = typeof ttIcon === 'function' ? ttIcon('wifi-off', { size: 15 }) : '';
-      banner.innerHTML = wifiIcon + '<span>' + escapeHtml(offlineMsg) + '</span>';
-      banner.classList.add('show');
+    if (!isNowOnline) {
+      if (lastKnownOnline) {
+        lastKnownOnline = false;
+        const offlineMsg = isAr
+          ? 'أنت غير متصل — يتم حفظ التعديلات محلياً'
+          : 'You are offline — changes are saved locally';
+        showToast(offlineMsg, 'offline', 3000, { replaceKey: 'connectivity', icon: 'wifi-off' });
+      }
     } else {
-      const wasVisible = banner.classList.contains('show');
-      banner.classList.remove('show');
-      if (announceOnline && wasVisible) {
-        showToast(isAr ? 'عاد الاتصال بالإنترنت' : 'Back online', 'ok', 2500);
+      if (!lastKnownOnline) {
+        lastKnownOnline = true;
+        showToast(isAr ? 'عاد الاتصال بالإنترنت' : 'Back online', 'ok', 2500, { replaceKey: 'connectivity' });
       }
     }
   }
 
-  window.addEventListener('offline', function () { updateOfflineBanner(false); });
-  window.addEventListener('online', function () { updateOfflineBanner(true); });
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { updateOfflineBanner(false); });
-  } else {
-    updateOfflineBanner(false);
-  }
+  window.addEventListener('offline', function () { notifyConnectivityChange(false); });
+  window.addEventListener('online', function () { notifyConnectivityChange(true); });
 
   window.showToast = showToast;
   window.showConfirm = showConfirm;

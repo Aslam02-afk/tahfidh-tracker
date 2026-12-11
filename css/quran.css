@@ -549,6 +549,158 @@ html.dark .quran-expand-btn {
 }
 
 /* RTL-correct page navigation row inside drawer */
+.quran-offline-bar-btn.is-offline-ready {
+  color: #16A34A;
+  background: rgba(22, 163, 74, 0.14);
+}
+
+html.dark .quran-offline-bar-btn.is-offline-ready {
+  color: #86EFAC;
+  background: rgba(22, 163, 74, 0.22);
+}
+
+.quran-offline-section {
+  border-top: 1px solid var(--mushaf-border);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.quran-offline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quran-offline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #15803D;
+  background: rgba(22, 163, 74, 0.12);
+  border: 1px solid rgba(22, 163, 74, 0.28);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+html.dark .quran-offline-badge {
+  color: #86EFAC;
+  background: rgba(22, 163, 74, 0.2);
+  border-color: rgba(134, 239, 172, 0.3);
+}
+
+.quran-offline-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.quran-offline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(183, 144, 46, 0.36);
+  background: var(--mushaf-bg);
+  color: var(--mushaf-text);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+
+.quran-offline-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.quran-dl-progress-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(12, 45, 84, 0.06);
+}
+
+html.dark .quran-dl-progress-row {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.quran-dl-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--mushaf-text);
+}
+
+.quran-dl-cancel-btn {
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.1);
+  color: #DC2626;
+  border-radius: 8px;
+  padding: 2px 9px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+html.dark .quran-dl-cancel-btn {
+  color: #FCA5A5;
+  border-color: rgba(248, 113, 113, 0.38);
+}
+
+.quran-dl-progress-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--mushaf-border);
+  overflow: hidden;
+}
+
+.quran-dl-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0C2D54, #B7902E);
+  border-radius: 999px;
+  transition: width 160ms ease;
+}
+
+.quran-offline-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.72rem;
+  color: var(--mushaf-muted);
+}
+
+.quran-offline-del-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: #DC2626;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+html.dark .quran-offline-del-btn {
+  color: #FCA5A5;
+}
+
 .quran-audio-page-row {
   display: flex;
   align-items: center;

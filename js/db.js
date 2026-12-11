@@ -1000,6 +1000,26 @@ function getNextClassDate(halaqah, fromDateStr) {
   return null;
 }
 
+function getPrevClassDate(halaqah, fromDateStr) {
+  if (!fromDateStr) return null;
+  let cursor = addDaysYmd(fromDateStr, -1);
+  for (let i = 0; i < 366; i++) {
+    if (!getOffDayInfo(halaqah, cursor).isOff) return cursor;
+    cursor = addDaysYmd(cursor, -1);
+  }
+  return null;
+}
+
+// Determines whether a selected date should show the off-day lock card or open the record form.
+// Past regular school days ALWAYS remain editable even when today is a weekend/holiday.
+function shouldBlockRecordDate(halaqah, selectedDateStr, options) {
+  const opts = options || {};
+  if (!halaqah || !selectedDateStr) return false;
+  if (opts.allowOverride || opts.hasExistingExam || opts.hasExistingRecord) return false;
+  const off = getOffDayInfo(halaqah, selectedDateStr);
+  return Boolean(off && off.isOff);
+}
+
 function getHolidayRangesInPeriod(halaqah, fromDate, toDate) {
   if (!halaqah || !fromDate || !toDate || fromDate > toDate) return [];
   const holidays = getClassHolidays(halaqah);

@@ -71,9 +71,17 @@
       qs('feeCurrencyLabel').textContent = halaqah.feeCurrency;
     }
     // Show fee period in label
-    const periodMap = { monthly: 'شهري', weekly: 'أسبوعي', term: 'فصل دراسي', custom: 'مخصص' };
+    const periodMap = {
+      monthly: t('feeMonthly'),
+      weekly: t('feeWeekly'),
+      term: t('feeTerm'),
+      custom: t('feeCustom')
+    };
     if (halaqah.feePeriod) {
-      qs('feeAmountLabel').textContent = `مبلغ الرسوم (${periodMap[halaqah.feePeriod] || halaqah.feePeriod})`;
+      const pLbl = periodMap[halaqah.feePeriod] || halaqah.feePeriod;
+      qs('feeAmountLabel').textContent = getLang() === 'en'
+        ? `Fee Amount (${pLbl})`
+        : `مبلغ الرسوم (${pLbl})`;
     }
     // Default start month to current local month
     if (!isEdit) {

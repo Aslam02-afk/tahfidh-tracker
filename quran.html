@@ -34,7 +34,7 @@
 
         <div class="quran-ov-actions">
           <button type="button" class="quran-ov-btn" id="bkBtn" onclick="toggleBookmark()"
-            title="إشارة مرجعية" aria-label="Bookmark">
+            data-i18n-title="bookmarkLabel" data-i18n-aria="bookmarkLabel" title="إشارة مرجعية" aria-label="Bookmark">
             <img src="icons/bookmark icon.svg" alt="">
           </button>
           <button type="button" class="quran-ov-btn quran-ov-lang" data-lang-toggle
@@ -42,7 +42,7 @@
             <img src="icons/globe icon.svg" alt="">
           </button>
           <button type="button" class="quran-ov-btn" id="quranMoreBtn" onclick="toggleQuranMoreMenu(event)"
-            title="المزيد" aria-label="More options">
+            data-i18n-title="moreOptionsLabel" data-i18n-aria="moreOptionsLabel" title="المزيد" aria-label="More options">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
               <circle cx="12" cy="5" r="2"></circle>
               <circle cx="12" cy="12" r="2"></circle>
@@ -140,6 +140,46 @@
             </div>
           </div>
 
+          <!-- Offline Recitations Download Section -->
+          <div class="quran-offline-section" id="quranOfflineSection">
+            <div class="quran-offline-header">
+              <span class="quran-audio-label" data-i18n="quranOfflineTitle">التلاوات بدون إنترنت</span>
+              <span class="quran-offline-badge" id="quranOfflineBadge" style="display:none;">
+                <span data-tt-icon="check-circle" data-tt-size="13"></span>
+                <span id="quranOfflineBadgeText" data-i18n="quranOfflineReady">جاهز بدون إنترنت</span>
+              </span>
+            </div>
+
+            <div class="quran-offline-btn-row">
+              <button type="button" class="quran-offline-btn" id="quranDlPageBtn" onclick="downloadCurrentPageAudio()">
+                <span data-tt-icon="download" data-tt-size="14"></span>
+                <span data-i18n="quranDownloadPage">تحميل الصفحة الحالية</span>
+              </button>
+              <button type="button" class="quran-offline-btn" id="quranDlSurahBtn" onclick="downloadCurrentSurahAudio()">
+                <span data-tt-icon="download" data-tt-size="14"></span>
+                <span data-i18n="quranDownloadSurah">تحميل السورة الحالية</span>
+              </button>
+            </div>
+
+            <div class="quran-dl-progress-row" id="quranDlProgressRow" style="display:none;">
+              <div class="quran-dl-progress-meta">
+                <span id="quranDlProgressLabel">0 / 0</span>
+                <button type="button" class="quran-dl-cancel-btn" id="quranDlCancelBtn" onclick="cancelAudioDownload()" data-i18n="cancel">إلغاء</button>
+              </div>
+              <div class="quran-dl-progress-track">
+                <div class="quran-dl-progress-fill" id="quranDlProgressFill" style="width:0%;"></div>
+              </div>
+            </div>
+
+            <div class="quran-offline-footer" id="quranOfflineFooter">
+              <span class="quran-offline-size" id="quranOfflineSizeText">0 MB</span>
+              <button type="button" class="quran-offline-del-btn" id="quranDeleteAudioBtn" onclick="deleteDownloadedAudio()" style="display:none;">
+                <span data-tt-icon="trash" data-tt-size="13"></span>
+                <span data-i18n="quranDeleteAudio">حذف التلاوات المحمّلة</span>
+              </button>
+            </div>
+          </div>
+
           <!-- RTL-correct page navigation: Right (>) = Previous page, Left (<) = Next page -->
           <div class="quran-audio-page-row">
             <button type="button" class="quran-pg-btn" id="btnPrev" onclick="goPage(currentPage - 1)">
@@ -168,6 +208,10 @@
             <div class="quran-audio-reciter" id="quranReciterLabel">مشاري راشد العفاسي</div>
             <div class="quran-audio-status" id="quranAudioStatus" data-i18n="quranTapToPlay">اضغط للاستماع لتلاوة الصفحة</div>
           </div>
+
+          <button type="button" class="quran-expand-btn quran-offline-bar-btn" id="quranOfflineBarBtn" onclick="openQuranOfflineControls()" data-i18n-aria="quranOfflineTitle" aria-label="Offline Recitations" title="Offline Recitations">
+            <span id="quranOfflineBarIcon" data-tt-icon="download" data-tt-size="18"></span>
+          </button>
 
           <button type="button" class="quran-expand-btn" id="quranAudioExpandBtn" onclick="toggleQuranAudioDrawer()" aria-label="Toggle audio controls">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

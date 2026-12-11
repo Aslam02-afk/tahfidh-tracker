@@ -143,7 +143,7 @@
     </p>
     <div class="form-group">
       <label class="form-label" data-i18n="teacherNameOptional">اسم المعلم (اختياري)</label>
-      <input id="contactTeacherName" class="form-input" placeholder="اكتب اسمك" />
+      <input id="contactTeacherName" class="form-input" data-i18n-ph="teacherNamePhContact" placeholder="اكتب اسمك" />
     </div>
     <div class="form-group">
       <label class="form-label" data-i18n="contactEmailLabel">البريد الإلكتروني للرد عليك</label>
@@ -161,7 +161,7 @@
     </div>
     <div class="form-group">
       <label class="form-label" data-i18n="message">الرسالة</label>
-      <textarea id="contactMessage" class="form-input" rows="4" placeholder="اكتب رسالتك هنا..."></textarea>
+      <textarea id="contactMessage" class="form-input" rows="4" data-i18n-ph="contactMessagePh" placeholder="اكتب رسالتك هنا..."></textarea>
     </div>
     <button id="contactSubmitBtn" class="btn btn-primary btn-full" onclick="sendContactMessage()" style="display:flex; align-items:center; justify-content:center; gap:8px;"><img src="icons/send icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt=""><span data-i18n="sendMessage">إرسال الرسالة</span></button>
     <p style="font-size:0.82rem; color:var(--text-muted); margin-top:10px; text-align:center; line-height:1.6;" data-i18n="contactDirectNote">
@@ -251,8 +251,8 @@
       <button type="button" class="tt-star" data-value="4" aria-label="4 stars"><span data-tt-icon="star" data-tt-size="22"></span></button>
       <button type="button" class="tt-star" data-value="5" aria-label="5 stars"><span data-tt-icon="star" data-tt-size="22"></span></button>
     </div>
-    <input id="rateName" class="form-input" style="margin-top:10px;" placeholder="الاسم (اختياري) | Name (optional)" />
-    <textarea id="rateMessage" class="form-input" style="margin-top:8px;" rows="3" placeholder="اقتراحات / Suggestions (اختياري)"></textarea>
+    <input id="rateName" class="form-input" style="margin-top:10px;" data-i18n-ph="nameOptionalPh" placeholder="الاسم (اختياري)" />
+    <textarea id="rateMessage" class="form-input" style="margin-top:8px;" rows="3" data-i18n-ph="suggestionsOptionalPh" placeholder="اقتراحات أو ملاحظات (اختياري)"></textarea>
     <div class="tt-actions">
       <button class="btn btn-secondary" id="rateCancelBtn" type="button" data-i18n="cancel">إلغاء</button>
       <button class="btn btn-primary" id="rateSubmitBtn" type="button" data-i18n="send">إرسال</button>
@@ -277,19 +277,19 @@
 <div class="tt-modal" id="pinSetupModal" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle">
   <div class="tt-modal-box" style="max-width:360px;">
     <div class="tt-modal-header">
-      <div class="tt-modal-title" id="pinModalTitle">إعداد رمز PIN</div>
+      <div class="tt-modal-title" id="pinModalTitle" data-i18n="pinSetupTitle">إعداد رمز PIN</div>
       <button class="tt-icon-btn" id="pinModalCloseBtn" type="button" aria-label="Close"><span data-tt-icon="x" data-tt-size="16"></span></button>
     </div>
     <div id="pinCurrentWrap" class="form-group" style="display:none;">
-      <label class="form-label" for="pinCurrentInput" id="pinCurrentLabel">الرمز الحالي (4 أرقام)</label>
+      <label class="form-label" for="pinCurrentInput" id="pinCurrentLabel" data-i18n="pinCurrentLabel">الرمز الحالي (4 أرقام)</label>
       <input id="pinCurrentInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" class="form-input tt-pin-input" placeholder="••••" />
     </div>
     <div id="pinNewWrap" class="form-group">
-      <label class="form-label" for="pinNewInput" id="pinNewLabel">رمز PIN الجديد (4 أرقام)</label>
+      <label class="form-label" for="pinNewInput" id="pinNewLabel" data-i18n="pinNewLabel">رمز PIN الجديد (4 أرقام)</label>
       <input id="pinNewInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" class="form-input tt-pin-input" placeholder="••••" />
     </div>
     <div id="pinConfirmWrap" class="form-group">
-      <label class="form-label" for="pinConfirmInput" id="pinConfirmLabel">تأكيد رمز PIN</label>
+      <label class="form-label" for="pinConfirmInput" id="pinConfirmLabel" data-i18n="pinConfirmLabel">تأكيد رمز PIN</label>
       <input id="pinConfirmInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" class="form-input tt-pin-input" placeholder="••••" />
     </div>
     <div class="tt-actions">
