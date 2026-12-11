@@ -143,8 +143,8 @@
       const hasRecord   = Boolean(todayRec);
       const reportSent  = reportSentThisWeek(s);
 
-      const courseKey = s.course === 'talqin' ? 'courseTalqin' : s.course === 'murajaah' ? 'courseMurajaah' : s.course === 'qaida' ? 'courseQaida' : 'courseHifdh';
-      const courseCls = s.course === 'talqin' ? 'course-badge-talqin' : s.course === 'murajaah' ? 'course-badge-murajaah' : s.course === 'qaida' ? 'course-badge-qaida' : 'course-badge-hifdh';
+      const courseKey = s.course === 'talqin' ? 'courseTalqin' : s.course === 'murajaah' ? 'courseMurajaah' : s.course === 'tilawah' ? 'courseTilawah' : s.course === 'qaida' ? 'courseQaida' : 'courseHifdh';
+      const courseCls = s.course === 'talqin' ? 'course-badge-talqin' : (s.course === 'murajaah' || s.course === 'tilawah') ? 'course-badge-murajaah' : s.course === 'qaida' ? 'course-badge-qaida' : 'course-badge-hifdh';
       const isFemale = (s.gender === 'أنثى' || s.gender === 'Female');
       const studentIconSrc = isFemale
         ? 'icons/female teacher icon.svg' : 'icons/male teacher icon.svg';
@@ -254,14 +254,16 @@
     }
   }
 
-  // ── Class Session Selector (Strictly Lecture / Exam) ─────────────────────
+  // ── Class Session Selector (Default by Student Track + Exam / Lecture Overrides) ──
   function syncClassSessionUI() {
     const sel = qs('classSessionSelect');
     const hijriEl = qs('classSessionHijri');
     const rawMode = typeof getClassSessionDefault === 'function'
       ? getClassSessionDefault(classId, activeSessionDate)
-      : 'lecture';
-    const mode = rawMode === 'exam' ? 'exam' : 'lecture';
+      : 'default';
+    const mode = typeof normalizeClassSessionMode === 'function'
+      ? normalizeClassSessionMode(rawMode)
+      : ((rawMode === 'exam' || rawMode === 'lecture') ? rawMode : 'default');
 
     if (sel) sel.value = mode;
     if (hijriEl && typeof formatHijriDate === 'function') {
@@ -272,7 +274,9 @@
   const classSessionSelect = qs('classSessionSelect');
   if (classSessionSelect) {
     classSessionSelect.onchange = function () {
-      const mode = this.value === 'exam' ? 'exam' : 'lecture';
+      const mode = typeof normalizeClassSessionMode === 'function'
+        ? normalizeClassSessionMode(this.value)
+        : ((this.value === 'exam' || this.value === 'lecture') ? this.value : 'default');
       if (typeof setClassSessionDefault === 'function') {
         setClassSessionDefault(classId, activeSessionDate, mode);
       }

@@ -174,8 +174,9 @@
             lines.push('• [' + d + '] 🏆 ' + exDisp + ' — ' + r.examSummary.percentage + '% (' + gTxt + ')');
             return;
           }
-          if (r.sessionType === 'dars' && r.dars) {
-            lines.push('• [' + d + '] 📖 ' + (isAr ? 'درس: ' : 'Lesson: ') + (r.dars.topic || '—') + (r.dars.note ? ' — ' + r.dars.note : ''));
+          if ((r.sessionType === 'dars' || r.sessionType === 'lecture') && (r.lecture || r.dars)) {
+            const lec = r.lecture || r.dars;
+            lines.push('• [' + d + '] 📖 ' + (isAr ? 'درس: ' : 'Lecture: ') + (lec.topic || '—') + (lec.note ? ' — ' + lec.note : ''));
             return;
           }
           const parts = [];
@@ -184,6 +185,9 @@
           }
           if (r.murajaah && r.murajaahEnabled !== false && r.murajaah.surahFrom) {
             parts.push((isAr ? 'مراجعة: ' : 'Murajaa: ') + r.murajaah.surahFrom + ' → ' + (r.murajaah.surahTo || r.murajaah.surahFrom) + (r.murajaah.score != null ? ' [' + r.murajaah.score + '/100]' : ''));
+          }
+          if (r.tilawah && r.tilawah.surahFrom) {
+            parts.push((isAr ? 'تلاوة: ' : 'Tilawah: ') + r.tilawah.surahFrom + ' → ' + (r.tilawah.surahTo || r.tilawah.surahFrom) + (r.tilawah.score != null ? ' [' + r.tilawah.score + '/100]' : ''));
           }
           if (r.talqin && (r.talqin.startedFrom || r.talqin.endedAt)) {
             parts.push((isAr ? 'تلقين: ' : 'Talqin: ') + (r.talqin.startedFrom || '') + ' → ' + (r.talqin.endedAt || ''));
@@ -195,7 +199,8 @@
           const noteParts = [
             r.teacherComments,
             r.tahfidh && r.tahfidh.notes,
-            r.murajaah && r.murajaah.notes
+            r.murajaah && r.murajaah.notes,
+            r.tilawah && r.tilawah.notes
           ].map(n => String(n || '').trim()).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i);
           if (noteParts.length) lines.push('  📝 ' + noteParts.join(' · '));
         });
@@ -307,9 +312,10 @@
             const gTxt = isAr ? (r.examSummary.gradeAr || '') : (r.examSummary.gradeEn || '');
             const exDisp = getExamScopeText(Object.assign({ _examId: r.examId }, r.examSummary), isAr, report.exams);
             summary = exDisp + ' — ' + r.examSummary.percentage + '% (' + gTxt + ')';
-          } else if (r.sessionType === 'dars' && r.dars) {
-            tag = isAr ? 'درس' : 'Dars';
-            summary = (r.dars.topic || '') + (r.dars.note ? ' — ' + r.dars.note : '');
+          } else if ((r.sessionType === 'dars' || r.sessionType === 'lecture') && (r.lecture || r.dars)) {
+            const lec = r.lecture || r.dars;
+            tag = isAr ? 'درس' : 'Lecture';
+            summary = (lec.topic || '') + (lec.note ? ' — ' + lec.note : '');
           } else {
             tag = r.attendance === 'late' ? (isAr ? 'متأخر' : 'Late') : (isAr ? 'تحفيظ' : 'Tahfidh');
             const parts = [];
@@ -318,6 +324,9 @@
             }
             if (r.murajaah && r.murajaahEnabled !== false && r.murajaah.surahFrom) {
               parts.push((isAr ? 'مراجعة: ' : 'Murajaa: ') + r.murajaah.surahFrom + ' → ' + (r.murajaah.surahTo || r.murajaah.surahFrom) + (r.murajaah.score != null ? ' ' + r.murajaah.score + '/100' : ''));
+            }
+            if (r.tilawah && r.tilawah.surahFrom) {
+              parts.push((isAr ? 'تلاوة: ' : 'Tilawah: ') + r.tilawah.surahFrom + ' → ' + (r.tilawah.surahTo || r.tilawah.surahFrom) + (r.tilawah.score != null ? ' ' + r.tilawah.score + '/100' : ''));
             }
             if (r.talqin && (r.talqin.startedFrom || r.talqin.endedAt)) {
               parts.push((r.talqin.startedFrom || '') + ' → ' + (r.talqin.endedAt || ''));
@@ -329,7 +338,8 @@
             const noteParts = [
               r.teacherComments,
               r.tahfidh && r.tahfidh.notes,
-              r.murajaah && r.murajaah.notes
+              r.murajaah && r.murajaah.notes,
+              r.tilawah && r.tilawah.notes
             ].map(n => String(n || '').trim()).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i);
             if (noteParts.length) summary += ' — ' + noteParts.join(' · ');
           }

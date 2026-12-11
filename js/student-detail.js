@@ -147,7 +147,7 @@
     const course  = student.course || 'hifdh';
     const locale  = getLang() === 'en' ? 'en-US' : 'ar-SA';
     const isAr    = getLang() === 'ar';
-    const courseKey = course === 'talqin' ? 'courseTalqin' : course === 'murajaah' ? 'courseMurajaah' : course === 'qaida' ? 'courseQaida' : 'courseHifdh';
+    const courseKey = course === 'talqin' ? 'courseTalqin' : course === 'murajaah' ? 'courseMurajaah' : course === 'tilawah' ? 'courseTilawah' : course === 'qaida' ? 'courseQaida' : 'courseHifdh';
 
     const allRecords = data.records
       .filter(r => r.studentId === studentId)
@@ -354,29 +354,35 @@
             <div>${isTopic ? `<span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('examinedTopicsLabel'))}:</span> ` : ''}<b>${escapeHtml(topicDisplay)}</b></div>
             <span class="exam-grade-pill" style="background:${g.bg}; color:${g.color};">${escapeHtml(ex.percentage)}% · ${escapeHtml(gTxt)}</span>
           </div>`;
-        } else if (!isAway && r.sessionType === 'dars' && r.dars) {
-          sessionBadge = `<span class="session-badge-dars">${iconSvg('book-open', { size: 13 })} ${escapeHtml(isAr ? 'درس / محاضرة' : 'Custom Dars')}</span>`;
-          body += `<div><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(isAr ? 'الموضوع:' : 'Topic:')}</span> <b>${escapeHtml(r.dars.topic || '—')}</b></div>`;
+        } else if (!isAway && (r.sessionType === 'dars' || r.sessionType === 'lecture') && (r.lecture || r.dars)) {
+          const lecObj = r.lecture || r.dars;
+          sessionBadge = `<span class="session-badge-dars">${iconSvg('book-open', { size: 13 })} ${escapeHtml(t('sessionLecture'))}</span>`;
+          body += `<div><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(isAr ? 'الموضوع:' : 'Topic:')}</span> <b>${escapeHtml(lecObj.topic || '—')}</b></div>`;
         } else if (!isAway) {
-          if (course === 'hifdh' || course === 'murajaah') {
-            if (course === 'hifdh' && r.tahfidh && !r.noHifdh && r.tahfidhEnabled !== false) {
-              const tScore = r.tahfidh.score != null ? `<b style="color:var(--primary);"> ${escapeHtml(r.tahfidh.score)}/100</b>` : (r.tahfidh.rating ? ` <span style="color:var(--primary);">${escapeHtml(r.tahfidh.rating)}</span>` : '');
-              body += `<div style="margin-bottom:5px;"><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('tahfidh'))}:</span> <b>${escapeHtml(r.tahfidh.surahFrom || '—')}</b>${r.tahfidh.ayahFrom ? ` (${escapeHtml(r.tahfidh.ayahFrom)}–${escapeHtml(r.tahfidh.ayahTo || '')})` : ''} → <b>${escapeHtml(r.tahfidh.surahTo || '—')}</b>${tScore}</div>`;
-            }
-            if (r.murajaah && r.murajaahEnabled !== false) {
-              const mScore = r.murajaah.score != null ? `<b style="color:var(--primary);"> ${escapeHtml(r.murajaah.score)}/100</b>` : (r.murajaah.rating ? ` <span style="color:var(--primary);">${escapeHtml(r.murajaah.rating)}</span>` : '');
-              body += `<div><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('murajaah'))}:</span> <b>${escapeHtml(r.murajaah.surahFrom || '—')}</b> → <b>${escapeHtml(r.murajaah.surahTo || '—')}</b>${mScore}</div>`;
-            }
-          } else if (course === 'talqin' && r.talqin) {
+          if (r.tahfidh && !r.noHifdh && r.tahfidhEnabled !== false && (r.tahfidh.surahFrom || r.tahfidh.surahTo)) {
+            const tScore = r.tahfidh.score != null ? `<b style="color:var(--primary);"> ${escapeHtml(r.tahfidh.score)}/100</b>` : (r.tahfidh.rating ? ` <span style="color:var(--primary);">${escapeHtml(r.tahfidh.rating)}</span>` : '');
+            body += `<div style="margin-bottom:5px;"><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('tahfidh'))}:</span> <b>${escapeHtml(r.tahfidh.surahFrom || '—')}</b>${r.tahfidh.ayahFrom ? ` (${escapeHtml(r.tahfidh.ayahFrom)}–${escapeHtml(r.tahfidh.ayahTo || '')})` : ''} → <b>${escapeHtml(r.tahfidh.surahTo || '—')}</b>${tScore}</div>`;
+          }
+          if (r.murajaah && r.murajaahEnabled !== false && (r.murajaah.surahFrom || r.murajaah.surahTo)) {
+            const mScore = r.murajaah.score != null ? `<b style="color:var(--primary);"> ${escapeHtml(r.murajaah.score)}/100</b>` : (r.murajaah.rating ? ` <span style="color:var(--primary);">${escapeHtml(r.murajaah.rating)}</span>` : '');
+            body += `<div style="margin-bottom:5px;"><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('murajaah'))}:</span> <b>${escapeHtml(r.murajaah.surahFrom || '—')}</b> → <b>${escapeHtml(r.murajaah.surahTo || '—')}</b>${mScore}</div>`;
+          }
+          if (r.tilawah && (r.tilawah.surahFrom || r.tilawah.surahTo)) {
+            const tiScore = r.tilawah.score != null ? `<b style="color:var(--primary);"> ${escapeHtml(r.tilawah.score)}/100</b>` : (r.tilawah.rating ? ` <span style="color:var(--primary);">${escapeHtml(r.tilawah.rating)}</span>` : '');
+            body += `<div style="margin-bottom:5px;"><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('courseTilawah'))}:</span> <b>${escapeHtml(r.tilawah.surahFrom || '—')}</b>${r.tilawah.ayahFrom ? ` (${escapeHtml(r.tilawah.ayahFrom)}–${escapeHtml(r.tilawah.ayahTo || '')})` : ''} → <b>${escapeHtml(r.tilawah.surahTo || '—')}</b>${tiScore}</div>`;
+          }
+          if (r.talqin && (r.talqin.startedFrom || r.talqin.endedAt || r.talqin.notes)) {
             body += `<div><span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('startedFrom'))}:</span> <b>${escapeHtml(r.talqin.startedFrom || '—')}</b> → <span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('endedAt'))}:</span> <b>${escapeHtml(r.talqin.endedAt || '—')}</b>${r.talqin.notes ? `<div style="margin-top:3px; font-size:0.78rem; color:var(--text-muted);">${escapeHtml(r.talqin.notes)}</div>` : ''}</div>`;
-          } else if (course === 'qaida' && r.qaida) {
+          }
+          if (r.qaida && (r.qaida.bookName || r.qaida.fromPage || r.qaida.toPage)) {
             body += `<div>${r.qaida.bookName ? `<b>${escapeHtml(r.qaida.bookName)}</b> — ` : ''}${escapeHtml(t('fromPage'))} <b>${escapeHtml(r.qaida.fromPage || '—')}</b> ${escapeHtml(t('toPage'))} <b>${escapeHtml(r.qaida.toPage || '—')}</b></div>`;
           }
         }
         const noteParts = [
           r.teacherComments,
           r.tahfidh && r.tahfidh.notes,
-          r.murajaah && r.murajaah.notes
+          r.murajaah && r.murajaah.notes,
+          r.tilawah && r.tilawah.notes
         ].map(n => String(n || '').trim()).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i);
         if (noteParts.length) {
           body += `<div style="margin-top:4px; font-size:0.8rem; color:var(--text-muted); display:flex; align-items:flex-start; gap:5px;">${iconSvg('note', { size: 14, style: 'margin-top:3px;' })}<span>${escapeHtml(noteParts.join(' · '))}</span></div>`;

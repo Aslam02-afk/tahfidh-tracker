@@ -1,4 +1,4 @@
-// js/records.js — Daily Attendance, Session Type (Lecture / Exam) & Track-Based Exam Routing
+// js/records.js — Daily Attendance, Track-Default Session Modes (Tahfidh/Muraja'ah/Qaida/Tilawah/Talqin) & Exam/Lecture Overrides
 (function () {
   var studentId    = getQueryParam("studentId");
   var classId      = getQueryParam("classId");
@@ -10,19 +10,21 @@
   var halaqah      = getHalaqahById(classId);
   var today        = halaqah ? getNowInTimezone(halaqah.timezone).dateStr : localDateStr();
   var rawCourse    = student ? String(student.course || 'hifdh').trim().toLowerCase() : 'hifdh';
-  var course       = rawCourse === 'tahfidh' ? 'hifdh' : (rawCourse === 'tilawah' ? 'murajaah' : rawCourse);
+  var studentTrack = typeof normalizeStudentTrack === 'function'
+    ? normalizeStudentTrack(rawCourse)
+    : (rawCourse === 'qaida' ? 'qaida' : rawCourse === 'talqin' ? 'talqin' : rawCourse === 'tilawah' ? 'tilawah' : (rawCourse === 'murajaah' || rawCourse === 'murajaa') ? 'murajaa' : 'tahfidh');
 
-  function toSessionMode(val) {
-    return typeof normalizeSessionType === 'function'
-      ? normalizeSessionType(val)
-      : (val === 'exam' ? 'exam' : 'lecture');
+  function toRecordMode(val) {
+    return typeof normalizeRecordMode === 'function'
+      ? normalizeRecordMode(val, studentTrack)
+      : (val || studentTrack);
   }
 
   function getTrackDefaultExamMode() {
     if (window.TahfidhExam && typeof window.TahfidhExam.getDefaultExamModeForTrack === 'function') {
-      return window.TahfidhExam.getDefaultExamModeForTrack(rawCourse);
+      return window.TahfidhExam.getDefaultExamModeForTrack(studentTrack);
     }
-    return rawCourse === 'qaida' ? 'topic' : 'quran';
+    return studentTrack === 'qaida' ? 'topic' : 'quran';
   }
 
   // Finalize any ended past regular class days before loading records
@@ -56,13 +58,24 @@
   // ── Page State ────────────────────────────────────────────────────────────
   var currentDate     = (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) ? paramDate : today;
   var currentAtt      = 'present';
-  var sessionType     = paramMode
-    ? toSessionMode(paramMode)
-    : toSessionMode(getClassSessionDefault(classId, currentDate));
+  var sessionType     = typeof resolveRecordSessionMode === 'function'
+    ? resolveRecordSessionMode({
+        classSession: getClassSessionDefault(classId, currentDate),
+        studentTrack: studentTrack,
+        urlMode: paramMode || (paramExamId ? 'exam' : '')
+      })
+    : studentTrack;
   var tahfidhOn       = true;
   var murajaahOn      = true;
   var lastHifdhRef    = null;
   var lastMurajaahRef = null;
+
+  // Lecture Form State
+  var lectureState = {
+    id:    '',
+    topic: '',
+    note:  ''
+  };
 
   // Exam Form State
   var examState = {
@@ -125,7 +138,7 @@
   }
 
   function renderLastReadBanners() {
-    if (sessionType !== 'lecture') return;
+    if (sessionType !== 'tahfidh' && sessionType !== 'murajaa') return;
     var isAr = getLang() === 'ar';
 
     var tWrap = qs('tahfidhLastBannerWrap');
@@ -238,14 +251,23 @@
     if (courseSection) courseSection.style.display = isAway ? 'none' : '';
   };
 
-  // --- Reusable Accessible Session-Type Heading Dropdown (Strictly Lecture / Exam) ---
+  // --- Reusable Accessible Per-Student Track / Session Override Heading Dropdown ---
   function renderSessionHeadingDropdown(activeMode) {
-    var safeMode = toSessionMode(activeMode);
+    var safeMode = toRecordMode(activeMode);
     var ariaLbl = escapeHtml(t('sessionTypeLabel'));
     return '<div class="session-heading-dropdown">' +
       '<select id="studentSessionType" class="session-heading-select" aria-label="' + ariaLbl + '">' +
-        '<option value="lecture"' + (safeMode === 'lecture' ? ' selected' : '') + '>' + escapeHtml(t('sessionLecture')) + '</option>' +
-        '<option value="exam"'    + (safeMode === 'exam'    ? ' selected' : '') + '>' + escapeHtml(t('sessionExam'))    + '</option>' +
+        '<optgroup label="' + escapeHtml(t('regularTracksGroup')) + '">' +
+          '<option value="tahfidh"' + (safeMode === 'tahfidh' ? ' selected' : '') + '>' + escapeHtml(t('trackOptionTahfidh')) + '</option>' +
+          '<option value="murajaa"' + (safeMode === 'murajaa' ? ' selected' : '') + '>' + escapeHtml(t('trackOptionMurajaa')) + '</option>' +
+          '<option value="qaida"'   + (safeMode === 'qaida'   ? ' selected' : '') + '>' + escapeHtml(t('trackOptionQaida'))   + '</option>' +
+          '<option value="tilawah"' + (safeMode === 'tilawah' ? ' selected' : '') + '>' + escapeHtml(t('trackOptionTilawah')) + '</option>' +
+          '<option value="talqin"'  + (safeMode === 'talqin'  ? ' selected' : '') + '>' + escapeHtml(t('trackOptionTalqin'))  + '</option>' +
+        '</optgroup>' +
+        '<optgroup label="' + escapeHtml(t('sessionOverridesGroup')) + '">' +
+          '<option value="exam"'    + (safeMode === 'exam'    ? ' selected' : '') + '>' + escapeHtml(t('sessionExam'))        + '</option>' +
+          '<option value="lecture"' + (safeMode === 'lecture' ? ' selected' : '') + '>' + escapeHtml(t('sessionLecture'))     + '</option>' +
+        '</optgroup>' +
       '</select>' +
       '<span class="session-heading-chevron" aria-hidden="true">▾</span>' +
     '</div>';
@@ -255,7 +277,7 @@
     var sel = qs('studentSessionType');
     if (!sel) return;
     sel.onchange = function() {
-      sessionType = toSessionMode(this.value);
+      sessionType = toRecordMode(this.value);
       renderCourseSection();
       renderLastReadBanners();
     };
@@ -280,9 +302,9 @@
     }
   };
 
-  // --- Mistakes counter (Tahfidh / Murajaah) ---
+  // --- Mistakes counter (Tahfidh / Murajaah / Tilawah) ---
   window.changeErr = function(sec, delta) {
-    var id = sec === 'tahfidh' ? 'tErrors' : 'mErrors';
+    var id = sec === 'tahfidh' ? 'tErrors' : (sec === 'tilawah' ? 'tiErrors' : 'mErrors');
     var next = Math.max(0, (parseInt(qs(id).textContent, 10) || 0) + delta);
     qs(id).textContent = next;
     updateGrade(sec, next);
@@ -290,8 +312,8 @@
 
   function updateGrade(sec, errors) {
     var g = calcGrade(errors);
-    var scoreEl = qs(sec === 'tahfidh' ? 'tScore' : 'mScore');
-    var gradeEl = qs(sec === 'tahfidh' ? 'tGrade' : 'mGrade');
+    var scoreEl = qs(sec === 'tahfidh' ? 'tScore' : (sec === 'tilawah' ? 'tiScore' : 'mScore'));
+    var gradeEl = qs(sec === 'tahfidh' ? 'tGrade' : (sec === 'tilawah' ? 'tiGrade' : 'mGrade'));
     if (scoreEl) scoreEl.textContent = g.score;
     if (gradeEl) gradeEl.innerHTML = g.rating
       ? '<img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;opacity:0.85;"> ' + g.rating
@@ -748,21 +770,49 @@
     }
   }
 
-  // --- Render Lecture (track daily form) or Exam section ---
+  function renderLectureSection() {
+    var isAr = getLang() !== 'en';
+    var bookIco = typeof ttIcon === 'function' ? ttIcon('book-open', { size: 14 }) : '';
+    qs('courseSection').onclick = null;
+    qs('courseSection').innerHTML = `
+      <section class="card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          ${renderSessionHeadingDropdown('lecture')}
+          <span class="session-badge-dars">${bookIco}<span>${escapeHtml(t('sessionLecture'))}</span></span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="lectureTopic">${escapeHtml(t('lectureTopicLabel'))}</label>
+          <input id="lectureTopic" type="text" class="form-input" value="${escapeHtml(lectureState.topic || '')}" placeholder="${escapeHtml(t('lectureTopicPh'))}" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label" for="lectureNote" data-i18n="sessionNoteLabel">${escapeHtml(t('sessionNoteLabel'))}</label>
+          <textarea id="lectureNote" class="form-input" rows="3" placeholder="${escapeHtml(isAr ? 'ملاحظات حول الدرس ومشاركة الطالب...' : 'Notes about the lecture and student participation...')}">${escapeHtml(lectureState.note || '')}</textarea>
+        </div>
+      </section>`;
+    bindSessionHeadingDropdown();
+    if (typeof applyLang === 'function') applyLang();
+  }
+
+  // --- Render Active Track Form (Tahfidh / Muraja'ah / Qaida / Tilawah / Talqin) or Override (Exam / Lecture) ---
   function renderCourseSection() {
-    if (sessionType === 'exam') {
+    var mode = toRecordMode(sessionType);
+    if (mode === 'exam') {
       renderExamSection();
+      return;
+    }
+    if (mode === 'lecture') {
+      renderLectureSection();
       return;
     }
 
     qs('courseSection').onclick = null;
     var html = '';
 
-    if (course === 'hifdh') {
+    if (mode === 'tahfidh') {
       html += `
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-          ${renderSessionHeadingDropdown('lecture')}
+          ${renderSessionHeadingDropdown('tahfidh')}
           <button id="tahfidhToggleBtn" class="btn btn-primary" style="font-size:0.78rem; padding:0.35rem 0.8rem; flex-shrink:0;" onclick="toggleSection('tahfidh')">${t('tahfidhToggle')}</button>
         </div>
         <div id="tahfidhLastBannerWrap"></div>
@@ -809,11 +859,11 @@
       </section>`;
     }
 
-    if (course === 'hifdh' || course === 'murajaah') {
+    if (mode === 'tahfidh' || mode === 'murajaa') {
       html += `
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-          ${course === 'murajaah' ? renderSessionHeadingDropdown('lecture') : '<div style="font-size:1.05rem; font-weight:900;" data-i18n="murajaah">المراجعة</div>'}
+          ${mode === 'murajaa' ? renderSessionHeadingDropdown('murajaa') : '<div style="font-size:1.05rem; font-weight:900;" data-i18n="murajaah">المراجعة</div>'}
           <button id="murajaahToggleBtn" class="btn btn-primary" style="font-size:0.78rem; padding:0.35rem 0.8rem; flex-shrink:0;" onclick="toggleSection('murajaah')">${t('murajaahToggle')}</button>
         </div>
         <div id="murajaahLastBannerWrap"></div>
@@ -860,11 +910,58 @@
       </section>`;
     }
 
-    if (course === 'talqin') {
+    if (mode === 'tilawah') {
       html += `
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
-          ${renderSessionHeadingDropdown('lecture')}
+          ${renderSessionHeadingDropdown('tilawah')}
+          <span class="badge" style="font-size:0.75rem;" data-i18n="courseTilawah">تلاوة</span>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label" data-i18n="fromSurah">من سورة</label>
+            <div id="tiSurahFromWrap"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" data-i18n="fromAyah">من آية</label>
+            <input id="tiAyahFrom" type="number" class="form-input" placeholder="1" min="1" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" data-i18n="toSurah">إلى سورة</label>
+            <div id="tiSurahToWrap"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" data-i18n="toAyah">إلى آية</label>
+            <input id="tiAyahTo" type="number" class="form-input" placeholder="10" min="1" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
+          <div class="sub-stat-box">
+            <div style="font-weight:700; margin-bottom:8px;" data-i18n="mistakes">الأخطاء</div>
+            <div style="display:flex; align-items:center; gap:12px;">
+              <button onclick="changeErr('tilawah',-1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Decrease mistakes">−</button>
+              <div id="tiErrors" style="font-size:1.3rem; font-weight:900; min-width:24px; text-align:center;">0</div>
+              <button onclick="changeErr('tilawah',1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Increase mistakes">+</button>
+            </div>
+          </div>
+          <div class="sub-stat-box">
+            <div style="font-weight:700; margin-bottom:4px;" data-i18n="score">الدرجة</div>
+            <div id="tiScore" style="font-size:1.4rem; font-weight:900; color:var(--primary);">100</div>
+            <div id="tiGrade" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;"><img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;opacity:0.85;"> ${t('excellent')}</div>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:12px; margin-bottom:0;">
+          <label class="form-label" data-i18n="tilawahNotes">ملاحظات التلاوة</label>
+          <textarea id="tiNotes" class="form-input" rows="2" data-i18n-ph="notesPh" placeholder="${escapeHtml(t('notesPh'))}"></textarea>
+        </div>
+      </section>`;
+    }
+
+    if (mode === 'talqin') {
+      html += `
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+          ${renderSessionHeadingDropdown('talqin')}
           <span class="badge" style="font-size:0.75rem;" data-i18n="courseTalqin">تلقين</span>
         </div>
         <div class="form-group">
@@ -882,11 +979,11 @@
       </section>`;
     }
 
-    if (course === 'qaida') {
+    if (mode === 'qaida') {
       html += `
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
-          ${renderSessionHeadingDropdown('lecture')}
+          ${renderSessionHeadingDropdown('qaida')}
           <span class="badge" style="font-size:0.75rem;" data-i18n="courseQaida">القاعدة</span>
         </div>
         <div class="form-group">
@@ -912,13 +1009,17 @@
 
     qs('courseSection').innerHTML = html;
 
-    if (course === 'hifdh') {
+    if (mode === 'tahfidh') {
       qs('tSurahFromWrap').innerHTML = surahSearchInput('tSurahFrom', '');
       qs('tSurahToWrap').innerHTML   = surahSearchInput('tSurahTo',   '');
     }
-    if (course === 'hifdh' || course === 'murajaah') {
+    if (mode === 'tahfidh' || mode === 'murajaa') {
       qs('mSurahFromWrap').innerHTML = surahSearchInput('mSurahFrom', '');
       qs('mSurahToWrap').innerHTML   = surahSearchInput('mSurahTo',   '');
+    }
+    if (mode === 'tilawah') {
+      qs('tiSurahFromWrap').innerHTML = surahSearchInput('tiSurahFrom', '');
+      qs('tiSurahToWrap').innerHTML   = surahSearchInput('tiSurahTo',   '');
     }
     bindSessionHeadingDropdown();
     if (typeof applyLang === 'function') applyLang();
@@ -1084,16 +1185,16 @@
       return;
     }
 
-    // Determine effective session mode: explicit URL override > saved record mode > class session set on class.html
-    var classDefault = toSessionMode(getClassSessionDefault(classId, currentDate));
-
-    if (forcedMode) {
-      sessionType = toSessionMode(forcedMode);
-    } else if (rec && rec.sessionType) {
-      sessionType = toSessionMode(rec.sessionType);
-    } else {
-      sessionType = classDefault;
-    }
+    // Resolve mode: explicit URL override > existing saved record > class session ('exam'/'lecture') > student's assigned track
+    var classDefault = getClassSessionDefault(classId, currentDate);
+    sessionType = typeof resolveRecordSessionMode === 'function'
+      ? resolveRecordSessionMode({
+          classSession: classDefault,
+          studentTrack: studentTrack,
+          record: rec,
+          urlMode: forcedMode || ''
+        })
+      : toRecordMode(forcedMode || studentTrack);
 
     // Load associated exam for this date if any
     var examsForDate = typeof getStudentExams === 'function' ? getStudentExams(studentId, currentDate, currentDate) : [];
@@ -1102,37 +1203,52 @@
       : ((rec && rec.examId && examsForDate.find(function(x) { return x.id === rec.examId; })) || examsForDate[0] || null);
     populateExamStateFromObject(targetExam);
 
+    // Load associated lecture for this date if any
+    var lessonsForDate = typeof getStudentLessons === 'function' ? getStudentLessons(studentId, currentDate, currentDate) : [];
+    var targetLesson = (rec && rec.lessonId && lessonsForDate.find(function(x) { return x.id === rec.lessonId; })) || lessonsForDate[0] || null;
+    lectureState = {
+      id:    targetLesson ? targetLesson.id : '',
+      topic: (rec && ((rec.lecture && rec.lecture.topic) || (rec.dars && rec.dars.topic))) || (targetLesson && targetLesson.topic) || '',
+      note:  (rec && ((rec.lecture && rec.lecture.note)  || (rec.dars && rec.dars.note)))  || (targetLesson && targetLesson.note)  || (rec && rec.teacherComments) || ''
+    };
+
     renderCourseSection();
     renderLastReadBanners();
 
     if (!rec) {
       setAtt('present', false);
-      if (sessionType === 'lecture') {
-        if (course === 'hifdh') {
-          if (qs('tSurahFrom')) qs('tSurahFrom').value = '';
-          if (qs('tSurahTo'))   qs('tSurahTo').value   = '';
-          if (qs('tAyahFrom'))  qs('tAyahFrom').value  = '';
-          if (qs('tAyahTo'))    qs('tAyahTo').value    = '';
-          if (qs('tNotes'))     qs('tNotes').value     = '';
-          if (qs('tErrors'))    { qs('tErrors').textContent = '0'; updateGrade('tahfidh', 0); }
-        }
-        if (course === 'hifdh' || course === 'murajaah') {
-          if (qs('mSurahFrom')) qs('mSurahFrom').value = '';
-          if (qs('mSurahTo'))   qs('mSurahTo').value   = '';
-          if (qs('mAyahFrom'))  qs('mAyahFrom').value  = '';
-          if (qs('mAyahTo'))    qs('mAyahTo').value    = '';
-          if (qs('mNotes'))     qs('mNotes').value     = '';
-          if (qs('mErrors'))    { qs('mErrors').textContent = '0'; updateGrade('murajaah', 0); }
-        }
+      if (sessionType === 'tahfidh') {
+        if (qs('tSurahFrom')) qs('tSurahFrom').value = '';
+        if (qs('tSurahTo'))   qs('tSurahTo').value   = '';
+        if (qs('tAyahFrom'))  qs('tAyahFrom').value  = '';
+        if (qs('tAyahTo'))    qs('tAyahTo').value    = '';
+        if (qs('tNotes'))     qs('tNotes').value     = '';
+        if (qs('tErrors'))    { qs('tErrors').textContent = '0'; updateGrade('tahfidh', 0); }
+      }
+      if (sessionType === 'tahfidh' || sessionType === 'murajaa') {
+        if (qs('mSurahFrom')) qs('mSurahFrom').value = '';
+        if (qs('mSurahTo'))   qs('mSurahTo').value   = '';
+        if (qs('mAyahFrom'))  qs('mAyahFrom').value  = '';
+        if (qs('mAyahTo'))    qs('mAyahTo').value    = '';
+        if (qs('mNotes'))     qs('mNotes').value     = '';
+        if (qs('mErrors'))    { qs('mErrors').textContent = '0'; updateGrade('murajaah', 0); }
+      }
+      if (sessionType === 'tilawah') {
+        if (qs('tiSurahFrom')) qs('tiSurahFrom').value = '';
+        if (qs('tiSurahTo'))   qs('tiSurahTo').value   = '';
+        if (qs('tiAyahFrom'))  qs('tiAyahFrom').value  = '';
+        if (qs('tiAyahTo'))    qs('tiAyahTo').value    = '';
+        if (qs('tiNotes'))     qs('tiNotes').value     = '';
+        if (qs('tiErrors'))    { qs('tiErrors').textContent = '0'; updateGrade('tilawah', 0); }
       }
       return;
     }
 
     setAtt(rec.attendance || 'present', Boolean(rec.autoAbsent));
 
-    if (sessionType !== 'lecture') return;
+    if (sessionType === 'exam' || sessionType === 'lecture') return;
 
-    if (course === 'hifdh') {
+    if (sessionType === 'tahfidh') {
       tahfidhOn = rec.tahfidhEnabled !== false && !rec.noHifdh;
       var tb2 = qs('tahfidhToggleBtn');
       if (tb2) {
@@ -1152,7 +1268,7 @@
       }
     }
 
-    if (course === 'hifdh' || course === 'murajaah') {
+    if (sessionType === 'tahfidh' || sessionType === 'murajaa') {
       murajaahOn = rec.murajaahEnabled !== false;
       var mb2 = qs('murajaahToggleBtn');
       if (mb2) {
@@ -1172,13 +1288,23 @@
       }
     }
 
-    if (course === 'talqin' && rec.talqin) {
+    if (sessionType === 'tilawah' && rec.tilawah) {
+      if (qs('tiSurahFrom')) qs('tiSurahFrom').value = rec.tilawah.surahFrom || '';
+      if (qs('tiSurahTo'))   qs('tiSurahTo').value   = rec.tilawah.surahTo   || '';
+      if (qs('tiAyahFrom'))  qs('tiAyahFrom').value  = rec.tilawah.ayahFrom  || '';
+      if (qs('tiAyahTo'))    qs('tiAyahTo').value    = rec.tilawah.ayahTo    || '';
+      var tiErr = rec.tilawah.errors || 0;
+      if (qs('tiErrors')) { qs('tiErrors').textContent = tiErr; updateGrade('tilawah', tiErr); }
+      if (qs('tiNotes'))  qs('tiNotes').value = rec.tilawah.notes || rec.teacherComments || '';
+    }
+
+    if (sessionType === 'talqin' && rec.talqin) {
       if (qs('talqinFrom'))  qs('talqinFrom').value  = rec.talqin.startedFrom || '';
       if (qs('talqinTo'))    qs('talqinTo').value    = rec.talqin.endedAt     || '';
       if (qs('talqinNotes')) qs('talqinNotes').value = rec.talqin.notes       || '';
     }
 
-    if (course === 'qaida' && rec.qaida) {
+    if (sessionType === 'qaida' && rec.qaida) {
       if (qs('qaidaBook'))  qs('qaidaBook').value  = rec.qaida.bookName  || '';
       if (qs('qaidaFrom'))  qs('qaidaFrom').value  = rec.qaida.fromPage  || '';
       if (qs('qaidaTo'))    qs('qaidaTo').value    = rec.qaida.toPage    || '';
@@ -1186,14 +1312,14 @@
     }
   }
 
-  // --- Save Session (Lecture / Exam) ---
+  // --- Save Session (Regular Track / Exam / Lecture) ---
   var _isSavingRecord = false;
   function saveCurrentSession() {
     if (_isSavingRecord) return;
     var existingRec = getDailyRecord(studentId, currentDate);
     var isAway      = (currentAtt === 'absent' || currentAtt === 'excused');
     var isAr        = getLang() !== 'en';
-    var effectiveSession = isAway ? 'lecture' : toSessionMode(sessionType);
+    var effectiveMode = isAway ? studentTrack : toRecordMode(sessionType);
 
     var record = {
       studentId:       studentId,
@@ -1201,14 +1327,15 @@
       date:            currentDate,
       attendance:      currentAtt,
       autoAbsent:      false,
-      sessionType:     effectiveSession,
+      sessionType:     effectiveMode,
+      recordMode:      effectiveMode,
       teacherComments: (existingRec && existingRec.teacherComments) ? existingRec.teacherComments : '',
       noHifdh:         true,
       tahfidhEnabled:  false,
       murajaahEnabled: false
     };
 
-    if (!isAway && effectiveSession === 'exam') {
+    if (!isAway && effectiveMode === 'exam') {
       syncExamInputsToState();
       var ex = window.TahfidhExam;
 
@@ -1335,9 +1462,30 @@
         };
         record.teacherComments = savedExam.note || '';
       }
+    } else if (!isAway && effectiveMode === 'lecture') {
+      var topicVal = qs('lectureTopic') ? qs('lectureTopic').value.trim() : '';
+      var noteVal  = qs('lectureNote')  ? qs('lectureNote').value.trim()  : '';
+      if (!topicVal) {
+        showToast(t('lectureTopicRequired'), 'warn');
+        if (qs('lectureTopic')) qs('lectureTopic').focus();
+        return;
+      }
+      var savedLesson = upsertStudentLesson(studentId, {
+        id:      lectureState.id || undefined,
+        classId: classId,
+        date:    currentDate,
+        topic:   topicVal,
+        note:    noteVal
+      });
+      if (!savedLesson) return;
+
+      record.lessonId = savedLesson.id;
+      record.lecture = { topic: topicVal, note: noteVal };
+      record.dars = { topic: topicVal, note: noteVal };
+      record.teacherComments = noteVal;
     } else {
-      var effectiveTahfidh  = !isAway && course === 'hifdh' && tahfidhOn;
-      var effectiveMurajaah = !isAway && (course === 'hifdh' || course === 'murajaah') && murajaahOn;
+      var effectiveTahfidh  = !isAway && effectiveMode === 'tahfidh' && tahfidhOn;
+      var effectiveMurajaah = !isAway && (effectiveMode === 'tahfidh' || effectiveMode === 'murajaa') && murajaahOn;
 
       var tErr = (effectiveTahfidh && qs('tErrors')) ? (parseInt(qs('tErrors').textContent, 10) || 0) : 0;
       var mErr = (effectiveMurajaah && qs('mErrors')) ? (parseInt(qs('mErrors').textContent, 10) || 0) : 0;
@@ -1349,7 +1497,7 @@
       record.tahfidhEnabled  = effectiveTahfidh;
       record.murajaahEnabled = effectiveMurajaah;
 
-      if (course === 'hifdh') {
+      if (effectiveMode === 'tahfidh') {
         record.tahfidh = {
           surahFrom: effectiveTahfidh && qs('tSurahFrom') ? qs('tSurahFrom').value : '',
           ayahFrom:  effectiveTahfidh && qs('tAyahFrom')  ? qs('tAyahFrom').value  : '',
@@ -1362,7 +1510,7 @@
         };
       }
 
-      if (course === 'hifdh' || course === 'murajaah') {
+      if (effectiveMode === 'tahfidh' || effectiveMode === 'murajaa') {
         record.murajaah = {
           surahFrom: effectiveMurajaah && qs('mSurahFrom') ? qs('mSurahFrom').value : '',
           ayahFrom:  effectiveMurajaah && qs('mAyahFrom')  ? qs('mAyahFrom').value  : '',
@@ -1375,7 +1523,24 @@
         };
       }
 
-      if (course === 'talqin') {
+      if (effectiveMode === 'tilawah') {
+        var tiErr = (!isAway && qs('tiErrors')) ? (parseInt(qs('tiErrors').textContent, 10) || 0) : 0;
+        var g_ti = !isAway ? calcGrade(tiErr) : { score: null, rating: '' };
+        var tiNoteVal = !isAway && qs('tiNotes') ? qs('tiNotes').value : '';
+        record.tilawah = {
+          surahFrom: !isAway && qs('tiSurahFrom') ? qs('tiSurahFrom').value : '',
+          ayahFrom:  !isAway && qs('tiAyahFrom')  ? qs('tiAyahFrom').value  : '',
+          surahTo:   !isAway && qs('tiSurahTo')   ? qs('tiSurahTo').value   : '',
+          ayahTo:    !isAway && qs('tiAyahTo')    ? qs('tiAyahTo').value    : '',
+          errors:    tiErr,
+          score:     g_ti.score,
+          rating:    g_ti.rating,
+          notes:     tiNoteVal
+        };
+        record.teacherComments = tiNoteVal.trim();
+      }
+
+      if (effectiveMode === 'talqin') {
         record.talqin = {
           startedFrom: !isAway && qs('talqinFrom')  ? qs('talqinFrom').value  : '',
           endedAt:     !isAway && qs('talqinTo')    ? qs('talqinTo').value    : '',
@@ -1383,7 +1548,7 @@
         };
       }
 
-      if (course === 'qaida') {
+      if (effectiveMode === 'qaida') {
         record.qaida = {
           bookName: !isAway && qs('qaidaBook')  ? qs('qaidaBook').value          : '',
           fromPage: !isAway && qs('qaidaFrom')  ? (Number(qs('qaidaFrom').value) || 0) : 0,

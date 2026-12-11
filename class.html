@@ -342,15 +342,16 @@
     </div>
   </section>
 
-  <!-- Class Session Mode (Standalone Control Bar: Lecture / Exam) -->
+  <!-- Class Session Mode (Default by Student Track + Exam / Lecture Overrides) -->
   <div class="standalone-control-bar" id="classSessionCard">
     <div class="standalone-control-bar-head">
       <label class="section-heading" for="classSessionSelect" style="margin:0;" data-i18n="classSessionTitle">نوع جلسة الحلقة</label>
       <span id="classSessionHijri" style="font-size:0.74rem; color:var(--text-muted); font-weight:700;"></span>
     </div>
     <select id="classSessionSelect" class="form-input form-select session-mode-select">
-      <option value="lecture" data-i18n="sessionLecture">درس</option>
+      <option value="default" data-i18n="sessionDefaultTrack">الافتراضي (حسب مسار الطالب)</option>
       <option value="exam" data-i18n="sessionExam">اختبار</option>
+      <option value="lecture" data-i18n="sessionLecture">درس</option>
     </select>
   </div>
 

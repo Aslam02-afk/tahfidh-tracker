@@ -290,15 +290,17 @@ test('Class session default persists per class/date and bulkSaveClassDars saves 
   ctx.saveStudent({ id: 'st_2', classId: 'cls_bulk', name: 'Anas', course: 'hifdh' });
   ctx.saveStudent({ id: 'st_3', classId: 'cls_bulk', name: 'Saad', course: 'hifdh' });
 
-  // Class session mode storage strictly supports 'lecture' and 'exam', normalizing legacy values to 'lecture'
-  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'lecture');
+  // Class session mode storage defaults to 'default' (by student track) with 'exam' and 'lecture' overrides
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'default');
   ctx.setClassSessionDefault('cls_bulk', '2026-12-10', 'exam');
   assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'exam');
+  ctx.setClassSessionDefault('cls_bulk', '2026-12-10', 'lecture');
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'lecture');
   ctx.setClassSessionDefault('cls_bulk', '2026-12-10', 'dars');
   assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'lecture');
   ctx.setClassSessionDefault('cls_bulk', '2026-12-10', 'tahfidh');
-  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'lecture');
-  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-11'), 'lecture');
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'default');
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-11'), 'default');
 
   // Pre-record st_2 as explicitly late so we verify explicit attendance is preserved
   ctx.upsertDailyRecord({
@@ -450,38 +452,56 @@ test('deductionHistory Undo stack restores exact score and grade on sequential u
   assert.notEqual(singleRpt.exams[0].id, ex1.id);
 });
 
-test('Session dropdowns are strictly Lecture/Exam and Exam mode routes Qaida to Topic Exam vs Quran tracks to Quran+Live Exam', () => {
+test('Default class session opens each student track form; Exam routes Qaida vs Quran tracks; Lecture opens Lecture form', () => {
   const { ctx } = loadExamContext();
   const { getDefaultExamModeForTrack, isLiveExamEnabledForMode, getExamGrade, getExamDisplayScope } = ctx.TahfidhExam;
 
-  // Track-based default exam mode routing
+  // 1. Default class session opens each student in their own regular track form
+  assert.equal(ctx.resolveRecordSessionMode({ classSession: 'default', studentTrack: 'hifdh' }), 'tahfidh');
+  assert.equal(ctx.resolveRecordSessionMode({ classSession: 'default', studentTrack: 'tahfidh' }), 'tahfidh');
+  assert.equal(ctx.resolveRecordSessionMode({ classSession: 'default', studentTrack: 'murajaah' }), 'murajaa');
+  assert.equal(ctx.resolveRecordSessionMode({ classSession: 'default', studentTrack: 'murajaa' }), 'murajaa');
+  assert.equal(ctx.resolveRecordSessionMode({ classSession: 'default', studentTrack: 'qaida' }), 'qaida');
+  assert.equal(ctx.resolveRecordSessionMode({ classSession: 'default', studentTrack: 'tilawah' }), 'tilawah');
+  assert.equal(ctx.resolveRecordSessionMode({ classSession: 'default', studentTrack: 'talqin' }), 'talqin');
+
+  // 2. Class-wide 'exam' override opens Exam mode for every student; Qaida routes to Topic Exam, Quran tracks to Quran+Live Exam
+  for (const track of ['tahfidh', 'murajaa', 'qaida', 'tilawah', 'talqin']) {
+    assert.equal(ctx.resolveRecordSessionMode({ classSession: 'exam', studentTrack: track }), 'exam');
+  }
   assert.equal(getDefaultExamModeForTrack('qaida'), 'topic');
   assert.equal(isLiveExamEnabledForMode('topic'), false);
-
-  for (const quranTrack of ['tahfidh', 'hifdh', 'tilawah', 'murajaah', 'talqin']) {
+  for (const quranTrack of ['tahfidh', 'hifdh', 'murajaa', 'murajaah', 'tilawah', 'talqin']) {
     assert.equal(getDefaultExamModeForTrack(quranTrack), 'quran', `Track ${quranTrack} must default to Quran Exam`);
   }
   assert.equal(isLiveExamEnabledForMode('quran'), true);
 
-  // Legacy session value normalization
-  assert.equal(ctx.normalizeSessionType('exam'), 'exam');
-  assert.equal(ctx.normalizeSessionType('lecture'), 'lecture');
-  assert.equal(ctx.normalizeSessionType('tahfidh'), 'lecture');
-  assert.equal(ctx.normalizeSessionType('dars'), 'lecture');
-  assert.equal(ctx.normalizeSessionType(''), 'lecture');
+  // 3. Class-wide or URL 'lecture' override opens Lecture form for any student track
+  for (const track of ['tahfidh', 'murajaa', 'qaida', 'tilawah', 'talqin']) {
+    assert.equal(ctx.resolveRecordSessionMode({ classSession: 'lecture', studentTrack: track }), 'lecture');
+    assert.equal(ctx.resolveRecordSessionMode({ classSession: 'default', studentTrack: track, urlMode: 'lecture' }), 'lecture');
+  }
 
-  // Verify class.html and js/records.js dropdowns have strictly 'lecture' and 'exam' options
+  // 4. Class session mode normalization (default, exam, lecture)
+  assert.equal(ctx.normalizeClassSessionMode('default'), 'default');
+  assert.equal(ctx.normalizeClassSessionMode('tahfidh'), 'default');
+  assert.equal(ctx.normalizeClassSessionMode(''), 'default');
+  assert.equal(ctx.normalizeClassSessionMode('exam'), 'exam');
+  assert.equal(ctx.normalizeClassSessionMode('lecture'), 'lecture');
+  assert.equal(ctx.normalizeClassSessionMode('dars'), 'lecture');
+
+  // 5. Verify class.html dropdown has Default / Exam / Lecture and js/records.js has all 5 tracks + Exam + Lecture
   const classHtml = fs.readFileSync(path.join(ROOT, 'class.html'), 'utf8');
   const classSelectMatch = classHtml.match(/<select[^>]*id="classSessionSelect"[^>]*>([\s\S]*?)<\/select>/);
   assert.ok(classSelectMatch, 'class.html must contain #classSessionSelect');
   const classOptionVals = [...classSelectMatch[1].matchAll(/value="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(classOptionVals, ['lecture', 'exam']);
+  assert.deepEqual(classOptionVals, ['default', 'exam', 'lecture']);
 
   const recordsJs = fs.readFileSync(path.join(ROOT, 'js/records.js'), 'utf8');
-  assert.ok(recordsJs.includes('<option value="lecture"'), 'records.js must include lecture option');
-  assert.ok(recordsJs.includes('<option value="exam"'), 'records.js must include exam option');
-  assert.ok(!recordsJs.includes('<option value="tahfidh"'), 'records.js must not include tahfidh option');
-  assert.ok(!recordsJs.includes('<option value="dars"'), 'records.js must not include dars option');
+  for (const opt of ['tahfidh', 'murajaa', 'qaida', 'tilawah', 'talqin', 'exam', 'lecture']) {
+    assert.ok(recordsJs.includes(`<option value="${opt}"`), `records.js must include ${opt} option`);
+  }
+  assert.ok(recordsJs.includes('function renderLectureSection()'), 'records.js must render dedicated Lecture form');
   assert.ok(recordsJs.includes('data-exam-mode="topic"') && recordsJs.includes('data-exam-mode="quran"'), 'records.js must render quick Topic/Quran switcher pill');
   assert.ok(recordsJs.includes('id="examTopicsInput"') && recordsJs.includes('id="examTopicPct"'), 'records.js must render Topic Exam inputs');
 

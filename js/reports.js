@@ -87,9 +87,18 @@ function renderRecordBlock(r, course, isAr, studentExams) {
     return block;
   }
 
-  if (r.sessionType === 'dars' && r.dars) {
-    block += (isAr ? '📖 درس / محاضرة: ' : '📖 Lesson / Lecture: ') + (r.dars.topic || '—') + '\n';
-    if (r.dars.note || r.teacherComments) block += '📝 ' + (r.dars.note || r.teacherComments) + '\n';
+  if ((r.sessionType === 'dars' || r.sessionType === 'lecture') && (r.lecture || r.dars)) {
+    const lec = r.lecture || r.dars;
+    block += (isAr ? '📖 درس / محاضرة: ' : '📖 Lecture: ') + (lec.topic || '—') + '\n';
+    if (lec.note || r.teacherComments) block += '📝 ' + (lec.note || r.teacherComments) + '\n';
+    block += '\n';
+    return block;
+  }
+
+  if (r.tilawah && (r.tilawah.surahFrom || r.tilawah.surahTo)) {
+    const ti = r.tilawah;
+    block += t('courseTilawah') + ': ' + (ti.surahFrom || '—') + (ti.ayahFrom ? ' (' + ti.ayahFrom + '–' + (ti.ayahTo || '') + ')' : '') + ' → ' + (ti.surahTo || ti.surahFrom || '—') + (ti.score != null ? ' [' + ti.score + '/100]' : '') + '\n';
+    if (ti.notes || r.teacherComments) block += '📝 ' + (ti.notes || r.teacherComments) + '\n';
     block += '\n';
     return block;
   }

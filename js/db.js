@@ -584,7 +584,8 @@ function deleteStudentExam(studentId, examId) {
     delete r.examSummary;
     delete r.examMode;
     delete r.topics;
-    if (r.sessionType === 'exam') r.sessionType = 'lecture';
+    if (r.sessionType === 'exam') r.sessionType = 'tahfidh';
+    if (r.recordMode === 'exam') delete r.recordMode;
     return true;
   });
   const latest = s.exams.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
@@ -660,7 +661,9 @@ function deleteStudentLesson(studentId, lessonId) {
     }
     delete r.lessonId;
     delete r.dars;
-    if (r.sessionType === 'dars') r.sessionType = 'lecture';
+    delete r.lecture;
+    if (r.sessionType === 'dars' || r.sessionType === 'lecture') r.sessionType = 'tahfidh';
+    if (r.recordMode === 'lecture') delete r.recordMode;
     return true;
   });
   return dbSave(data);
@@ -678,20 +681,95 @@ function _loadClassSessionDefaultsMap() {
   }
 }
 
+function normalizeClassSessionMode(val) {
+  const clean = String(val || '').trim().toLowerCase();
+  if (clean === 'exam') return 'exam';
+  if (clean === 'lecture' || clean === 'dars') return 'lecture';
+  return 'default';
+}
+
+function normalizeStudentTrack(course) {
+  const clean = String(course || '').trim().toLowerCase();
+  if (clean === 'qaida') return 'qaida';
+  if (clean === 'talqin') return 'talqin';
+  if (clean === 'tilawah') return 'tilawah';
+  if (clean === 'murajaah' || clean === 'murajaa') return 'murajaa';
+  return 'tahfidh';
+}
+
+function normalizeRecordMode(val, fallbackTrack) {
+  const clean = String(val || '').trim().toLowerCase();
+  if (clean === 'exam') return 'exam';
+  if (clean === 'lecture' || clean === 'dars') return 'lecture';
+  if (clean === 'tahfidh' || clean === 'hifdh') return 'tahfidh';
+  if (clean === 'murajaa' || clean === 'murajaah') return 'murajaa';
+  if (clean === 'qaida') return 'qaida';
+  if (clean === 'tilawah') return 'tilawah';
+  if (clean === 'talqin') return 'talqin';
+  return normalizeStudentTrack(fallbackTrack);
+}
+
+/**
+ * Resolves the active recording mode when opening record.html:
+ * Priority: explicit URL override > existing saved record mode > class session override ('exam'/'lecture') > student's assigned track.
+ */
+function resolveRecordSessionMode(opts) {
+  const o = opts || {};
+  const studentTrack = normalizeStudentTrack(o.studentTrack || o.course);
+
+  if (o.urlMode) {
+    const cleanUrl = String(o.urlMode).trim().toLowerCase();
+    if (cleanUrl === 'default') return studentTrack;
+    return normalizeRecordMode(cleanUrl, studentTrack);
+  }
+
+  const rec = o.record || null;
+  if (rec) {
+    if (rec.recordMode) return normalizeRecordMode(rec.recordMode, studentTrack);
+    const st = String(rec.sessionType || '').trim().toLowerCase();
+    if (st === 'exam') return 'exam';
+    if (st === 'lecture' || st === 'dars') {
+      // Legacy 'lecture' records saved without lecture/dars topic payload were regular daily track sessions
+      if (rec.dars || rec.lecture || rec.lessonId) return 'lecture';
+      if (rec.qaida && !rec.tahfidh) return 'qaida';
+      if (rec.talqin && !rec.tahfidh) return 'talqin';
+      if (rec.tilawah && !rec.tahfidh) return 'tilawah';
+      if (rec.murajaah && !rec.tahfidh && studentTrack === 'murajaa') return 'murajaa';
+      if (st === 'dars' || st === 'lecture') return studentTrack;
+    }
+    if (st === 'qaida' || st === 'talqin' || st === 'tilawah' || st === 'murajaa' || st === 'murajaah') {
+      return normalizeRecordMode(st, studentTrack);
+    }
+    if (st === 'tahfidh' || st === 'hifdh') {
+      if (rec.qaida && !rec.tahfidh) return 'qaida';
+      if (rec.talqin && !rec.tahfidh) return 'talqin';
+      if (rec.tilawah && !rec.tahfidh) return 'tilawah';
+      if (rec.murajaah && !rec.tahfidh && studentTrack === 'murajaa') return 'murajaa';
+      return 'tahfidh';
+    }
+  }
+
+  const classMode = normalizeClassSessionMode(o.classSession);
+  if (classMode === 'exam') return 'exam';
+  if (classMode === 'lecture') return 'lecture';
+  return studentTrack;
+}
+
+// Keep alias for backward compatibility
 function normalizeSessionType(val) {
-  return val === 'exam' ? 'exam' : 'lecture';
+  return normalizeClassSessionMode(val);
 }
 
 function getClassSessionDefault(classId, dateStr) {
-  if (!classId || !dateStr) return 'lecture';
+  if (!classId || !dateStr) return 'default';
   const map = _loadClassSessionDefaultsMap();
   const val = map[classId + ':' + dateStr];
-  return normalizeSessionType(val);
+  return normalizeClassSessionMode(val);
 }
 
 function setClassSessionDefault(classId, dateStr, mode) {
   if (!classId || !dateStr) return;
-  const safeMode = normalizeSessionType(mode);
+  const safeMode = normalizeClassSessionMode(mode);
   try {
     const map = _loadClassSessionDefaultsMap();
     map[classId + ':' + dateStr] = safeMode;
