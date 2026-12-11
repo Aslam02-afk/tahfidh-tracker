@@ -105,3 +105,69 @@ test('Auto-dismissing offline toast, preserved Quran audio cache, and CSP media/
   assert.ok(appJs.includes('media-src \'self\' blob: https://everyayah.com'), 'app.js CSP must allow blob: audio');
   assert.ok(appJs.includes('connect-src \'self\' https://everyayah.com'), 'app.js CSP must allow everyayah.com downloads');
 });
+
+test('Ayah-level bookmarks save, deduplicate/update, undo, and survive JSON backup export/import', () => {
+  const { ctx } = loadDbAndI18n();
+
+  // Save first Ayah bookmark (Surah Al-Baqarah 2:255 on page 42)
+  const r1 = ctx.upsertQuranBookmark({
+    surah: 2,
+    ayah: 255,
+    page: 42,
+    surahNameAr: 'البقرة',
+    surahNameEn: 'Al-Baqarah',
+    previewText: 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ',
+    createdAt: '2026-12-11T10:00:00.000Z'
+  });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.replaced, null);
+  assert.equal(ctx.getQuranBookmarks().length, 1);
+
+  // Save second Ayah bookmark (Surah Al-Kahf 18:10 on page 294)
+  const r2 = ctx.upsertQuranBookmark({
+    surah: 18,
+    ayah: 10,
+    page: 294,
+    surahNameAr: 'الكهف',
+    surahNameEn: 'Al-Kahf',
+    previewText: 'إِذْ أَوَى الْفِتْيَةُ إِلَى الْكَهْفِ',
+    createdAt: '2026-12-11T11:00:00.000Z'
+  });
+  assert.equal(r2.ok, true);
+  assert.deepEqual(ctx.getQuranBookmarks().map((b) => `${b.surah}:${b.ayah}`), ['18:10', '2:255']);
+
+  // Re-bookmarking 2:255 updates existing entry in place and moves it to top without duplicating
+  const r3 = ctx.upsertQuranBookmark({
+    surah: 2,
+    ayah: 255,
+    page: 42,
+    surahNameAr: 'البقرة',
+    surahNameEn: 'Al-Baqarah',
+    previewText: 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ',
+    createdAt: '2026-12-11T12:00:00.000Z'
+  });
+  assert.equal(r3.ok, true);
+  assert.equal(r3.replaced.createdAt, '2026-12-11T10:00:00.000Z');
+  assert.equal(ctx.getQuranBookmarks().length, 2);
+  assert.deepEqual(ctx.getQuranBookmarks().map((b) => `${b.surah}:${b.ayah}`), ['2:255', '18:10']);
+  assert.equal(ctx.getQuranBookmarks()[0].createdAt, '2026-12-11T12:00:00.000Z');
+
+  // Persisted inside dbLoad() and survives full JSON backup round-trip (importDB)
+  const exportedJson = JSON.stringify(ctx.dbLoad());
+  ctx.dbClearAll();
+  assert.equal(ctx.getQuranBookmarks().length, 0);
+  assert.equal(ctx.importDB(exportedJson), true);
+  assert.deepEqual(ctx.getQuranBookmarks().map((b) => `${b.surah}:${b.ayah}@p${b.page}`), ['2:255@p42', '18:10@p294']);
+
+  // Deleting an exact Ayah bookmark removes only that Ayah
+  assert.equal(ctx.deleteQuranBookmark(2, 255, 42), true);
+  assert.deepEqual(ctx.getQuranBookmarks().map((b) => `${b.surah}:${b.ayah}`), ['18:10']);
+
+  // Verify DOM tagging, 450ms/8px long-tap guard, and Bookmarks tab wiring in quran.html & js/quran.js
+  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
+  const quranHtml = fs.readFileSync(path.join(ROOT, 'quran.html'), 'utf8');
+  assert.ok(quranJs.includes('class="ayah-unit ayah-span'), 'quran.js must wrap whole Ayat in .ayah-unit');
+  assert.ok(quranJs.includes('data-page="${pageNum}"'), 'quran.js must tag data-page on .ayah-unit');
+  assert.ok(quranJs.includes('LONG_TAP_MS   = 450') && quranJs.includes('LONG_TAP_SLOP = 8'));
+  assert.ok(quranHtml.includes('data-jump-tab="bookmarks"') && quranHtml.includes('id="jumpBookmarksList"'));
+});

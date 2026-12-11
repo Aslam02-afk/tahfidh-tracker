@@ -1738,6 +1738,24 @@ html.dark .tt-toast-warn {
   border-color: rgba(252, 211, 77, 0.3);
 }
 
+.tt-toast-action {
+  border: 1px solid rgba(183, 144, 46, 0.55);
+  background: rgba(183, 144, 46, 0.16);
+  color: inherit;
+  border-radius: 9px;
+  padding: 3px 10px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 140ms ease, transform 120ms ease;
+}
+
+.tt-toast-action:active {
+  transform: scale(0.95);
+}
+
 @keyframes ttToastIn {
   from { opacity: 0; transform: translateY(10px) scale(0.98); }
   to   { opacity: 1; transform: translateY(0) scale(1); }

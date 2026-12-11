@@ -79,11 +79,13 @@ const DB_MIGRATIONS = {
       return next;
     });
     const records = (Array.isArray(data.records) ? data.records : []).map(r => Object.assign({}, r));
+    const quranBookmarks = Array.isArray(data.quranBookmarks) ? data.quranBookmarks.map(b => Object.assign({}, b)) : [];
     return Object.assign({}, data, {
       schemaVersion: 2,
       halaqah,
       students,
-      records
+      records,
+      quranBookmarks
     });
   }
 };
@@ -91,10 +93,11 @@ const DB_MIGRATIONS = {
 function migrateDb(rawData, targetVersion) {
   const target = Number.isInteger(targetVersion) && targetVersion >= 1 ? targetVersion : CURRENT_SCHEMA_VERSION;
   if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
-    return { schemaVersion: target, halaqah: [], students: [], records: [] };
+    return { schemaVersion: target, halaqah: [], students: [], records: [], quranBookmarks: [] };
   }
 
   let current = Object.assign({}, rawData);
+  if (!Array.isArray(current.quranBookmarks)) current.quranBookmarks = [];
   const startVer = (Number.isInteger(current.schemaVersion) && current.schemaVersion >= 0)
     ? current.schemaVersion
     : 0;
@@ -120,6 +123,7 @@ function _stripPhotosForCompactBackup(data) {
     halaqah: data.halaqah.map(h => h && h.teacherPhoto ? Object.assign({}, h, { teacherPhoto: '' }) : h),
     students: data.students.map(s => s && s.studentPhoto ? Object.assign({}, s, { studentPhoto: '' }) : s),
     records: data.records,
+    quranBookmarks: Array.isArray(data.quranBookmarks) ? data.quranBookmarks : []
   };
 }
 
@@ -131,7 +135,7 @@ function dbLoad() {
     const parsed = JSON.parse(raw);
     if (!_isValidDbShape(parsed)) return _tryEmergencyRestore();
     // Sanity check — if parsed is empty but backup has data, restore
-    const isEmpty = !parsed.halaqah.length && !parsed.students.length && !parsed.records.length;
+    const isEmpty = !parsed.halaqah.length && !parsed.students.length && !parsed.records.length && !(Array.isArray(parsed.quranBookmarks) && parsed.quranBookmarks.length);
     if (isEmpty) return _tryEmergencyRestore();
     const needsMigration = !Number.isInteger(parsed.schemaVersion) || parsed.schemaVersion < CURRENT_SCHEMA_VERSION;
     const migrated = needsMigration ? migrateDb(parsed) : parsed;
@@ -1166,6 +1170,112 @@ function toLocaleDigits(val, isAr) {
   return s.replace(/\d/g, d => map[Number(d)]);
 }
 
+// ===== Quran Ayah Bookmarks (Persisted in DB & JSON Backups) =====
+const LEGACY_QURAN_BK_KEY = 'quranBookmarks';
+
+function _normalizeQuranBookmark(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const page = parseInt(raw.page, 10);
+  const surah = parseInt(raw.surah != null ? raw.surah : raw.surahNum, 10) || 1;
+  const ayah = parseInt(raw.ayah, 10);
+  if (!Number.isFinite(page) || page < 1 || page > 604) return null;
+  const safeAyah = Number.isFinite(ayah) && ayah >= 1 ? ayah : 0;
+  return {
+    surah: Math.max(1, Math.min(114, surah)),
+    ayah: safeAyah,
+    page: page,
+    surahNameAr: String(raw.surahNameAr || raw.surah || '').trim(),
+    surahNameEn: String(raw.surahNameEn || raw.surahEn || '').trim(),
+    previewText: String(raw.previewText || '').trim().slice(0, 120),
+    createdAt: String(raw.createdAt || raw.time || new Date().toISOString())
+  };
+}
+
+function getQuranBookmarks() {
+  const data = dbLoad();
+  let list = Array.isArray(data.quranBookmarks) ? data.quranBookmarks : [];
+
+  // One-time non-destructive migration from legacy localStorage('quranBookmarks') if db has none
+  if (!list.length) {
+    try {
+      const legacyRaw = localStorage.getItem(LEGACY_QURAN_BK_KEY);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        if (Array.isArray(parsed) && parsed.length) {
+          const migrated = parsed.map(_normalizeQuranBookmark).filter(Boolean);
+          if (migrated.length) {
+            data.quranBookmarks = migrated;
+            dbSave(data);
+            list = migrated;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  return list.map(_normalizeQuranBookmark).filter(Boolean);
+}
+
+function upsertQuranBookmark(bmInput) {
+  const clean = _normalizeQuranBookmark(bmInput);
+  if (!clean) return { ok: false, bookmark: null, replaced: null };
+
+  const data = dbLoad();
+  const list = Array.isArray(data.quranBookmarks)
+    ? data.quranBookmarks.map(_normalizeQuranBookmark).filter(Boolean)
+    : [];
+
+  const prevSnapshot = list.map(b => Object.assign({}, b));
+  const matchIdx = list.findIndex(b =>
+    clean.ayah > 0
+      ? (b.surah === clean.surah && b.ayah === clean.ayah)
+      : (b.ayah === 0 && b.page === clean.page)
+  );
+
+  let replaced = null;
+  if (matchIdx >= 0) {
+    replaced = Object.assign({}, list[matchIdx]);
+    list.splice(matchIdx, 1);
+  }
+  list.unshift(clean);
+  data.quranBookmarks = list;
+
+  const saved = dbSave(data);
+  return { ok: Boolean(saved), bookmark: saved ? clean : null, replaced, prevSnapshot };
+}
+
+function deleteQuranBookmark(surah, ayah, page) {
+  const data = dbLoad();
+  const list = Array.isArray(data.quranBookmarks)
+    ? data.quranBookmarks.map(_normalizeQuranBookmark).filter(Boolean)
+    : [];
+
+  const targetSurah = parseInt(surah, 10) || 0;
+  const targetAyah  = parseInt(ayah, 10) || 0;
+  const targetPage  = parseInt(page, 10) || 0;
+  const beforeLen   = list.length;
+
+  const next = list.filter(b => {
+    if (targetAyah > 0 && targetSurah > 0) {
+      return !(b.surah === targetSurah && b.ayah === targetAyah);
+    }
+    if (targetPage > 0) {
+      return !(b.page === targetPage && b.ayah === 0);
+    }
+    return true;
+  });
+
+  if (next.length === beforeLen) return false;
+  data.quranBookmarks = next;
+  return dbSave(data);
+}
+
+function setQuranBookmarks(list) {
+  const data = dbLoad();
+  data.quranBookmarks = Array.isArray(list) ? list.map(_normalizeQuranBookmark).filter(Boolean) : [];
+  return dbSave(data);
+}
+
 // ===== Backup / Restore =====
 async function exportDB() {
   const data = dbLoad();
@@ -1190,6 +1300,7 @@ function importDB(jsonText) {
       halaqah: parsed.halaqah,
       students: parsed.students,
       records: parsed.records,
+      quranBookmarks: Array.isArray(parsed.quranBookmarks) ? parsed.quranBookmarks : []
     });
     const saved = dbSave(clean);
     if (saved && typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && typeof TahfidhPhotoStore.migrateInlinePhotosFromDb === 'function') {

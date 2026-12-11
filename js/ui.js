@@ -815,6 +815,7 @@ function surahSearchInput(id, selected) {
       toast.appendChild(iconWrap);
     }
     const textSpan = document.createElement('span');
+    textSpan.style.flex = '1';
     textSpan.textContent = cleanText;
     toast.appendChild(textSpan);
 
@@ -827,6 +828,19 @@ function surahSearchInput(id, selected) {
         if (toast.parentNode) toast.parentNode.removeChild(toast);
       }, 220);
     };
+
+    if (opts.actionLabel && typeof opts.onAction === 'function') {
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = 'tt-toast-action';
+      actionBtn.textContent = String(opts.actionLabel);
+      actionBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        try { opts.onAction(); } catch (_) {}
+        dismiss();
+      });
+      toast.appendChild(actionBtn);
+    }
 
     toast.addEventListener('click', dismiss);
 

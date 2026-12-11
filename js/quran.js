@@ -425,8 +425,10 @@ function buildPageHtml(pageNum) {
   }
 
   const langKey = _isEn() ? 'en' : 'ar';
-  const bookmarked = isBookmarked(pageNum);
-  const cacheKey = `${pageNum}|${langKey}|${bookmarked ? 1 : 0}`;
+  const pageBkSig = getPageBookmarksSignature(pageNum);
+  const bookmarked = pageBkSig.length > 0;
+  const bookmarkedAyahSet = getBookmarkedAyahSetForPage(pageNum);
+  const cacheKey = `${pageNum}|${langKey}|${pageBkSig}`;
   const cachedHtml = pageHtmlCache.get(cacheKey);
   if (cachedHtml) return cachedHtml;
 
@@ -502,7 +504,8 @@ function buildPageHtml(pageNum) {
     blockLastSurah = surahNum;
     blockLastAyah = ayahNum;
 
-    // Lock the final word of each Ayah together with its Ayah end-symbol so markers never orphan
+    // Lock the final word of each Ayah together with its Ayah end-symbol so markers never orphan,
+    // while keeping the whole Ayah intact inside one .ayah-unit so HafsSmart ligatures stay 100% preserved.
     let formattedText = text
       .trim()
       .replace(/(\S+)[\s\u200F]*([\uE95A-\uEA77]+)/g, '<span class="ayah-end-lock">$1<span class="ayah-marker">\u200F$2</span></span>');
@@ -510,7 +513,12 @@ function buildPageHtml(pageNum) {
       formattedText = formattedText.replace(/[\s\u200F]*([\uE95A-\uEA77]+)/g, '<span class="ayah-marker">\u200F$1</span>');
     }
 
-    lineBuffer += `<span class="ayah-span" data-surah="${surahNum}" data-ayah="${ayahNum}">${formattedText}</span> `;
+    const isAyahBk = bookmarkedAyahSet.has(`${surahNum}:${ayahNum}`);
+    const bkRibbon = isAyahBk
+      ? `<span class="ayah-bk-ribbon" aria-hidden="true">${typeof ttIcon === 'function' ? ttIcon('bookmark-filled', { size: 12 }) : ''}</span>`
+      : '';
+
+    lineBuffer += `<span class="ayah-unit ayah-span${isAyahBk ? ' is-bookmarked' : ''}" data-surah="${surahNum}" data-ayah="${ayahNum}" data-page="${pageNum}">${formattedText}${bkRibbon}</span> `;
   }
 
   flushBlock(false);
@@ -538,7 +546,7 @@ function _renderPane(paneEl, pageNum, force) {
     paneEl.dataset.renderedPage = '';
     return;
   }
-  const key = `${pageNum}|${_isEn() ? 'en' : 'ar'}|${isBookmarked(pageNum) ? 1 : 0}`;
+  const key = `${pageNum}|${_isEn() ? 'en' : 'ar'}|${getPageBookmarksSignature(pageNum)}`;
   if (!force && paneEl.dataset.renderedKey === key && paneEl.firstElementChild) {
     return;
   }
@@ -1234,6 +1242,7 @@ function openJumpModal(tabName) {
   buildSurahList(SURAH_META);
   buildJuzGrid();
   buildQuickPageChips();
+  renderBkList();
 
   const modal = document.getElementById('surahModal');
   if (modal) modal.classList.add('show');
@@ -1280,6 +1289,11 @@ function switchJumpTab(tab) {
   document.getElementById('jumpPaneSurah')?.classList.toggle('active', tab === 'surah');
   document.getElementById('jumpPaneJuz')?.classList.toggle('active', tab === 'juz');
   document.getElementById('jumpPanePage')?.classList.toggle('active', tab === 'page');
+  document.getElementById('jumpPaneBookmarks')?.classList.toggle('active', tab === 'bookmarks');
+
+  if (tab === 'bookmarks') {
+    renderBkList();
+  }
 
   if (tab === 'page') {
     const gotoEl = document.getElementById('gotoInput');
@@ -1473,25 +1487,29 @@ function runUnifiedQuranSearch(rawQuery) {
   container.scrollTop = 0;
 }
 
+function pulseAyahElement(surahNum, ayahNum, pulseClass) {
+  const cls = pulseClass || 'search-highlight';
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      const target = document.querySelector(`#mushafPage .ayah-unit[data-surah="${surahNum}"][data-ayah="${ayahNum}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.remove(cls);
+      void target.offsetWidth;
+      target.classList.add(cls);
+      clearTimeout(target._hlTimer);
+      target._hlTimer = setTimeout(() => {
+        target.classList.remove(cls);
+      }, cls === 'bookmark-pulse' ? 1900 : 2600);
+    }, 120);
+  });
+}
+
 function jumpToAyah(page, surahNum, ayahNum) {
   closeSurahModal();
   setQuranOverlays(false);
   goPage(page, 'fade');
-
-  requestAnimationFrame(() => {
-    setTimeout(() => {
-      const target = document.querySelector(`.ayah-span[data-surah="${surahNum}"][data-ayah="${ayahNum}"]`);
-      if (!target) return;
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      target.classList.remove('search-highlight');
-      void target.offsetWidth;
-      target.classList.add('search-highlight');
-      clearTimeout(target._hlTimer);
-      target._hlTimer = setTimeout(() => {
-        target.classList.remove('search-highlight');
-      }, 2600);
-    }, 120);
-  });
+  pulseAyahElement(surahNum, ayahNum, 'search-highlight');
 }
 
 // ── Sheet Drag Gesture & Keyboard Auto-Dismiss on Scroll ──────────────────
@@ -2114,8 +2132,10 @@ function _isInsideQuranControls(el) {
     el.addEventListener('touchend', e => e.stopPropagation(), { passive: true });
   });
 
-  const TAP_SLOP    = 10; // px — max movement for a deliberate tap
-  const SWIPE_MIN_X = 56; // px — horizontal threshold to turn page
+  const TAP_SLOP      = 10;  // px — max movement for a deliberate tap
+  const LONG_TAP_SLOP = 8;   // px — cancel Ayah long-tap if finger moves more than 8px
+  const LONG_TAP_MS   = 450; // ms — stationary hold duration to bookmark Ayah
+  const SWIPE_MIN_X   = 56;  // px — horizontal threshold to turn page
 
   let startX = 0;
   let startY = 0;
@@ -2128,6 +2148,44 @@ function _isInsideQuranControls(el) {
   let lastTouchEndAt = 0;
   let dragRafId = null;
   let pendingDragX = 0;
+
+  let longTapTimer = null;
+  let longTapTarget = null;
+  let longTapTriggered = false;
+
+  function cancelAyahLongTap() {
+    if (longTapTimer !== null) {
+      clearTimeout(longTapTimer);
+      longTapTimer = null;
+    }
+    longTapTarget = null;
+  }
+
+  function armAyahLongTap(targetEl) {
+    cancelAyahLongTap();
+    longTapTriggered = false;
+    const ayahEl = targetEl && targetEl.closest ? targetEl.closest('#mushafPage .ayah-unit[data-ayah]') : null;
+    if (!ayahEl) return;
+    longTapTarget = ayahEl;
+    longTapTimer = setTimeout(() => {
+      longTapTimer = null;
+      const el = longTapTarget;
+      longTapTarget = null;
+      if (!el) return;
+      longTapTriggered = true;
+      trackingTouch = false;
+      gestureLock = null;
+      lastTouchEndAt = Date.now();
+      bookmarkAyahElement(el);
+    }, LONG_TAP_MS);
+  }
+
+  // Suppress native browser long-press context menu on Ayah elements
+  scrollArea.addEventListener('contextmenu', e => {
+    if (e.target && e.target.closest && e.target.closest('.ayah-unit')) {
+      e.preventDefault();
+    }
+  });
 
   function applyDragFrame() {
     dragRafId = null;
@@ -2149,6 +2207,7 @@ function _isInsideQuranControls(el) {
   scrollArea.addEventListener('touchstart', e => {
     if (_trackAnimating || _isOverlayOrInputActive(e.target) || _isInsideQuranControls(e.target) || e.touches.length !== 1) {
       trackingTouch = false;
+      cancelAyahLongTap();
       return;
     }
     const vp = document.getElementById('mushafViewport');
@@ -2161,14 +2220,20 @@ function _isInsideQuranControls(el) {
     startY        = e.touches[0].clientY;
     startTime     = performance.now();
     startScrollY  = window.pageYOffset || document.documentElement.scrollTop || 0;
+    armAyahLongTap(e.target);
   }, { passive: true });
 
   scrollArea.addEventListener('touchmove', e => {
-    if (!trackingTouch || !e.touches.length) return;
+    if (!e.touches.length) return;
     const dx = e.touches[0].clientX - startX;
     const dy = e.touches[0].clientY - startY;
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
+
+    if (Math.hypot(dx, dy) > LONG_TAP_SLOP) {
+      cancelAyahLongTap();
+    }
+    if (!trackingTouch) return;
 
     if (absX >= TAP_SLOP || absY >= TAP_SLOP) {
       movedOverTap = true;
@@ -2195,6 +2260,12 @@ function _isInsideQuranControls(el) {
   }, { passive: true });
 
   scrollArea.addEventListener('touchend', e => {
+    cancelAyahLongTap();
+    if (longTapTriggered) {
+      longTapTriggered = false;
+      lastTouchEndAt = Date.now();
+      return;
+    }
     if (!trackingTouch || !e.changedTouches.length) return;
     trackingTouch  = false;
     lastTouchEndAt = Date.now();
@@ -2236,6 +2307,8 @@ function _isInsideQuranControls(el) {
   }, { passive: true });
 
   scrollArea.addEventListener('touchcancel', () => {
+    cancelAyahLongTap();
+    longTapTriggered = false;
     trackingTouch = false;
     gestureLock   = null;
     if (dragRafId !== null) {
@@ -2245,13 +2318,36 @@ function _isInsideQuranControls(el) {
     snapTrackBackToCenter();
   }, { passive: true });
 
-  // Desktop / mouse / non-touch pointer click handler (ignores synthetic click right after touch)
+  // Desktop / mouse / non-touch pointer click & long-press handler (ignores synthetic click right after touch)
   let mouseDownX = 0;
   let mouseDownY = 0;
+  let mouseLongPressActive = false;
   scrollArea.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    if (Date.now() - lastTouchEndAt < 450) return;
+    if (_isOverlayOrInputActive(e.target) || _isInsideQuranControls(e.target)) return;
     mouseDownX = e.clientX;
     mouseDownY = e.clientY;
+    mouseLongPressActive = true;
+    armAyahLongTap(e.target);
   });
+
+  window.addEventListener('mousemove', e => {
+    if (!mouseLongPressActive) return;
+    if (Math.hypot(e.clientX - mouseDownX, e.clientY - mouseDownY) > LONG_TAP_SLOP) {
+      cancelAyahLongTap();
+    }
+  }, { passive: true });
+
+  window.addEventListener('mouseup', () => {
+    if (!mouseLongPressActive) return;
+    mouseLongPressActive = false;
+    cancelAyahLongTap();
+    if (longTapTriggered) {
+      longTapTriggered = false;
+      lastTouchEndAt = Date.now();
+    }
+  }, { passive: true });
 
   scrollArea.addEventListener('click', e => {
     if (Date.now() - lastTouchEndAt < 450) return;
@@ -2397,45 +2493,169 @@ window.onQuranTabInactive = function() {
   releaseQuranWakeLock();
 };
 
-// ── Bookmarks ─────────────────────────────────────────────────────────────
+// ── Ayah-Level & Page Bookmarks (Persisted in DB & JSON Backups) ─────────
 function loadBookmarks() {
+  if (typeof getQuranBookmarks === 'function') {
+    return getQuranBookmarks();
+  }
   try { return JSON.parse(localStorage.getItem(BK_KEY) || '[]'); }
   catch { return []; }
 }
 
 function saveBookmarks(bks) {
-  localStorage.setItem(BK_KEY, JSON.stringify(bks));
+  if (typeof setQuranBookmarks === 'function') {
+    setQuranBookmarks(bks);
+  }
+  try { localStorage.setItem(BK_KEY, JSON.stringify(bks)); } catch (_) {}
+}
+
+function getBookmarkedAyahSetForPage(pageNum) {
+  const set = new Set();
+  const pg = Number(pageNum);
+  loadBookmarks().forEach(b => {
+    if (Number(b.page) === pg && Number(b.ayah) > 0 && Number(b.surah) > 0) {
+      set.add(`${Number(b.surah)}:${Number(b.ayah)}`);
+    }
+  });
+  return set;
+}
+
+function getPageBookmarksSignature(pageNum) {
+  const pg = Number(pageNum);
+  const items = loadBookmarks()
+    .filter(b => Number(b.page) === pg)
+    .map(b => `${Number(b.surah) || 0}:${Number(b.ayah) || 0}`)
+    .sort();
+  return items.join(',');
 }
 
 function isBookmarked(page) {
   return loadBookmarks().some(b => Number(b.page) === Number(page));
 }
 
+function _invalidatePageBookmarkCache(pageNum) {
+  const prefix = `${Number(pageNum)}|`;
+  Array.from(pageHtmlCache.keys()).forEach(k => {
+    if (k.startsWith(prefix)) pageHtmlCache.delete(k);
+  });
+}
+
+function _cleanAyahPreviewText(rawText) {
+  return String(rawText || '')
+    .replace(/[\uE95A-\uEA77\u200F]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 72);
+}
+
+function bookmarkAyahElement(ayahEl) {
+  if (!ayahEl) return;
+  const surah = parseInt(ayahEl.dataset.surah, 10);
+  const ayah  = parseInt(ayahEl.dataset.ayah, 10);
+  const page  = parseInt(ayahEl.dataset.page || currentPage, 10) || currentPage;
+  if (!surah || !ayah) return;
+
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try { navigator.vibrate(30); } catch (_) {}
+  }
+
+  const meta = getSurahMeta(surah);
+  const pageVerses = (pagesByNumber && pagesByNumber.get(page)) || (quranData && quranData[page]) || [];
+  const verseObj = pageVerses.find(v => Number(v[FIELDS.surahField]) === surah && Number(v[FIELDS.ayahField]) === ayah);
+  const surahNameAr = (verseObj && verseObj[FIELDS.surahArField]) || (meta ? meta[1] : '');
+  const surahNameEn = (verseObj && verseObj[FIELDS.surahEnField]) || (meta ? meta[5] : '');
+  const previewText = _cleanAyahPreviewText(verseObj ? verseObj[FIELDS.textField] : ayahEl.textContent);
+
+  const entry = {
+    surah,
+    ayah,
+    page,
+    surahNameAr,
+    surahNameEn,
+    previewText,
+    createdAt: new Date().toISOString()
+  };
+
+  let prevSnapshot = loadBookmarks().map(b => Object.assign({}, b));
+  if (typeof upsertQuranBookmark === 'function') {
+    const res = upsertQuranBookmark(entry);
+    if (!res || !res.ok) return;
+    if (Array.isArray(res.prevSnapshot)) prevSnapshot = res.prevSnapshot;
+  } else {
+    const bks = loadBookmarks().filter(b => !(Number(b.surah) === surah && Number(b.ayah) === ayah));
+    bks.unshift(entry);
+    saveBookmarks(bks);
+  }
+
+  _invalidatePageBookmarkCache(page);
+  updateBookmarkBtn();
+  renderBkList();
+  renderPage(currentPage, null, { force: true });
+  pulseAyahElement(surah, ayah, 'bookmark-pulse');
+
+  const en = _isEn();
+  const msg = en
+    ? `Bookmark saved: Surah ${surahNameEn || surah} — Ayah ${ayah} (Page ${page})`
+    : `تم حفظ العلامة: سورة ${surahNameAr || surah} — آية ${ayah} (صفحة ${page})`;
+
+  if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
+    window.showToast(msg, 'ok', 4500, {
+      replaceKey: 'quran-bookmark',
+      icon: 'bookmark-filled',
+      actionLabel: en ? 'Undo' : 'تراجع',
+      onAction: function () {
+        saveBookmarks(prevSnapshot);
+        _invalidatePageBookmarkCache(page);
+        updateBookmarkBtn();
+        renderBkList();
+        renderPage(currentPage, null, { force: true });
+        window.showToast(en ? 'Bookmark undone' : 'تم التراجع عن العلامة', 'info', 2200, { replaceKey: 'quran-bookmark' });
+      }
+    });
+  } else {
+    _showQuranToast(msg);
+  }
+}
+
 function toggleBookmark() {
   if (!quranData) return;
   const bks = loadBookmarks();
-  const idx = bks.findIndex(b => Number(b.page) === Number(currentPage));
   const en  = _isEn();
-  if (idx >= 0) {
-    bks.splice(idx, 1);
-    saveBookmarks(bks);
+  const pageVerses = (pagesByNumber && pagesByNumber.get(currentPage)) || quranData[currentPage] || [];
+  const firstVerse = pageVerses[0];
+  const surahNum   = firstVerse ? Number(firstVerse[FIELDS.surahField]) : 1;
+  const ayahNum    = firstVerse ? Number(firstVerse[FIELDS.ayahField]) : 1;
+  const meta       = getSurahMeta(surahNum);
+
+  const existing = bks.find(b => Number(b.page) === Number(currentPage));
+  if (existing) {
+    if (typeof deleteQuranBookmark === 'function') {
+      deleteQuranBookmark(existing.surah, existing.ayah, existing.page);
+    } else {
+      saveBookmarks(bks.filter(b => Number(b.page) !== Number(currentPage)));
+    }
     _showQuranToast(en ? 'Bookmark removed' : 'تم حذف الإشارة المرجعية');
   } else {
-    const firstVerse = quranData[currentPage]?.[0];
-    const surahNum   = firstVerse ? firstVerse[FIELDS.surahField] : 1;
-    const meta       = getSurahMeta(surahNum);
-    bks.unshift({
+    const entry = {
+      surah: surahNum,
+      ayah: ayahNum,
       page: currentPage,
-      surahNum: surahNum,
-      surah: meta ? meta[1] : '',
-      surahEn: meta ? meta[5] : '',
-      time: new Date().toLocaleString(en ? 'en-US' : 'ar-SA')
-    });
-    saveBookmarks(bks);
-    _showQuranToast(en ? 'Page bookmarked' : 'تمت إضافة الإشارة المرجعية');
+      surahNameAr: (firstVerse && firstVerse[FIELDS.surahArField]) || (meta ? meta[1] : ''),
+      surahNameEn: (firstVerse && firstVerse[FIELDS.surahEnField]) || (meta ? meta[5] : ''),
+      previewText: _cleanAyahPreviewText(firstVerse ? firstVerse[FIELDS.textField] : ''),
+      createdAt: new Date().toISOString()
+    };
+    if (typeof upsertQuranBookmark === 'function') {
+      upsertQuranBookmark(entry);
+    } else {
+      bks.unshift(entry);
+      saveBookmarks(bks);
+    }
+    _showQuranToast(en ? 'Bookmark saved' : 'تمت إضافة الإشارة المرجعية');
   }
+  _invalidatePageBookmarkCache(currentPage);
   updateBookmarkBtn();
-  // Refresh subtle bookmark indicator dot in minimal page header
+  renderBkList();
   renderPage(currentPage, null, { force: true });
 }
 
@@ -2446,8 +2666,7 @@ function updateBookmarkBtn() {
 }
 
 function openBkModal() {
-  renderBkList();
-  document.getElementById('bkModal')?.classList.add('show');
+  openJumpModal('bookmarks');
 }
 
 function closeBkModal() {
@@ -2455,45 +2674,74 @@ function closeBkModal() {
 }
 
 function renderBkList() {
-  const bks  = loadBookmarks();
-  const list = document.getElementById('bkList');
-  if (!list) return;
+  const bks = loadBookmarks();
+  const targets = [
+    document.getElementById('jumpBookmarksList'),
+    document.getElementById('bkList')
+  ].filter(Boolean);
+  if (!targets.length) return;
+
   const en = _isEn();
-  if (!bks.length) {
-    list.innerHTML = `<div class="bk-empty">${escapeHtml(en ? 'No bookmarks yet' : 'لا توجد إشارات مرجعية بعد')}</div>`;
-    return;
-  }
-  list.innerHTML = bks.map((b, i) => {
-    const pg = Number(b.page) || 1;
-    const meta = b.surahNum ? getSurahMeta(b.surahNum) : null;
-    const label = en
-      ? `Surah ${b.surahEn || meta?.[5] || b.surah || '—'}`
-      : `سورة ${b.surah || meta?.[1] || '—'}`;
-    return `
-      <div class="bk-item" onclick="goFromBookmark(${pg})">
-        <div class="bk-pg">${pg}</div>
-        <div class="bk-info">
-          <div class="bk-name">${escapeHtml(label)}</div>
-          <div class="bk-time">${escapeHtml(b.time || '')}</div>
-        </div>
-        <button type="button" class="bk-del" onclick="event.stopPropagation(); deleteBookmark(${i})" aria-label="Delete">${typeof ttIcon === 'function' ? ttIcon('x', { size: 15 }) : '&times;'}</button>
-      </div>`;
-  }).join('');
+  const emptyHtml = `<div class="bk-empty">${escapeHtml(en ? 'No bookmarks yet — long-press any Ayah to bookmark it.' : 'لا توجد علامات مرجعية بعد — اضغط مطولاً على أي آية لحفظها.')}</div>`;
+
+  const listHtml = !bks.length
+    ? emptyHtml
+    : bks.map(b => {
+        const pg = Number(b.page) || 1;
+        const sNo = Number(b.surah || b.surahNum) || 1;
+        const aNo = Number(b.ayah) || 0;
+        const meta = getSurahMeta(sNo);
+        const sAr = b.surahNameAr || b.surah || (meta ? meta[1] : '');
+        const sEn = b.surahNameEn || b.surahEn || (meta ? meta[5] : '');
+        const titleTxt = en
+          ? `Surah ${sEn || sNo}${aNo > 0 ? ' — Ayah ' + aNo : ''}`
+          : `سورة ${sAr || sNo}${aNo > 0 ? ' — آية ' + aNo : ''}`;
+        const metaTxt = en ? `Page ${pg}` : `صفحة ${pg}`;
+        const previewHtml = b.previewText
+          ? `<div class="bk-preview" dir="rtl" lang="ar">${escapeHtml(b.previewText)}</div>`
+          : '';
+        const trashSvg = typeof ttIcon === 'function' ? ttIcon('trash', { size: 15 }) : '&times;';
+
+        return `
+          <div class="bk-item" onclick="goFromBookmark(${pg}, ${sNo}, ${aNo})">
+            <div class="bk-pg">${pg}</div>
+            <div class="bk-info">
+              <div class="bk-name">${escapeHtml(titleTxt)}</div>
+              ${previewHtml}
+              <div class="bk-time">${escapeHtml(metaTxt)}</div>
+            </div>
+            <button type="button" class="bk-del" onclick="event.stopPropagation(); deleteBookmark(${sNo}, ${aNo}, ${pg})" aria-label="${escapeHtml(en ? 'Delete bookmark' : 'حذف العلامة')}">${trashSvg}</button>
+          </div>`;
+      }).join('');
+
+  targets.forEach(el => { el.innerHTML = listHtml; });
 }
 
-function deleteBookmark(idx) {
-  const bks = loadBookmarks();
-  bks.splice(idx, 1);
-  saveBookmarks(bks);
+function deleteBookmark(surah, ayah, page) {
+  if (typeof deleteQuranBookmark === 'function') {
+    deleteQuranBookmark(surah, ayah, page);
+  } else {
+    const bks = loadBookmarks().filter(b =>
+      ayah > 0
+        ? !(Number(b.surah) === Number(surah) && Number(b.ayah) === Number(ayah))
+        : Number(b.page) !== Number(page)
+    );
+    saveBookmarks(bks);
+  }
+  _invalidatePageBookmarkCache(page || currentPage);
   renderBkList();
   updateBookmarkBtn();
   if (quranData) renderPage(currentPage, null, { force: true });
 }
 
-function goFromBookmark(page) {
+function goFromBookmark(page, surah, ayah) {
+  closeSurahModal();
   closeBkModal();
   setQuranOverlays(false);
   goPage(page, 'fade');
+  if (Number(surah) > 0 && Number(ayah) > 0) {
+    pulseAyahElement(Number(surah), Number(ayah), 'bookmark-pulse');
+  }
 }
 
 function saveLastRead(page) {

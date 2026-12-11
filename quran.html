@@ -58,7 +58,7 @@
           <img src="icons/menu icon.svg" alt="">
           <span data-i18n="quranIndex">الفهرس (سورة / جزء / صفحة)</span>
         </button>
-        <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); openBkModal();">
+        <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); openJumpModal('bookmarks');">
           <img src="icons/bookmark icon.svg" alt="">
           <span data-i18n="quranBookmarks">الإشارات المرجعية</span>
         </button>
@@ -238,6 +238,7 @@
             <button type="button" class="quran-jump-tab active" data-jump-tab="surah" onclick="switchJumpTab('surah')" data-i18n="quranTabSurah">السورة</button>
             <button type="button" class="quran-jump-tab" data-jump-tab="juz" onclick="switchJumpTab('juz')" data-i18n="quranTabJuz">الجزء</button>
             <button type="button" class="quran-jump-tab" data-jump-tab="page" onclick="switchJumpTab('page')" data-i18n="quranTabPage">الصفحة</button>
+            <button type="button" class="quran-jump-tab" data-jump-tab="bookmarks" onclick="switchJumpTab('bookmarks')" data-i18n="quranTabBookmarks">العلامات</button>
           </div>
 
           <!-- Unified Surah + Ayah Search pane -->
@@ -270,6 +271,15 @@
               </div>
               <div class="quran-quick-pages" id="quranQuickPages"></div>
             </div>
+          </div>
+
+          <!-- Bookmarks pane -->
+          <div class="quran-jump-pane" id="jumpPaneBookmarks">
+            <div class="quran-bk-drawer-hint">
+              <span data-tt-icon="bookmark" data-tt-size="14"></span>
+              <span data-i18n="quranLongTapHint">اضغط مطولاً على أي آية لحفظ علامة مرجعية</span>
+            </div>
+            <div class="surah-modal-list" id="jumpBookmarksList"></div>
           </div>
         </div>
       </div>
