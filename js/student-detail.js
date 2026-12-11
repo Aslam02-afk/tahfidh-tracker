@@ -330,13 +330,28 @@
         let sessionBadge = '';
         let body = '';
 
-        if (!isAway && r.sessionType === 'exam' && r.examSummary) {
-          const ex = Object.assign({ _examId: r.examId }, r.examSummary);
+        if (!isAway && r.sessionType === 'exam' && (r.examSummary || r.examMode === 'topic')) {
+          const ex = Object.assign(
+            {
+              _examId: r.examId,
+              examMode: r.examMode,
+              topics: r.topics,
+              percentage: r.percentage,
+              gradeAr: r.grade && r.grade.ar,
+              gradeEn: r.grade && r.grade.en,
+              gradeLetter: r.grade && r.grade.letter
+            },
+            r.examSummary || {}
+          );
           const g = getGradeStyle(ex);
           const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
+          const isTopic = ex.examMode === 'topic' || ex.scopeMode === 'topic';
+          const topicDisplay = isTopic
+            ? (ex.topics || ex.scopeLabel || (isAr ? 'اختبار موضوعي' : 'Topic Exam'))
+            : getExamScopeText(ex, isAr, allExams);
           sessionBadge = `<span class="session-badge-exam">${iconSvg('trophy', { size: 13 })} ${escapeHtml(isAr ? 'اختبار' : 'Exam')}</span>`;
           body += `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <b>${escapeHtml(getExamScopeText(ex, isAr, allExams))}</b>
+            <div>${isTopic ? `<span style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('examinedTopicsLabel'))}:</span> ` : ''}<b>${escapeHtml(topicDisplay)}</b></div>
             <span class="exam-grade-pill" style="background:${g.bg}; color:${g.color};">${escapeHtml(ex.percentage)}% · ${escapeHtml(gTxt)}</span>
           </div>`;
         } else if (!isAway && r.sessionType === 'dars' && r.dars) {
@@ -400,11 +415,15 @@
         const dateStr = new Date(ex.date + 'T00:00:00').toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric', calendar: 'gregory' });
         const hijriStr = typeof formatHijriDate === 'function' ? formatHijriDate(ex.date, { lang: isAr ? 'ar' : 'en' }) : '';
         const safeExId = escapeHtml(ex.id);
-        const breakdown = ex.mode === 'manual'
-          ? `<span class="exam-mini-chip">${escapeHtml(isAr ? 'تقييم مباشر' : 'Manual %')}</span>`
-          : `<span class="exam-mini-chip">${escapeHtml(isAr ? 'الحفظ' : 'Hifdh')}: ${escapeHtml(ex.hifdhScore)}/70</span>
-             <span class="exam-mini-chip">${escapeHtml(isAr ? 'التجويد' : 'Tajweed')}: ${escapeHtml(ex.tajweedScore)}/20</span>
-             <span class="exam-mini-chip">${escapeHtml(isAr ? 'الطلاقة' : 'Fluency')}: ${escapeHtml(ex.fluencyScore)}/10</span>`;
+        const isTopicExam = ex.examMode === 'topic' || ex.scopeMode === 'topic' || ex.mode === 'topic';
+        const breakdown = isTopicExam
+          ? `<span class="exam-mini-chip">${escapeHtml(t('examModeTopic'))}</span>`
+          : (ex.mode === 'manual'
+              ? `<span class="exam-mini-chip">${escapeHtml(isAr ? 'تقييم مباشر' : 'Manual %')}</span>`
+              : `<span class="exam-mini-chip">${escapeHtml(isAr ? 'الحفظ' : 'Hifdh')}: ${escapeHtml(ex.hifdhScore)}/70</span>
+                 <span class="exam-mini-chip">${escapeHtml(isAr ? 'التجويد' : 'Tajweed')}: ${escapeHtml(ex.tajweedScore)}/20</span>
+                 <span class="exam-mini-chip">${escapeHtml(isAr ? 'الطلاقة' : 'Fluency')}: ${escapeHtml(ex.fluencyScore)}/10</span>`);
+        const examNoteTxt = ex.note || ex.notes || '';
 
         examsHtml += `
           <section class="card" style="margin-bottom:8px;">
@@ -421,7 +440,7 @@
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; font-size:0.74rem; font-weight:800;">
               ${breakdown}
             </div>
-            ${ex.note ? `<div style="margin-top:8px; padding:8px 10px; border-radius:10px; background:var(--surface-subtle); font-size:0.82rem; color:var(--text-muted); display:flex; align-items:flex-start; gap:6px;">${iconSvg('note', { size: 14, style: 'margin-top:3px;' })}<span>${escapeHtml(ex.note)}</span></div>` : ''}
+            ${examNoteTxt ? `<div style="margin-top:8px; padding:8px 10px; border-radius:10px; background:var(--surface-subtle); font-size:0.82rem; color:var(--text-muted); display:flex; align-items:flex-start; gap:6px;">${iconSvg('note', { size: 14, style: 'margin-top:3px;' })}<span>${escapeHtml(examNoteTxt)}</span></div>` : ''}
             <div style="display:flex; gap:8px; margin-top:10px;">
               <button type="button" class="btn btn-secondary" style="flex:1; padding:0.4rem 0.6rem; font-size:0.8rem; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="edit-exam" data-exam-id="${safeExId}">
                 ${iconSvg('edit', { size: 14 })}<span>${escapeHtml(isAr ? 'تعديل' : 'Edit')}</span>

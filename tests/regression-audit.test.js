@@ -107,7 +107,7 @@ test('Corrupted localStorage recovers safely and deleteClass / deleteStudentExam
   assert.equal(afterDel.halaqah.length, 0);
   assert.equal(afterDel.students.length, 0);
   assert.equal(afterDel.records.length, 0);
-  assert.equal(ctx.getClassSessionDefault('cls_del', '2026-12-10'), 'tahfidh');
+  assert.equal(ctx.getClassSessionDefault('cls_del', '2026-12-10'), 'lecture');
 });
 
 test('Exam stepper caps prevent hidden overflow/underflow and end-of-Mushaf slicing never throws', () => {

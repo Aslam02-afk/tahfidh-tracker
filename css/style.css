@@ -3103,3 +3103,66 @@ html.dark .tt-backup-banner-ico {
   justify-content: center;
   gap: 6px;
 }
+
+/* -------- Quick Exam-Type Segmented Switcher Pill (Topic Exam | Quran Exam) -------- */
+.exam-mode-switcher {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  margin-bottom: 12px;
+}
+
+html.dark .exam-mode-switcher {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.exam-mode-pill-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.exam-mode-pill-btn.active {
+  background: var(--color-primary);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(12, 45, 84, 0.22);
+}
+
+html.dark .exam-mode-pill-btn.active {
+  background: var(--color-secondary);
+  color: #0C2D54;
+}
+
+.topic-exam-score-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(12, 45, 84, 0.04);
+  border: 1px solid rgba(183, 144, 46, 0.34);
+  margin-top: 8px;
+}
+
+html.dark .topic-exam-score-preview {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(183, 144, 46, 0.38);
+}

@@ -124,14 +124,17 @@
       lines.push(isAr ? '🏆 سجل الاختبارات:' : '🏆 Exam Record:');
       report.exams.forEach(ex => {
         const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
-        const breakdown = ex.mode === 'manual'
-          ? (isAr ? 'تقييم مباشر' : 'Manual')
-          : (isAr
-              ? ('حفظ ' + ex.hifdhScore + '/70 · تجويد ' + ex.tajweedScore + '/20 · طلاقة ' + ex.fluencyScore + '/10')
-              : ('Hifdh ' + ex.hifdhScore + '/70 · Tajweed ' + ex.tajweedScore + '/20 · Fluency ' + ex.fluencyScore + '/10'));
+        const isTopic = ex.examMode === 'topic' || ex.scopeMode === 'topic' || ex.mode === 'topic';
+        const breakdown = isTopic
+          ? (isAr ? 'اختبار موضوعي' : 'Topic Exam')
+          : (ex.mode === 'manual'
+              ? (isAr ? 'تقييم مباشر' : 'Manual')
+              : (isAr
+                  ? ('حفظ ' + ex.hifdhScore + '/70 · تجويد ' + ex.tajweedScore + '/20 · طلاقة ' + ex.fluencyScore + '/10')
+                  : ('Hifdh ' + ex.hifdhScore + '/70 · Tajweed ' + ex.tajweedScore + '/20 · Fluency ' + ex.fluencyScore + '/10')));
         lines.push('• [' + fmtDateShort(ex.date, isAr) + '] ' + getExamScopeText(ex, isAr) + ' — ' + ex.percentage + '% (' + gTxt + ')');
         lines.push('  ' + breakdown);
-        if (ex.note) lines.push('  📝 ' + ex.note);
+        if (ex.note || ex.notes) lines.push('  📝 ' + (ex.note || ex.notes));
       });
       if (report.stats.avgExamPct != null) {
         lines.push((isAr ? '📊 متوسط الاختبارات: ' : '📊 Exam Average: ') + report.stats.avgExamPct + '%');
@@ -261,11 +264,14 @@
       report.exams.forEach(ex => {
         const g = window.TahfidhExam ? window.TahfidhExam.getExamGrade(ex.percentage) : { bg: '#D1FAE5', color: '#047857', ar: ex.gradeAr || '', en: ex.gradeEn || '' };
         const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
-        const sub = ex.mode === 'manual'
-          ? (isAr ? 'تقييم مباشر' : 'Manual Score')
-          : (isAr
-              ? ('الحفظ ' + ex.hifdhScore + '/70  •  التجويد ' + ex.tajweedScore + '/20  •  الطلاقة ' + ex.fluencyScore + '/10')
-              : ('Hifdh ' + ex.hifdhScore + '/70  •  Tajweed ' + ex.tajweedScore + '/20  •  Fluency ' + ex.fluencyScore + '/10'));
+        const isTopic = ex.examMode === 'topic' || ex.scopeMode === 'topic' || ex.mode === 'topic';
+        const sub = isTopic
+          ? (isAr ? 'اختبار موضوعي' : 'Topic Exam')
+          : (ex.mode === 'manual'
+              ? (isAr ? 'تقييم مباشر' : 'Manual Score')
+              : (isAr
+                  ? ('الحفظ ' + ex.hifdhScore + '/70  •  التجويد ' + ex.tajweedScore + '/20  •  الطلاقة ' + ex.fluencyScore + '/10')
+                  : ('Hifdh ' + ex.hifdhScore + '/70  •  Tajweed ' + ex.tajweedScore + '/20  •  Fluency ' + ex.fluencyScore + '/10')));
         blocks.push({
           kind: 'exam',
           date: fmtDateShort(ex.date, isAr),

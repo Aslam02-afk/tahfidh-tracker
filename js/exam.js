@@ -236,10 +236,28 @@
   }
 
   /**
+   * Routes default Exam UI mode by student track:
+   * - 'qaida' -> 'topic' (Flexible Topic Exam: free-text Topics + Percentage, Live Exam hidden)
+   * - 'tahfidh', 'hifdh', 'tilawah', 'murajaah', 'talqin' (and default) -> 'quran' (Quran Exam + Live Exam enabled)
+   */
+  function getDefaultExamModeForTrack(track) {
+    const clean = String(track || '').trim().toLowerCase();
+    return clean === 'qaida' ? 'topic' : 'quran';
+  }
+
+  function isLiveExamEnabledForMode(examMode) {
+    return examMode !== 'topic';
+  }
+
+  /**
    * Formats any stored exam object dynamically according to the active juzNumberingOrder.
    */
   function getExamDisplayScope(examObj, isAr, orderOverride) {
     if (!examObj) return '—';
+    if (examObj.examMode === 'topic' || examObj.scopeMode === 'topic' || examObj.mode === 'topic') {
+      const topicTxt = String(examObj.topics || examObj.scopeLabel || '').trim();
+      return topicTxt || (isAr ? 'اختبار موضوعي' : 'Topic Exam');
+    }
     if ((examObj.scopeMode === 'single' || examObj.scopeMode === 'multi') && Array.isArray(examObj.juzList) && examObj.juzList.length) {
       return formatScopeLabel(examObj, isAr, orderOverride);
     }
@@ -928,6 +946,8 @@
     getJuzName: getJuzName,
     formatJuzLabel: formatJuzLabel,
     getExamDisplayScope: getExamDisplayScope,
+    getDefaultExamModeForTrack: getDefaultExamModeForTrack,
+    isLiveExamEnabledForMode: isLiveExamEnabledForMode,
     promptJuzOrderIfUnset: promptJuzOrderIfUnset,
     getExamGrade: getExamGrade,
     formatGradeBadgeText: formatGradeBadgeText,

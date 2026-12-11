@@ -290,11 +290,15 @@ test('Class session default persists per class/date and bulkSaveClassDars saves 
   ctx.saveStudent({ id: 'st_2', classId: 'cls_bulk', name: 'Anas', course: 'hifdh' });
   ctx.saveStudent({ id: 'st_3', classId: 'cls_bulk', name: 'Saad', course: 'hifdh' });
 
-  // Class session mode storage
-  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'tahfidh');
+  // Class session mode storage strictly supports 'lecture' and 'exam', normalizing legacy values to 'lecture'
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'lecture');
+  ctx.setClassSessionDefault('cls_bulk', '2026-12-10', 'exam');
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'exam');
   ctx.setClassSessionDefault('cls_bulk', '2026-12-10', 'dars');
-  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'dars');
-  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-11'), 'tahfidh');
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'lecture');
+  ctx.setClassSessionDefault('cls_bulk', '2026-12-10', 'tahfidh');
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-10'), 'lecture');
+  assert.equal(ctx.getClassSessionDefault('cls_bulk', '2026-12-11'), 'lecture');
 
   // Pre-record st_2 as explicitly late so we verify explicit attendance is preserved
   ctx.upsertDailyRecord({
@@ -444,4 +448,118 @@ test('deductionHistory Undo stack restores exact score and grade on sequential u
   assert.equal(singleRpt.exams.length, 1);
   assert.equal(singleRpt.exams[0].id, ex2.id);
   assert.notEqual(singleRpt.exams[0].id, ex1.id);
+});
+
+test('Session dropdowns are strictly Lecture/Exam and Exam mode routes Qaida to Topic Exam vs Quran tracks to Quran+Live Exam', () => {
+  const { ctx } = loadExamContext();
+  const { getDefaultExamModeForTrack, isLiveExamEnabledForMode, getExamGrade, getExamDisplayScope } = ctx.TahfidhExam;
+
+  // Track-based default exam mode routing
+  assert.equal(getDefaultExamModeForTrack('qaida'), 'topic');
+  assert.equal(isLiveExamEnabledForMode('topic'), false);
+
+  for (const quranTrack of ['tahfidh', 'hifdh', 'tilawah', 'murajaah', 'talqin']) {
+    assert.equal(getDefaultExamModeForTrack(quranTrack), 'quran', `Track ${quranTrack} must default to Quran Exam`);
+  }
+  assert.equal(isLiveExamEnabledForMode('quran'), true);
+
+  // Legacy session value normalization
+  assert.equal(ctx.normalizeSessionType('exam'), 'exam');
+  assert.equal(ctx.normalizeSessionType('lecture'), 'lecture');
+  assert.equal(ctx.normalizeSessionType('tahfidh'), 'lecture');
+  assert.equal(ctx.normalizeSessionType('dars'), 'lecture');
+  assert.equal(ctx.normalizeSessionType(''), 'lecture');
+
+  // Verify class.html and js/records.js dropdowns have strictly 'lecture' and 'exam' options
+  const classHtml = fs.readFileSync(path.join(ROOT, 'class.html'), 'utf8');
+  const classSelectMatch = classHtml.match(/<select[^>]*id="classSessionSelect"[^>]*>([\s\S]*?)<\/select>/);
+  assert.ok(classSelectMatch, 'class.html must contain #classSessionSelect');
+  const classOptionVals = [...classSelectMatch[1].matchAll(/value="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(classOptionVals, ['lecture', 'exam']);
+
+  const recordsJs = fs.readFileSync(path.join(ROOT, 'js/records.js'), 'utf8');
+  assert.ok(recordsJs.includes('<option value="lecture"'), 'records.js must include lecture option');
+  assert.ok(recordsJs.includes('<option value="exam"'), 'records.js must include exam option');
+  assert.ok(!recordsJs.includes('<option value="tahfidh"'), 'records.js must not include tahfidh option');
+  assert.ok(!recordsJs.includes('<option value="dars"'), 'records.js must not include dars option');
+  assert.ok(recordsJs.includes('data-exam-mode="topic"') && recordsJs.includes('data-exam-mode="quran"'), 'records.js must render quick Topic/Quran switcher pill');
+  assert.ok(recordsJs.includes('id="examTopicsInput"') && recordsJs.includes('id="examTopicPct"'), 'records.js must render Topic Exam inputs');
+
+  // Persist a Qaida Topic Exam, verify daily completion count, JSON backup round-trip, and report formatting
+  ctx.saveClass({ id: 'cls_q', name: 'Qaida Class', teacher: 'Ustadha Maryam' });
+  ctx.saveStudent({ id: 'st_qaida', classId: 'cls_q', name: 'Amina', course: 'qaida' });
+  const grade = getExamGrade(92);
+  const savedEx = ctx.upsertStudentExam('st_qaida', {
+    classId: 'cls_q',
+    date: '2026-12-11',
+    examMode: 'topic',
+    scopeMode: 'topic',
+    mode: 'topic',
+    juzList: [],
+    topics: 'Arabic Letters & Madd Rules (pp. 10-16)',
+    scopeLabel: 'Arabic Letters & Madd Rules (pp. 10-16)',
+    hifdhScore: null,
+    tajweedScore: null,
+    fluencyScore: null,
+    percentage: 92,
+    grade: grade,
+    gradeKey: grade.key,
+    gradeLetter: grade.letter,
+    gradeEn: grade.en,
+    gradeAr: grade.ar,
+    note: 'Clear pronunciation',
+    notes: 'Clear pronunciation'
+  });
+  assert.ok(savedEx && savedEx.id);
+
+  ctx.upsertDailyRecord({
+    studentId: 'st_qaida',
+    classId: 'cls_q',
+    date: '2026-12-11',
+    attendance: 'present',
+    sessionType: 'exam',
+    examMode: 'topic',
+    topics: savedEx.topics,
+    percentage: 92,
+    grade: grade,
+    notes: 'Clear pronunciation',
+    teacherComments: 'Clear pronunciation',
+    examId: savedEx.id,
+    examSummary: {
+      examMode: 'topic',
+      scopeMode: 'topic',
+      juzList: [],
+      topics: savedEx.topics,
+      scopeLabel: savedEx.topics,
+      percentage: 92,
+      gradeAr: grade.ar,
+      gradeEn: grade.en,
+      gradeLetter: grade.letter
+    }
+  });
+
+  // Counts toward daily completion
+  const todayRecords = ctx.dbLoad().records.filter(r => r.classId === 'cls_q' && r.date === '2026-12-11');
+  assert.equal(todayRecords.length, 1);
+  assert.equal(todayRecords[0].examMode, 'topic');
+  assert.equal(todayRecords[0].topics, 'Arabic Letters & Madd Rules (pp. 10-16)');
+  assert.equal(todayRecords[0].percentage, 92);
+
+  // Display scope & exported report message format cleanly without null/70 rubric artifacts
+  assert.equal(getExamDisplayScope(savedEx, false), 'Arabic Letters & Madd Rules (pp. 10-16)');
+  const rpt = ctx.TahfidhReportExport.buildReportData('st_qaida', 'cls_q', { scope: 'exams' });
+  const msg = ctx.TahfidhReportExport.formatReportMessage(rpt, false);
+  assert.match(msg, /Arabic Letters & Madd Rules/);
+  assert.match(msg, /92%/);
+  assert.match(msg, /Topic Exam/);
+  assert.ok(!msg.includes('null/70'), 'Topic exam export must never print null/70');
+
+  // Survives JSON backup export/import
+  const exported = JSON.stringify(ctx.dbLoad());
+  ctx.dbClearAll();
+  assert.equal(ctx.importDB(exported), true);
+  const restoredExams = ctx.getStudentExams('st_qaida');
+  assert.equal(restoredExams.length, 1);
+  assert.equal(restoredExams[0].examMode, 'topic');
+  assert.equal(restoredExams[0].topics, 'Arabic Letters & Madd Rules (pp. 10-16)');
 });

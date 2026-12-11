@@ -1,4 +1,4 @@
-// js/records.js — Daily Attendance, Session Type (Tahfidh / Exam / Custom Dars) & Live Exam Integration
+// js/records.js — Daily Attendance, Session Type (Lecture / Exam) & Track-Based Exam Routing
 (function () {
   var studentId    = getQueryParam("studentId");
   var classId      = getQueryParam("classId");
@@ -9,7 +9,21 @@
   if (!classId && student) classId = student.classId;
   var halaqah      = getHalaqahById(classId);
   var today        = halaqah ? getNowInTimezone(halaqah.timezone).dateStr : localDateStr();
-  var course       = student ? (student.course || 'hifdh') : 'hifdh';
+  var rawCourse    = student ? String(student.course || 'hifdh').trim().toLowerCase() : 'hifdh';
+  var course       = rawCourse === 'tahfidh' ? 'hifdh' : (rawCourse === 'tilawah' ? 'murajaah' : rawCourse);
+
+  function toSessionMode(val) {
+    return typeof normalizeSessionType === 'function'
+      ? normalizeSessionType(val)
+      : (val === 'exam' ? 'exam' : 'lecture');
+  }
+
+  function getTrackDefaultExamMode() {
+    if (window.TahfidhExam && typeof window.TahfidhExam.getDefaultExamModeForTrack === 'function') {
+      return window.TahfidhExam.getDefaultExamModeForTrack(rawCourse);
+    }
+    return rawCourse === 'qaida' ? 'topic' : 'quran';
+  }
 
   // Finalize any ended past regular class days before loading records
   if (classId && typeof finalizeAutoAbsences === 'function') {
@@ -42,9 +56,9 @@
   // ── Page State ────────────────────────────────────────────────────────────
   var currentDate     = (paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate)) ? paramDate : today;
   var currentAtt      = 'present';
-  var sessionType     = (paramMode === 'exam' || paramMode === 'dars' || paramMode === 'tahfidh')
-    ? paramMode
-    : getClassSessionDefault(classId, currentDate);
+  var sessionType     = paramMode
+    ? toSessionMode(paramMode)
+    : toSessionMode(getClassSessionDefault(classId, currentDate));
   var tahfidhOn       = true;
   var murajaahOn      = true;
   var lastHifdhRef    = null;
@@ -53,6 +67,9 @@
   // Exam Form State
   var examState = {
     id:              paramExamId || '',
+    examMode:        getTrackDefaultExamMode(), // 'topic' (Qaida default) | 'quran' (Tahfidh/Tilawah/Talqin default)
+    topics:          '',
+    topicPercent:    '',
     scopeMode:       'single', // 'single' | 'multi' | 'custom'
     singleJuz:       30,
     multiJuz:        [30],
@@ -66,13 +83,6 @@
     mistakes:        window.TahfidhExam ? window.TahfidhExam.createEmptyMistakes() : {},
     passages:        [],
     note:            ''
-  };
-
-  // Custom Dars State
-  var darsState = {
-    id:    '',
-    topic: '',
-    note:  ''
   };
 
   // --- Grade calculation (daily Tahfidh/Murajaah) ---
@@ -115,7 +125,7 @@
   }
 
   function renderLastReadBanners() {
-    if (sessionType !== 'tahfidh') return;
+    if (sessionType !== 'lecture') return;
     var isAr = getLang() === 'ar';
 
     var tWrap = qs('tahfidhLastBannerWrap');
@@ -228,14 +238,14 @@
     if (courseSection) courseSection.style.display = isAway ? 'none' : '';
   };
 
-  // --- Reusable Accessible Session-Type Heading Dropdown ---
+  // --- Reusable Accessible Session-Type Heading Dropdown (Strictly Lecture / Exam) ---
   function renderSessionHeadingDropdown(activeMode) {
+    var safeMode = toSessionMode(activeMode);
     var ariaLbl = escapeHtml(t('sessionTypeLabel'));
     return '<div class="session-heading-dropdown">' +
       '<select id="studentSessionType" class="session-heading-select" aria-label="' + ariaLbl + '">' +
-        '<option value="tahfidh"' + (activeMode === 'tahfidh' ? ' selected' : '') + '>' + escapeHtml(t('sessionTahfidh')) + '</option>' +
-        '<option value="exam"'    + (activeMode === 'exam'    ? ' selected' : '') + '>' + escapeHtml(t('sessionExam'))    + '</option>' +
-        '<option value="dars"'    + (activeMode === 'dars'    ? ' selected' : '') + '>' + escapeHtml(t('sessionDars'))    + '</option>' +
+        '<option value="lecture"' + (safeMode === 'lecture' ? ' selected' : '') + '>' + escapeHtml(t('sessionLecture')) + '</option>' +
+        '<option value="exam"'    + (safeMode === 'exam'    ? ' selected' : '') + '>' + escapeHtml(t('sessionExam'))    + '</option>' +
       '</select>' +
       '<span class="session-heading-chevron" aria-hidden="true">▾</span>' +
     '</div>';
@@ -245,7 +255,7 @@
     var sel = qs('studentSessionType');
     if (!sel) return;
     sel.onchange = function() {
-      sessionType = this.value;
+      sessionType = toSessionMode(this.value);
       renderCourseSection();
       renderLastReadBanners();
     };
@@ -290,6 +300,8 @@
 
   // ── Exam Form Helpers ────────────────────────────────────────────────────
   function syncExamInputsToState() {
+    if (qs('examTopicsInput')) examState.topics          = qs('examTopicsInput').value;
+    if (qs('examTopicPct'))    examState.topicPercent    = qs('examTopicPct').value;
     if (qs('examSingleJuz'))   examState.singleJuz       = Number(qs('examSingleJuz').value) || 30;
     if (qs('examCustomTitle')) examState.customTitle     = qs('examCustomTitle').value.trim();
     if (qs('examSurahFrom'))   examState.customSurahFrom = qs('examSurahFrom').value.trim();
@@ -298,6 +310,33 @@
     if (qs('examAyahTo'))      examState.customAyahTo    = qs('examAyahTo').value.trim();
     if (qs('examManualPct'))   examState.manualPercent   = Number(qs('examManualPct').value);
     if (qs('examNote'))        examState.note            = qs('examNote').value;
+  }
+
+  function refreshTopicExamScorePreview() {
+    var previewEl = qs('examTopicGradePreview');
+    if (!previewEl) return;
+    var isAr = getLang() !== 'en';
+    var raw = String(examState.topicPercent != null ? examState.topicPercent : '').trim();
+    if (raw === '' || Number.isNaN(Number(raw))) {
+      previewEl.style.display = 'none';
+      return;
+    }
+    var pct = Math.max(0, Math.min(100, Math.round(Number(raw) * 10) / 10));
+    var ex = window.TahfidhExam;
+    var g = ex ? ex.getExamGrade(pct) : { key: pct >= 60 ? 'pass' : 'fail', letter: '', ar: '', en: '', color: '#047857', bg: '#D1FAE5' };
+    var gTxt = ex ? ex.formatGradeBadgeText(g, isAr) : (isAr ? g.ar : g.en);
+    var passed = pct >= 60;
+    var statusIcon = typeof ttIcon === 'function' ? ttIcon(passed ? 'check-circle' : 'x-circle', { size: 15 }) : '';
+    var statusTxt = passed ? t('examPassStatus') : t('examFailStatus');
+    previewEl.style.display = 'flex';
+    previewEl.innerHTML =
+      '<div style="display:flex; align-items:center; gap:8px;">' +
+        '<span style="font-size:1.35rem; font-weight:900; color:var(--primary);">' + escapeHtml(pct) + '%</span>' +
+        '<span class="exam-grade-pill" style="background:' + g.bg + '; color:' + g.color + ';">' + escapeHtml(gTxt) + '</span>' +
+      '</div>' +
+      '<span style="display:inline-flex; align-items:center; gap:5px; font-size:0.8rem; font-weight:800; color:' + (passed ? '#15803D' : '#B91C1C') + ';">' +
+        statusIcon + '<span>' + escapeHtml(statusTxt) + '</span>' +
+      '</span>';
   }
 
   function getEffectiveExamResult() {
@@ -360,6 +399,79 @@
   function renderExamSection() {
     var isAr = getLang() !== 'en';
     var ex = window.TahfidhExam;
+    var isTopicMode = examState.examMode === 'topic';
+    var showLiveExamBtn = ex && typeof ex.isLiveExamEnabledForMode === 'function'
+      ? ex.isLiveExamEnabledForMode(examState.examMode)
+      : !isTopicMode;
+    var noteIco = typeof ttIcon === 'function' ? ttIcon('file-text', { size: 15 }) : '';
+    var bookIco = typeof ttIcon === 'function' ? ttIcon('book-open', { size: 15 }) : '';
+
+    var switcherHtml = `
+      <div class="exam-mode-switcher" role="tablist" aria-label="${escapeHtml(t('sessionExam'))}">
+        <button type="button" role="tab" aria-selected="${isTopicMode ? 'true' : 'false'}"
+          class="exam-mode-pill-btn${isTopicMode ? ' active' : ''}" data-exam-mode="topic">
+          ${noteIco}<span>${escapeHtml(t('examModeTopic'))}</span>
+        </button>
+        <button type="button" role="tab" aria-selected="${!isTopicMode ? 'true' : 'false'}"
+          class="exam-mode-pill-btn${!isTopicMode ? ' active' : ''}" data-exam-mode="quran">
+          ${bookIco}<span>${escapeHtml(t('examModeQuran'))}</span>
+        </button>
+      </div>`;
+
+    if (isTopicMode) {
+      var topicHtml = `
+        <section class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            ${renderSessionHeadingDropdown('exam')}
+            <span class="session-badge-exam">${typeof ttIcon === 'function' ? ttIcon('trophy', { size: 13 }) : ''}<span>${escapeHtml(t('topicExamTitle'))}</span></span>
+          </div>
+
+          ${switcherHtml}
+
+          <div class="form-group">
+            <label class="form-label" for="examTopicsInput">${escapeHtml(t('examinedTopicsLabel'))}</label>
+            <textarea id="examTopicsInput" class="form-input" rows="2" placeholder="${escapeHtml(t('examinedTopicsPh'))}">${escapeHtml(examState.topics || '')}</textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="examTopicPct">${escapeHtml(t('examPercentageLabel'))}</label>
+            <input id="examTopicPct" type="number" min="0" max="100" step="0.5" class="form-input" value="${escapeHtml(examState.topicPercent !== '' && examState.topicPercent != null ? examState.topicPercent : '')}" placeholder="0 – 100" />
+            <div id="examTopicGradePreview" class="topic-exam-score-preview" style="display:none;"></div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="examNote" data-i18n="sessionNoteLabel">${escapeHtml(t('sessionNoteLabel'))}</label>
+            <textarea id="examNote" class="form-input" rows="3" placeholder="${escapeHtml(isAr ? 'ملاحظات حول أداء الطالب في الاختبار...' : 'Notes on student exam performance...')}">${escapeHtml(examState.note)}</textarea>
+          </div>
+        </section>`;
+
+      qs('courseSection').innerHTML = topicHtml;
+      var topicSecEl = qs('courseSection');
+      topicSecEl.onclick = function(e) {
+        var switchBtn = e.target.closest('[data-exam-mode]');
+        if (switchBtn) {
+          syncExamInputsToState();
+          examState.examMode = switchBtn.dataset.examMode === 'topic' ? 'topic' : 'quran';
+          renderExamSection();
+        }
+      };
+      if (qs('examTopicPct')) {
+        qs('examTopicPct').oninput = function() {
+          examState.topicPercent = this.value;
+          refreshTopicExamScorePreview();
+        };
+      }
+      if (qs('examTopicsInput')) {
+        qs('examTopicsInput').oninput = function() {
+          examState.topics = this.value;
+        };
+      }
+      bindSessionHeadingDropdown();
+      refreshTopicExamScorePreview();
+      if (typeof applyLang === 'function') applyLang();
+      return;
+    }
+
     var activeOrder = (typeof getEffectiveJuzNumberingOrder === 'function')
       ? getEffectiveJuzNumberingOrder()
       : 'standard';
@@ -388,15 +500,21 @@
         '</button>';
     }
 
+    var liveBtnHtml = showLiveExamBtn
+      ? `<button type="button" id="startLiveExamBtn" class="btn btn-primary tt-icon-inline" style="font-size:0.82rem; padding:0.45rem 0.85rem;">
+            ${bookIco}
+            <span>${escapeHtml(t('startLiveExam'))}</span>
+          </button>`
+      : '';
+
     var html = `
       <section class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
           ${renderSessionHeadingDropdown('exam')}
-          <button type="button" id="startLiveExamBtn" class="btn btn-primary tt-icon-inline" style="font-size:0.82rem; padding:0.45rem 0.85rem;">
-            ${typeof ttIcon === 'function' ? ttIcon('book-open', { size: 15 }) : ''}
-            <span>${escapeHtml(t('startLiveExam'))}</span>
-          </button>
+          ${liveBtnHtml}
         </div>
+
+        ${switcherHtml}
 
         <!-- Juz / Scope Mode Tabs -->
         <div style="display:flex; gap:6px; margin-bottom:12px;">
@@ -533,6 +651,13 @@
     // Wire Exam Form interactions
     var secEl = qs('courseSection');
     secEl.onclick = function(e) {
+      var switchBtn = e.target.closest('[data-exam-mode]');
+      if (switchBtn) {
+        syncExamInputsToState();
+        examState.examMode = switchBtn.dataset.examMode === 'topic' ? 'topic' : 'quran';
+        renderExamSection();
+        return;
+      }
       var scopeBtn = e.target.closest('[data-exam-scope]');
       if (scopeBtn) {
         syncExamInputsToState();
@@ -623,36 +748,10 @@
     }
   }
 
-  function renderDarsSection() {
-    var isAr = getLang() !== 'en';
-    qs('courseSection').onclick = null;
-    qs('courseSection').innerHTML = `
-      <section class="card">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-          ${renderSessionHeadingDropdown('dars')}
-          <span class="session-badge-dars">${escapeHtml(isAr ? 'درس / محاضرة' : 'Lesson / Lecture')}</span>
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="darsTopic" data-i18n="darsTopicLabel">${escapeHtml(t('darsTopicLabel'))}</label>
-          <input id="darsTopic" type="text" class="form-input" value="${escapeHtml(darsState.topic)}" placeholder="${escapeHtml(t('darsTopicPh'))}" />
-        </div>
-        <div class="form-group" style="margin-bottom:0;">
-          <label class="form-label" for="darsNote" data-i18n="sessionNoteLabel">${escapeHtml(t('sessionNoteLabel'))}</label>
-          <textarea id="darsNote" class="form-input" rows="3" placeholder="${escapeHtml(isAr ? 'ملاحظات حول الدرس ومشاركة الطالب...' : 'Notes about the lesson and student participation...')}">${escapeHtml(darsState.note)}</textarea>
-        </div>
-      </section>`;
-    bindSessionHeadingDropdown();
-    if (typeof applyLang === 'function') applyLang();
-  }
-
-  // --- Render Tahfidh / Exam / Custom Dars section ---
+  // --- Render Lecture (track daily form) or Exam section ---
   function renderCourseSection() {
     if (sessionType === 'exam') {
       renderExamSection();
-      return;
-    }
-    if (sessionType === 'dars') {
-      renderDarsSection();
       return;
     }
 
@@ -663,7 +762,7 @@
       html += `
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-          ${renderSessionHeadingDropdown('tahfidh')}
+          ${renderSessionHeadingDropdown('lecture')}
           <button id="tahfidhToggleBtn" class="btn btn-primary" style="font-size:0.78rem; padding:0.35rem 0.8rem; flex-shrink:0;" onclick="toggleSection('tahfidh')">${t('tahfidhToggle')}</button>
         </div>
         <div id="tahfidhLastBannerWrap"></div>
@@ -714,7 +813,7 @@
       html += `
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-          ${course === 'murajaah' ? renderSessionHeadingDropdown('tahfidh') : '<div style="font-size:1.05rem; font-weight:900;" data-i18n="murajaah">المراجعة</div>'}
+          ${course === 'murajaah' ? renderSessionHeadingDropdown('lecture') : '<div style="font-size:1.05rem; font-weight:900;" data-i18n="murajaah">المراجعة</div>'}
           <button id="murajaahToggleBtn" class="btn btn-primary" style="font-size:0.78rem; padding:0.35rem 0.8rem; flex-shrink:0;" onclick="toggleSection('murajaah')">${t('murajaahToggle')}</button>
         </div>
         <div id="murajaahLastBannerWrap"></div>
@@ -765,7 +864,7 @@
       html += `
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
-          ${renderSessionHeadingDropdown('tahfidh')}
+          ${renderSessionHeadingDropdown('lecture')}
           <span class="badge" style="font-size:0.75rem;" data-i18n="courseTalqin">تلقين</span>
         </div>
         <div class="form-group">
@@ -787,7 +886,7 @@
       html += `
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
-          ${renderSessionHeadingDropdown('tahfidh')}
+          ${renderSessionHeadingDropdown('lecture')}
           <span class="badge" style="font-size:0.75rem;" data-i18n="courseQaida">القاعدة</span>
         </div>
         <div class="form-group">
@@ -929,9 +1028,13 @@
   }
 
   function populateExamStateFromObject(exObj) {
+    var defaultMode = getTrackDefaultExamMode();
     if (!exObj) {
       examState = {
         id: '',
+        examMode: defaultMode,
+        topics: '',
+        topicPercent: '',
         scopeMode: 'single',
         singleJuz: 30,
         multiJuz: [30],
@@ -948,9 +1051,15 @@
       };
       return;
     }
+    var resolvedMode = (exObj.examMode === 'topic' || exObj.scopeMode === 'topic' || exObj.mode === 'topic')
+      ? 'topic'
+      : (exObj.examMode === 'quran' ? 'quran' : 'quran');
     examState = {
       id:              exObj.id || '',
-      scopeMode:       exObj.scopeMode || 'single',
+      examMode:        resolvedMode,
+      topics:          exObj.topics || (resolvedMode === 'topic' ? (exObj.scopeLabel || '') : ''),
+      topicPercent:    resolvedMode === 'topic' && typeof exObj.percentage === 'number' ? exObj.percentage : '',
+      scopeMode:       exObj.scopeMode && exObj.scopeMode !== 'topic' ? exObj.scopeMode : 'single',
       singleJuz:       (Array.isArray(exObj.juzList) && exObj.juzList[0]) ? Number(exObj.juzList[0]) : 30,
       multiJuz:        (Array.isArray(exObj.juzList) && exObj.juzList.length) ? exObj.juzList.slice() : [30],
       customTitle:     exObj.customTitle || '',
@@ -962,7 +1071,7 @@
       manualPercent:   typeof exObj.percentage === 'number' ? exObj.percentage : 100,
       mistakes:        Object.assign(window.TahfidhExam ? window.TahfidhExam.createEmptyMistakes() : {}, exObj.mistakes || {}),
       passages:        Array.isArray(exObj.passages) ? exObj.passages.slice() : [],
-      note:            exObj.note || ''
+      note:            exObj.note || exObj.notes || ''
     };
   }
 
@@ -976,37 +1085,29 @@
     }
 
     // Determine effective session mode: explicit URL override > saved record mode > class session set on class.html
-    var classDefault = getClassSessionDefault(classId, currentDate);
+    var classDefault = toSessionMode(getClassSessionDefault(classId, currentDate));
 
     if (forcedMode) {
-      sessionType = forcedMode;
-    } else if (rec && (rec.sessionType === 'exam' || rec.sessionType === 'dars' || rec.sessionType === 'tahfidh')) {
-      sessionType = rec.sessionType;
+      sessionType = toSessionMode(forcedMode);
+    } else if (rec && rec.sessionType) {
+      sessionType = toSessionMode(rec.sessionType);
     } else {
       sessionType = classDefault;
     }
 
-    // Load associated exam or lesson for this date if any
+    // Load associated exam for this date if any
     var examsForDate = typeof getStudentExams === 'function' ? getStudentExams(studentId, currentDate, currentDate) : [];
     var targetExam = paramExamId
       ? (typeof getStudentExams === 'function' ? getStudentExams(studentId).find(function(x) { return x.id === paramExamId; }) : null)
       : ((rec && rec.examId && examsForDate.find(function(x) { return x.id === rec.examId; })) || examsForDate[0] || null);
     populateExamStateFromObject(targetExam);
 
-    var lessonsForDate = typeof getStudentLessons === 'function' ? getStudentLessons(studentId, currentDate, currentDate) : [];
-    var targetLesson = (rec && rec.lessonId && lessonsForDate.find(function(x) { return x.id === rec.lessonId; })) || lessonsForDate[0] || null;
-    darsState = {
-      id:    targetLesson ? targetLesson.id : '',
-      topic: (rec && rec.dars && rec.dars.topic) || (targetLesson && targetLesson.topic) || '',
-      note:  (rec && rec.dars && rec.dars.note)  || (targetLesson && targetLesson.note)  || (rec && rec.teacherComments) || ''
-    };
-
     renderCourseSection();
     renderLastReadBanners();
 
     if (!rec) {
       setAtt('present', false);
-      if (sessionType === 'tahfidh') {
+      if (sessionType === 'lecture') {
         if (course === 'hifdh') {
           if (qs('tSurahFrom')) qs('tSurahFrom').value = '';
           if (qs('tSurahTo'))   qs('tSurahTo').value   = '';
@@ -1029,7 +1130,7 @@
 
     setAtt(rec.attendance || 'present', Boolean(rec.autoAbsent));
 
-    if (sessionType !== 'tahfidh') return;
+    if (sessionType !== 'lecture') return;
 
     if (course === 'hifdh') {
       tahfidhOn = rec.tahfidhEnabled !== false && !rec.noHifdh;
@@ -1085,13 +1186,14 @@
     }
   }
 
-  // --- Save Session (Tahfidh / Exam / Custom Dars) ---
+  // --- Save Session (Lecture / Exam) ---
   var _isSavingRecord = false;
   function saveCurrentSession() {
     if (_isSavingRecord) return;
     var existingRec = getDailyRecord(studentId, currentDate);
     var isAway      = (currentAtt === 'absent' || currentAtt === 'excused');
     var isAr        = getLang() !== 'en';
+    var effectiveSession = isAway ? 'lecture' : toSessionMode(sessionType);
 
     var record = {
       studentId:       studentId,
@@ -1099,89 +1201,140 @@
       date:            currentDate,
       attendance:      currentAtt,
       autoAbsent:      false,
-      sessionType:     isAway ? 'tahfidh' : sessionType,
+      sessionType:     effectiveSession,
       teacherComments: (existingRec && existingRec.teacherComments) ? existingRec.teacherComments : '',
       noHifdh:         true,
       tahfidhEnabled:  false,
       murajaahEnabled: false
     };
 
-    if (!isAway && sessionType === 'exam') {
+    if (!isAway && effectiveSession === 'exam') {
       syncExamInputsToState();
       var ex = window.TahfidhExam;
-      var calc = getEffectiveExamResult();
-      var juzList = examState.scopeMode === 'multi'
-        ? examState.multiJuz.slice()
-        : (examState.scopeMode === 'single' ? [examState.singleJuz] : []);
-      var scopeLabel = ex ? ex.formatScopeLabel({
-        scopeMode:       examState.scopeMode,
-        juzList:         juzList,
-        singleJuz:       examState.singleJuz,
-        customTitle:     examState.customTitle,
-        customSurahFrom: examState.customSurahFrom,
-        customAyahFrom:  examState.customAyahFrom,
-        customSurahTo:   examState.customSurahTo,
-        customAyahTo:    examState.customAyahTo
-      }, isAr) : ('Juz ' + examState.singleJuz);
 
-      var savedExam = upsertStudentExam(studentId, {
-        id:              examState.id || undefined,
-        classId:         classId,
-        date:            currentDate,
-        scopeMode:       examState.scopeMode,
-        juzList:         juzList,
-        scopeLabel:      scopeLabel,
-        customTitle:     examState.customTitle,
-        customSurahFrom: examState.customSurahFrom,
-        customAyahFrom:  examState.customAyahFrom,
-        customSurahTo:   examState.customSurahTo,
-        customAyahTo:    examState.customAyahTo,
-        mode:            examState.scoringMode,
-        hifdhScore:      calc.hifdhScore,
-        tajweedScore:    calc.tajweedScore,
-        fluencyScore:    calc.fluencyScore,
-        percentage:      calc.percentage,
-        gradeKey:        calc.grade.key,
-        gradeLetter:     calc.grade.letter,
-        gradeEn:         calc.grade.en,
-        gradeAr:         calc.grade.ar,
-        mistakes:        Object.assign({}, examState.mistakes),
-        passages:        examState.passages || [],
-        note:            String(examState.note || '').trim()
-      });
-      if (!savedExam) return;
+      if (examState.examMode === 'topic') {
+        var cleanTopics = String(examState.topics || '').trim();
+        if (!cleanTopics) {
+          showToast(t('examTopicRequired'), 'warn');
+          if (qs('examTopicsInput')) qs('examTopicsInput').focus();
+          return;
+        }
+        var rawPctStr = String(examState.topicPercent != null ? examState.topicPercent : '').trim();
+        var rawPctNum = rawPctStr === '' ? NaN : Number(rawPctStr);
+        if (!Number.isFinite(rawPctNum) || rawPctNum < 0 || rawPctNum > 100) {
+          showToast(t('examPercentInvalid'), 'warn');
+          if (qs('examTopicPct')) qs('examTopicPct').focus();
+          return;
+        }
+        var topicPct = Math.max(0, Math.min(100, Math.round(rawPctNum * 10) / 10));
+        var topicGrade = ex
+          ? ex.getExamGrade(topicPct)
+          : { key: topicPct >= 60 ? 'pass' : 'fail', letter: '', en: topicPct >= 60 ? 'Pass' : 'Fail', ar: topicPct >= 60 ? 'مقبول' : 'راسب', color: '#047857', bg: '#D1FAE5' };
+        var cleanNote = String(examState.note || '').trim();
 
-      record.examId = savedExam.id;
-      record.examSummary = {
-        scopeMode:   savedExam.scopeMode,
-        juzList:     Array.isArray(savedExam.juzList) ? savedExam.juzList.slice() : [],
-        scopeLabel:  savedExam.scopeLabel,
-        percentage:  savedExam.percentage,
-        gradeAr:     savedExam.gradeAr,
-        gradeEn:     savedExam.gradeEn,
-        gradeLetter: savedExam.gradeLetter
-      };
-      record.teacherComments = savedExam.note || '';
-    } else if (!isAway && sessionType === 'dars') {
-      var topicVal = qs('darsTopic') ? qs('darsTopic').value.trim() : '';
-      var noteVal  = qs('darsNote')  ? qs('darsNote').value.trim()  : '';
-      if (!topicVal) {
-        showToast(isAr ? 'يرجى كتابة موضوع الدرس أو المحاضرة' : 'Please enter the lesson or lecture topic', 'warn');
-        if (qs('darsTopic')) qs('darsTopic').focus();
-        return;
+        var savedTopicExam = upsertStudentExam(studentId, {
+          id:           examState.id || undefined,
+          classId:      classId,
+          date:         currentDate,
+          examMode:     'topic',
+          scopeMode:    'topic',
+          juzList:      [],
+          topics:       cleanTopics,
+          scopeLabel:   cleanTopics,
+          mode:         'topic',
+          hifdhScore:   null,
+          tajweedScore: null,
+          fluencyScore: null,
+          percentage:   topicPct,
+          grade:        topicGrade,
+          gradeKey:     topicGrade.key,
+          gradeLetter:  topicGrade.letter,
+          gradeEn:      topicGrade.en,
+          gradeAr:      topicGrade.ar,
+          note:         cleanNote,
+          notes:        cleanNote
+        });
+        if (!savedTopicExam) return;
+
+        record.examId = savedTopicExam.id;
+        record.examMode = 'topic';
+        record.topics = cleanTopics;
+        record.percentage = topicPct;
+        record.grade = topicGrade;
+        record.notes = cleanNote;
+        record.examSummary = {
+          examMode:    'topic',
+          scopeMode:   'topic',
+          juzList:     [],
+          topics:      cleanTopics,
+          scopeLabel:  cleanTopics,
+          percentage:  topicPct,
+          gradeAr:     topicGrade.ar,
+          gradeEn:     topicGrade.en,
+          gradeLetter: topicGrade.letter
+        };
+        record.teacherComments = cleanNote;
+      } else {
+        var calc = getEffectiveExamResult();
+        var juzList = examState.scopeMode === 'multi'
+          ? examState.multiJuz.slice()
+          : (examState.scopeMode === 'single' ? [examState.singleJuz] : []);
+        var scopeLabel = ex ? ex.formatScopeLabel({
+          scopeMode:       examState.scopeMode,
+          juzList:         juzList,
+          singleJuz:       examState.singleJuz,
+          customTitle:     examState.customTitle,
+          customSurahFrom: examState.customSurahFrom,
+          customAyahFrom:  examState.customAyahFrom,
+          customSurahTo:   examState.customSurahTo,
+          customAyahTo:    examState.customAyahTo
+        }, isAr) : ('Juz ' + examState.singleJuz);
+
+        var savedExam = upsertStudentExam(studentId, {
+          id:              examState.id || undefined,
+          classId:         classId,
+          date:            currentDate,
+          examMode:        'quran',
+          scopeMode:       examState.scopeMode,
+          juzList:         juzList,
+          scopeLabel:      scopeLabel,
+          customTitle:     examState.customTitle,
+          customSurahFrom: examState.customSurahFrom,
+          customAyahFrom:  examState.customAyahFrom,
+          customSurahTo:   examState.customSurahTo,
+          customAyahTo:    examState.customAyahTo,
+          mode:            examState.scoringMode,
+          hifdhScore:      calc.hifdhScore,
+          tajweedScore:    calc.tajweedScore,
+          fluencyScore:    calc.fluencyScore,
+          percentage:      calc.percentage,
+          grade:           calc.grade,
+          gradeKey:        calc.grade.key,
+          gradeLetter:     calc.grade.letter,
+          gradeEn:         calc.grade.en,
+          gradeAr:         calc.grade.ar,
+          mistakes:        Object.assign({}, examState.mistakes),
+          passages:        examState.passages || [],
+          note:            String(examState.note || '').trim()
+        });
+        if (!savedExam) return;
+
+        record.examId = savedExam.id;
+        record.examMode = 'quran';
+        record.percentage = savedExam.percentage;
+        record.grade = calc.grade;
+        record.examSummary = {
+          examMode:    'quran',
+          scopeMode:   savedExam.scopeMode,
+          juzList:     Array.isArray(savedExam.juzList) ? savedExam.juzList.slice() : [],
+          scopeLabel:  savedExam.scopeLabel,
+          percentage:  savedExam.percentage,
+          gradeAr:     savedExam.gradeAr,
+          gradeEn:     savedExam.gradeEn,
+          gradeLetter: savedExam.gradeLetter
+        };
+        record.teacherComments = savedExam.note || '';
       }
-      var savedLesson = upsertStudentLesson(studentId, {
-        id:      darsState.id || undefined,
-        classId: classId,
-        date:    currentDate,
-        topic:   topicVal,
-        note:    noteVal
-      });
-      if (!savedLesson) return;
-
-      record.lessonId = savedLesson.id;
-      record.dars = { topic: topicVal, note: noteVal };
-      record.teacherComments = noteVal;
     } else {
       var effectiveTahfidh  = !isAway && course === 'hifdh' && tahfidhOn;
       var effectiveMurajaah = !isAway && (course === 'hifdh' || course === 'murajaah') && murajaahOn;

@@ -3,9 +3,7 @@
   const classId = getQueryParam("classId");
   const today   = localDateStr();
   let activeSessionDate = today;
-  let _bulkSaving = false;
   let _lastSwipeEndAt = 0;
-  const uncheckedBulkIds = new Set();
 
   function iconSvg(name, opts) {
     return typeof ttIcon === 'function' ? ttIcon(name, opts) : '';
@@ -119,17 +117,10 @@
     const tzToday  = halaqah ? getNowInTimezone(halaqah.timezone).dateStr : today;
     const todayOff = halaqah ? getOffDayInfo(halaqah, tzToday) : { isOff: false };
 
-    // Initialize session date on first render
-    const bulkDateEl = qs('bulkDarsDate');
-    if (bulkDateEl && !bulkDateEl.value) {
-      activeSessionDate = tzToday;
-      bulkDateEl.value = activeSessionDate;
-    } else if (!bulkDateEl) {
-      activeSessionDate = tzToday;
-    }
+    activeSessionDate = tzToday;
 
     renderHolidayBanner(halaqah, tzToday);
-    syncClassSessionUI(students);
+    syncClassSessionUI();
 
     if (qs('className'))    qs('className').textContent    = halaqah ? halaqah.name : '';
     if (qs('teacherName'))  qs('teacherName').textContent  = halaqah ? (halaqah.teacher || '—') : '';
@@ -263,172 +254,29 @@
     }
   }
 
-  // ── Class Session Selector & Bulk Custom Dars / Lecture Panel ─────────────
-  function updateBulkSelectionCount(totalCount) {
-    const listEl = qs('bulkDarsStudentList');
-    const allBox = qs('bulkDarsSelectAll');
-    const badge  = qs('bulkDarsCountBadge');
-    if (!listEl) return;
-    const boxes = Array.from(listEl.querySelectorAll('input[type="checkbox"][data-bulk-sid]'));
-    const checked = boxes.filter(cb => cb.checked).length;
-    const total = typeof totalCount === 'number' ? totalCount : boxes.length;
-    if (badge) badge.textContent = `${checked}/${total}`;
-    if (allBox) {
-      allBox.checked = total > 0 && checked === total;
-      allBox.indeterminate = checked > 0 && checked < total;
-    }
-  }
-
-  function renderBulkChecklist(students) {
-    const listEl = qs('bulkDarsStudentList');
-    if (!listEl) return;
-    const isAr = getLang() !== 'en';
-    if (!students || !students.length) {
-      listEl.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted); padding:6px 2px;">${escapeHtml(isAr ? 'لا يوجد طلاب في هذه الحلقة' : 'No students in this class')}</div>`;
-      updateBulkSelectionCount(0);
-      return;
-    }
-    listEl.innerHTML = students.map(s => {
-      const sid = String(s.id);
-      const isChecked = !uncheckedBulkIds.has(sid);
-      return `<label class="bulk-student-item">
-        <input type="checkbox" data-bulk-sid="${escapeHtml(sid)}" ${isChecked ? 'checked' : ''} />
-        <span>${escapeHtml(s.name)}</span>
-      </label>`;
-    }).join('');
-    updateBulkSelectionCount(students.length);
-  }
-
-  function syncClassSessionUI(students) {
+  // ── Class Session Selector (Strictly Lecture / Exam) ─────────────────────
+  function syncClassSessionUI() {
     const sel = qs('classSessionSelect');
-    const panel = qs('bulkDarsPanel');
     const hijriEl = qs('classSessionHijri');
-    const mode = typeof getClassSessionDefault === 'function'
+    const rawMode = typeof getClassSessionDefault === 'function'
       ? getClassSessionDefault(classId, activeSessionDate)
-      : 'tahfidh';
+      : 'lecture';
+    const mode = rawMode === 'exam' ? 'exam' : 'lecture';
 
     if (sel) sel.value = mode;
     if (hijriEl && typeof formatHijriDate === 'function') {
       hijriEl.textContent = formatHijriDate(activeSessionDate, { includeWeekday: false });
-    }
-    if (panel) {
-      const showBulk = mode === 'dars';
-      panel.style.display = showBulk ? 'block' : 'none';
-      if (showBulk) {
-        renderBulkChecklist(students || getStudentsByClass(classId));
-      }
     }
   }
 
   const classSessionSelect = qs('classSessionSelect');
   if (classSessionSelect) {
     classSessionSelect.onchange = function () {
-      const mode = this.value;
+      const mode = this.value === 'exam' ? 'exam' : 'lecture';
       if (typeof setClassSessionDefault === 'function') {
         setClassSessionDefault(classId, activeSessionDate, mode);
       }
-      syncClassSessionUI(getStudentsByClass(classId));
-    };
-  }
-
-  const bulkDarsDateEl = qs('bulkDarsDate');
-  if (bulkDarsDateEl) {
-    bulkDarsDateEl.onchange = function () {
-      if (!this.value) return;
-      activeSessionDate = this.value;
-      const mode = qs('classSessionSelect') ? qs('classSessionSelect').value : 'dars';
-      if (typeof setClassSessionDefault === 'function') {
-        setClassSessionDefault(classId, activeSessionDate, mode);
-      }
-      syncClassSessionUI(getStudentsByClass(classId));
-    };
-  }
-
-  const bulkSelectAllEl = qs('bulkDarsSelectAll');
-  if (bulkSelectAllEl) {
-    bulkSelectAllEl.onchange = function () {
-      const listEl = qs('bulkDarsStudentList');
-      if (!listEl) return;
-      const checkAll = this.checked;
-      listEl.querySelectorAll('input[type="checkbox"][data-bulk-sid]').forEach(cb => {
-        cb.checked = checkAll;
-        const sid = cb.dataset.bulkSid;
-        if (checkAll) uncheckedBulkIds.delete(sid);
-        else uncheckedBulkIds.add(sid);
-      });
-      updateBulkSelectionCount();
-    };
-  }
-
-  const bulkListEl = qs('bulkDarsStudentList');
-  if (bulkListEl) {
-    bulkListEl.addEventListener('change', function (e) {
-      const cb = e.target.closest('input[type="checkbox"][data-bulk-sid]');
-      if (!cb) return;
-      const sid = cb.dataset.bulkSid;
-      if (cb.checked) uncheckedBulkIds.delete(sid);
-      else uncheckedBulkIds.add(sid);
-      updateBulkSelectionCount();
-    });
-  }
-
-  const bulkSaveBtn = qs('bulkDarsSaveBtn');
-  if (bulkSaveBtn) {
-    bulkSaveBtn.onclick = function () {
-      if (_bulkSaving) return;
-      const isAr = getLang() !== 'en';
-      const topicEl = qs('bulkDarsTopic');
-      const noteEl  = qs('bulkDarsNote');
-      const topic = topicEl ? topicEl.value.trim() : '';
-      const note  = noteEl  ? noteEl.value.trim()  : '';
-
-      if (!topic) {
-        showToast(isAr ? 'يرجى كتابة موضوع الدرس أو المحاضرة' : 'Please enter the lecture or lesson topic', 'warn');
-        if (topicEl) topicEl.focus();
-        return;
-      }
-
-      const listEl = qs('bulkDarsStudentList');
-      const selectedIds = listEl
-        ? Array.from(listEl.querySelectorAll('input[type="checkbox"][data-bulk-sid]:checked')).map(cb => cb.dataset.bulkSid)
-        : [];
-
-      if (!selectedIds.length) {
-        showToast(isAr ? 'يرجى تحديد طالب واحد على الأقل' : 'Please select at least one student', 'warn');
-        return;
-      }
-
-      _bulkSaving = true;
-      bulkSaveBtn.disabled = true;
-      try {
-        const res = bulkSaveClassDars({
-          classId: classId,
-          date: activeSessionDate,
-          topic: topic,
-          note: note,
-          studentIds: selectedIds
-        });
-
-        if (!res || !res.ok) {
-          showToast(isAr ? 'تعذّر حفظ الدرس' : 'Could not save lecture', 'error');
-          return;
-        }
-
-        if (topicEl) topicEl.value = '';
-        if (noteEl)  noteEl.value  = '';
-        renderPage();
-        showToast(
-          isAr
-            ? `تم حفظ الدرس لجميع الطلاب المحددين (${res.count})`
-            : `Saved lecture to ${res.count} student${res.count === 1 ? '' : 's'}`,
-          'ok'
-        );
-      } finally {
-        setTimeout(() => {
-          _bulkSaving = false;
-          bulkSaveBtn.disabled = false;
-        }, 350);
-      }
+      syncClassSessionUI();
     };
   }
 

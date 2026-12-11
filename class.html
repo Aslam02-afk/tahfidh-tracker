@@ -342,47 +342,16 @@
     </div>
   </section>
 
-  <!-- Class Session Mode (Standalone Control Bar) & Bulk Custom Dars Panel -->
+  <!-- Class Session Mode (Standalone Control Bar: Lecture / Exam) -->
   <div class="standalone-control-bar" id="classSessionCard">
     <div class="standalone-control-bar-head">
       <label class="section-heading" for="classSessionSelect" style="margin:0;" data-i18n="classSessionTitle">نوع جلسة الحلقة</label>
       <span id="classSessionHijri" style="font-size:0.74rem; color:var(--text-muted); font-weight:700;"></span>
     </div>
     <select id="classSessionSelect" class="form-input form-select session-mode-select">
-      <option value="tahfidh" data-i18n="sessionTahfidh">تحفيظ (حفظ ومراجعة)</option>
+      <option value="lecture" data-i18n="sessionLecture">درس</option>
       <option value="exam" data-i18n="sessionExam">اختبار</option>
-      <option value="dars" data-i18n="sessionDars">درس / محاضرة</option>
     </select>
-
-    <div id="bulkDarsPanel" class="bulk-dars-panel" style="display:none;">
-      <div class="form-group">
-        <label class="form-label" for="bulkDarsDate" data-i18n="bulkDarsDate">التاريخ</label>
-        <input id="bulkDarsDate" type="date" class="form-input" />
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="bulkDarsTopic" data-i18n="darsTopicLabel">موضوع الدرس / المحاضرة</label>
-        <input id="bulkDarsTopic" type="text" class="form-input" data-i18n-ph="darsTopicPh" placeholder="مثال: آداب طالب العلم، شرح حديث..." />
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="bulkDarsNote" data-i18n="sessionNoteLabel">ملاحظة</label>
-        <textarea id="bulkDarsNote" class="form-input" rows="2" placeholder="..."></textarea>
-      </div>
-      <div class="form-group" style="margin-bottom:12px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-          <span class="form-label" style="margin:0;" data-i18n="bulkDarsStudents">الطلاب</span>
-          <label class="bulk-select-all-label">
-            <input id="bulkDarsSelectAll" type="checkbox" checked />
-            <span data-i18n="selectAllStudents">تحديد الكل</span>
-            <span id="bulkDarsCountBadge" class="exam-mini-chip" style="font-size:0.72rem; font-weight:800;"></span>
-          </label>
-        </div>
-        <div id="bulkDarsStudentList" class="bulk-student-checklist"></div>
-      </div>
-      <button type="button" id="bulkDarsSaveBtn" class="btn btn-success btn-full" style="font-weight:800; display:flex; align-items:center; justify-content:center; gap:6px;">
-        <span data-tt-icon="book-open" data-tt-size="18"></span>
-        <span data-i18n="saveToAllStudents">حفظ لجميع الطلاب</span>
-      </button>
-    </div>
   </div>
 
   <!-- Standalone Search Student Input with Integrated Add-Student Action -->

@@ -582,7 +582,9 @@ function deleteStudentExam(studentId, examId) {
     }
     delete r.examId;
     delete r.examSummary;
-    if (r.sessionType === 'exam') r.sessionType = 'tahfidh';
+    delete r.examMode;
+    delete r.topics;
+    if (r.sessionType === 'exam') r.sessionType = 'lecture';
     return true;
   });
   const latest = s.exams.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
@@ -658,7 +660,7 @@ function deleteStudentLesson(studentId, lessonId) {
     }
     delete r.lessonId;
     delete r.dars;
-    if (r.sessionType === 'dars') r.sessionType = 'tahfidh';
+    if (r.sessionType === 'dars') r.sessionType = 'lecture';
     return true;
   });
   return dbSave(data);
@@ -676,16 +678,20 @@ function _loadClassSessionDefaultsMap() {
   }
 }
 
+function normalizeSessionType(val) {
+  return val === 'exam' ? 'exam' : 'lecture';
+}
+
 function getClassSessionDefault(classId, dateStr) {
-  if (!classId || !dateStr) return 'tahfidh';
+  if (!classId || !dateStr) return 'lecture';
   const map = _loadClassSessionDefaultsMap();
   const val = map[classId + ':' + dateStr];
-  return (val === 'exam' || val === 'dars' || val === 'tahfidh') ? val : 'tahfidh';
+  return normalizeSessionType(val);
 }
 
 function setClassSessionDefault(classId, dateStr, mode) {
   if (!classId || !dateStr) return;
-  const safeMode = (mode === 'exam' || mode === 'dars' || mode === 'tahfidh') ? mode : 'tahfidh';
+  const safeMode = normalizeSessionType(mode);
   try {
     const map = _loadClassSessionDefaultsMap();
     map[classId + ':' + dateStr] = safeMode;
