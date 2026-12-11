@@ -1554,13 +1554,50 @@ html[dir="ltr"] .tt-modal-box { direction: ltr; text-align: left; }
 /* =========================
    Brand Badges, Progress & Soft Danger (Light + Dark)
    ========================= */
-.class-count-num {
-  font-size: 1.3rem;
-  font-weight: 900;
-  color: var(--color-primary);
+.home-class-edit-btn {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  background: none;
+  border: none;
+  padding: 6px;
+  border-radius: 9px;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.72;
+  z-index: 1;
+  transition: opacity 150ms ease, background-color 150ms ease;
 }
-html.dark .class-count-num {
-  color: #F7F0E7;
+
+.home-class-edit-btn:hover {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+html.dark .home-class-edit-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.home-class-progress {
+  margin-top: 12px;
+}
+
+.home-class-progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  margin-bottom: 5px;
+  color: var(--text-muted);
+}
+
+.home-class-progress-count {
+  font-weight: 800;
+  color: var(--text-main);
 }
 
 .progress-fill {

@@ -76,31 +76,28 @@ function renderClasses() {
       : `<img src="icons/${genderIcon}.svg" alt="" style="${fallbackTeacherStyle}"${photoRefAttr}>`;
     const safeId = escapeHtml(h.id);
 
+    const editSvg = typeof ttIcon === 'function' ? ttIcon('edit', { size: 17 }) : '';
     return `
-      <article class="card" style="cursor:pointer; position:relative; ${cardBgStyle}" data-action="open-class" data-class-id="${safeId}">
-        <button type="button" style="position:absolute;top:10px;inset-inline-end:10px;background:none;border:none;padding:5px;cursor:pointer;opacity:0.45;z-index:1;"
+      <article class="card home-class-card" style="cursor:pointer; position:relative; ${cardBgStyle}" data-action="open-class" data-class-id="${safeId}">
+        <button type="button" class="home-class-edit-btn"
           data-action="edit-class" data-class-id="${safeId}" aria-label="${escapeHtml(t('edit'))}">
-          <img src="icons/edit icon.svg" style="width:18px;height:18px;" alt="">
+          ${editSvg || '<img src="icons/edit icon.svg" style="width:18px;height:18px;" alt="">'}
         </button>
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <div style="display:flex; align-items:flex-start; gap:12px;">
           ${teacherImgHtml}
-          <div style="flex:1;">
-            <div style="font-size:1.1rem; font-weight:900;">${escapeHtml(h.name)}</div>
+          <div style="flex:1; min-width:0; padding-inline-end:30px;">
+            <div style="font-size:1.1rem; font-weight:900; overflow-wrap:anywhere;">${escapeHtml(h.name)}</div>
             <div style="margin-top:4px; color:var(--text-muted); font-size:0.9rem;">${escapeHtml(t('teacher'))}: ${escapeHtml(h.teacher || '—')}</div>
             <div style="display:flex; gap:8px; margin-top:6px; align-items:center;">
               <img src="icons/${timeIcon}.svg" style="width:18px; height:18px; opacity:0.7;" alt="">
               ${salahLabel ? `<span style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(salahLabel)}</span>` : ''}
             </div>
           </div>
-          <div style="text-align:center; background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:8px 14px; border-radius:12px; min-width:54px;">
-            <div class="class-count-num">${students.length}</div>
-            <div style="font-size:0.7rem; color:var(--text-muted);">${escapeHtml(t('student'))}</div>
-          </div>
         </div>
-        <div style="margin-top:10px;">
-          <div style="display:flex; justify-content:space-between; font-size:0.8rem; margin-bottom:4px;">
+        <div class="home-class-progress">
+          <div class="home-class-progress-row">
             <span>${escapeHtml(t('progressToday'))}</span>
-            <span style="font-weight:700;">${doneToday} / ${students.length}</span>
+            <span class="home-class-progress-count">${doneToday} / ${students.length}</span>
           </div>
           <div style="background:var(--border); border-radius:6px; height:6px; overflow:hidden;">
             <div class="progress-fill" style="width:${pct}%;"></div>
