@@ -221,47 +221,131 @@ test('TahfidhPhotoStore offloads inline student photos to IndexedDB and inlines 
   assert.equal(exported.halaqah[0].teacherPhoto, sampleBase64);
 });
 
-test('TahfidhPinLock hashes 4-digit PINs with salted SHA-256 (never plaintext) and verifies correctly', async () => {
-  const { ctx, localStorage } = loadClientContext();
-  const pinLock = ctx.TahfidhPinLock;
+test('Device-Passcode-Only App Lock uses WebAuthn platform userVerification, 60s background timeout, and stale-credential recovery', async () => {
+  const { ctx, localStorage, sessionStorage } = loadClientContext();
+  ctx.Buffer = Buffer;
 
-  assert.equal(pinLock.isValidPinFormat('4829'), true);
-  assert.equal(pinLock.isValidPinFormat('123'), false);
-  assert.equal(pinLock.isValidPinFormat('12345'), false);
-  assert.equal(pinLock.isValidPinFormat('12a4'), false);
+  let platformAvailable = false;
+  let createCalls = [];
+  let getCalls = [];
+  let getBehavior = 'ok';
+  let createBehavior = 'ok';
 
-  // Rejects invalid PIN format
-  const badSet = await pinLock.setPin('12');
-  assert.equal(badSet.ok, false);
-  assert.equal(pinLock.isEnabled(), false);
+  ctx.PublicKeyCredential = {
+    isUserVerifyingPlatformAuthenticatorAvailable: async () => platformAvailable
+  };
+  ctx.navigator.credentials = {
+    create: async (opts) => {
+      createCalls.push(opts);
+      if (createBehavior === 'cancel') {
+        const e = new Error('User cancelled');
+        e.name = 'NotAllowedError';
+        throw e;
+      }
+      return { rawId: new Uint8Array([10, 20, 30, 40, createCalls.length]).buffer };
+    },
+    get: async (opts) => {
+      getCalls.push(opts);
+      if (getBehavior === 'stale') {
+        const e = new Error('Credential invalidated after OS biometric change');
+        e.name = 'InvalidStateError';
+        throw e;
+      }
+      if (getBehavior === 'cancel') {
+        const e = new Error('User cancelled');
+        e.name = 'NotAllowedError';
+        throw e;
+      }
+      return { id: 'ok-assertion' };
+    }
+  };
 
-  // Enables valid 4-digit PIN and stores only salted SHA-256 hash
-  const okSet = await pinLock.setPin('4829');
-  assert.equal(okSet.ok, true);
-  assert.equal(pinLock.isEnabled(), true);
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/app-lock.js'), 'utf8'), ctx);
+  const appLock = ctx.TahfidhAppLock;
 
-  const rawStored = localStorage.getItem('tahfidh_app_pin_v1');
-  assert.ok(rawStored);
-  assert.equal(rawStored.includes('4829'), false, 'Plaintext PIN must NEVER be stored');
-  const parsed = JSON.parse(rawStored);
-  assert.match(parsed.salt, /^[0-9a-f]{32}$/);
-  assert.match(parsed.hash, /^[0-9a-f]{64}$/);
+  // OFF by default
+  assert.equal(appLock.isEnabled(), false);
+  assert.equal(appLock.isSessionUnlocked(), false);
 
-  // Distinct salts yield distinct hashes for the same PIN
-  const otherHash = await pinLock.hashPin('4829', pinLock.generateSalt());
-  assert.notEqual(otherHash, parsed.hash);
+  // When device has no platform passcode/biometrics, stays OFF with 'unavailable'
+  const unavailRes = await appLock.enableAppLock();
+  assert.equal(unavailRes.ok, false);
+  assert.equal(unavailRes.reason, 'unavailable');
+  assert.equal(appLock.isEnabled(), false);
 
-  // Verification passes for right PIN and fails for wrong PIN
-  assert.equal(await pinLock.verifyPin('4829'), true);
-  assert.equal(await pinLock.verifyPin('0000'), false);
-  assert.equal(await pinLock.verifyPin('482'), false);
+  // When platform authenticator is available, enables strictly via platform userVerification: 'required'
+  platformAvailable = true;
+  const enRes = await appLock.enableAppLock();
+  assert.equal(enRes.ok, true);
+  assert.equal(appLock.isEnabled(), true);
+  assert.equal(localStorage.getItem('appLockEnabled'), '1');
+  assert.equal(sessionStorage.getItem('tahfidh_unlocked'), '1');
+  assert.equal(createCalls.length, 1);
+  assert.equal(createCalls[0].publicKey.authenticatorSelection.authenticatorAttachment, 'platform');
+  assert.equal(createCalls[0].publicKey.authenticatorSelection.userVerification, 'required');
 
-  // Disabling requires the correct current PIN
-  const wrongDisable = await pinLock.disablePin('0000');
-  assert.equal(wrongDisable.ok, false);
-  assert.equal(pinLock.isEnabled(), true);
+  // Backgrounding for <= 60s keeps session unlocked
+  const t0 = 1_700_000_000_000;
+  appLock.handleVisibilityChange('hidden', t0);
+  const shortReturn = appLock.handleVisibilityChange('visible', t0 + 30_000);
+  assert.equal(shortReturn.locked, false);
+  assert.equal(sessionStorage.getItem('tahfidh_unlocked'), '1');
 
-  const okDisable = await pinLock.disablePin('4829');
+  // Backgrounding for > 60s clears tahfidh_unlocked and re-locks
+  appLock.handleVisibilityChange('hidden', t0 + 40_000);
+  const longReturn = appLock.handleVisibilityChange('visible', t0 + 105_000);
+  assert.equal(longReturn.locked, true);
+  assert.equal(sessionStorage.getItem('tahfidh_unlocked'), null);
+
+  // Stale credential after OS biometric change automatically falls back to fresh credentials.create()
+  getBehavior = 'stale';
+  const recovered = await appLock.verifyDeviceLock();
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.method, 're-registered');
+  assert.equal(getCalls.length, 1);
+  assert.equal(getCalls[0].publicKey.userVerification, 'required');
+  assert.equal(createCalls.length, 2);
+
+  // Disabling requires phone verification first: cancelled verification keeps App Lock ON
+  getBehavior = 'cancel';
+  const cancelDisable = await appLock.disableAppLock();
+  assert.equal(cancelDisable.ok, false);
+  assert.equal(appLock.isEnabled(), true);
+
+  // Successful verification disables App Lock cleanly
+  getBehavior = 'ok';
+  const okDisable = await appLock.disableAppLock();
   assert.equal(okDisable.ok, true);
-  assert.equal(pinLock.isEnabled(), false);
+  assert.equal(appLock.isEnabled(), false);
+  assert.equal(localStorage.getItem('appLockEnabled'), '0');
+});
+
+test('Settings UI fixes: explicit vector rating stars, Terms icon, collapsed Contact row, zero custom PIN pad, and app-lock.js loaded on all app pages', () => {
+  const settingsHtml = fs.readFileSync(path.join(ROOT, 'settings.html'), 'utf8');
+  const navJs = fs.readFileSync(path.join(ROOT, 'js/nav.js'), 'utf8');
+
+  // 5 explicit inline SVG star buttons in #starContainer
+  const starMatches = settingsHtml.match(/class="tt-star"[\s\S]*?<svg[^>]*viewBox="0 0 24 24"/g) || [];
+  assert.equal(starMatches.length, 5, 'settings.html must render 5 explicit vector SVG star buttons');
+
+  // Terms of Use row has explicit inline shield SVG inside .settings-row-icon-badge
+  assert.ok(settingsHtml.includes('id="privacyPolicyRow"'), 'settings.html must have #privacyPolicyRow');
+  assert.ok(settingsHtml.includes('M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'), 'Terms of Use row must include explicit inline shield SVG');
+
+  // Contact row is collapsed by default
+  assert.ok(settingsHtml.includes('id="contactRowTrigger"') && settingsHtml.includes('aria-expanded="false"'));
+  assert.ok(settingsHtml.includes('id="contactExpandBody"') && settingsHtml.includes('style="display:none;" hidden'));
+
+  // Zero custom in-app PIN pad or password modal
+  assert.ok(!settingsHtml.includes('id="pinSetupModal"'), 'settings.html must not contain a custom PIN setup modal');
+  assert.ok(settingsHtml.includes('id="appLockToggle"'), 'settings.html must expose #appLockToggle');
+
+  // Dynamic tab mounting hydrates icons cleanly
+  assert.ok(navJs.includes('hydrateIcons(adopted)'), 'nav.js must hydrate icons when mounting tab views');
+
+  // All required app pages load js/app-lock.js
+  for (const page of ['index.html', 'class.html', 'record.html', 'live-exam.html', 'student-detail.html', 'fees.html', 'quran.html', 'settings.html']) {
+    const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+    assert.ok(html.includes('src="js/app-lock.js"'), `${page} must load js/app-lock.js`);
+  }
 });

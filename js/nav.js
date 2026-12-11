@@ -376,7 +376,8 @@
     stage.appendChild(adopted);
     mountedTabs.add(tab);
 
-    // Sync language, dark mode icon, and theme highlights inside newly mounted view
+    // Sync language, vector icons, dark mode icon, and theme highlights inside newly mounted view
+    if (typeof hydrateIcons === 'function') hydrateIcons(adopted);
     if (typeof applyLang === 'function') applyLang();
     if (typeof updateDarkIcon === 'function') updateDarkIcon();
     if (typeof initTheme === 'function') initTheme();
@@ -384,6 +385,7 @@
     await loadScriptOnce(cfg.script);
 
     // Re-sync after script init (e.g., settings rate UI text)
+    if (typeof hydrateIcons === 'function') hydrateIcons(adopted);
     if (typeof applyLang === 'function') applyLang();
     if (typeof updateDarkIcon === 'function') updateDarkIcon();
   }

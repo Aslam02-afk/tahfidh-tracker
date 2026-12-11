@@ -1473,21 +1473,186 @@ html.dark .tt-icon-btn { background: rgba(255,255,255,0.06); }
   border: 1px solid var(--border);
   border-radius: 14px;
   background: rgba(183, 144, 46, 0.06);
+  color: var(--text-muted);
   padding: 10px 0;
-  font-size: 22px;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   text-align: center;
-  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s, color 0.18s;
+}
+
+.tt-star svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
 }
 
 .tt-star:active { transform: scale(0.9); }
 
 .tt-star.active {
-  border-color: rgba(183, 144, 46, 0.6);
-  background: rgba(183, 144, 46, 0.14);
+  border-color: rgba(197, 155, 39, 0.65);
+  background: rgba(197, 155, 39, 0.16);
+  color: #C59B27;
 }
 
 html.dark .tt-star { background: rgba(183, 144, 46, 0.08); }
+
+/* Unified Settings Row Cards (Contact, Rate Us, Terms of Use) */
+.settings-row-card {
+  cursor: pointer;
+}
+
+.settings-row-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.settings-row-icon-badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--grad-navy-soft);
+  color: #F3D98B;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.settings-row-chevron {
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+  opacity: 0.55;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 200ms ease;
+}
+
+.settings-row-card.is-expanded .settings-row-chevron {
+  transform: rotate(90deg);
+}
+
+.settings-collapsible-body {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+/* Device-Passcode-Only App Lock Fullscreen Overlay */
+.tt-applock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10055;
+  background: var(--grad-navy-primary);
+  color: #FFFFFF;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.tt-applock-overlay.show {
+  display: flex;
+}
+
+.tt-applock-card {
+  width: min(100%, 350px);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(197, 155, 39, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-radius: 24px;
+  padding: 28px 22px;
+  text-align: center;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.4);
+}
+
+.tt-applock-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  margin-bottom: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+.tt-applock-icon-ring {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: rgba(197, 155, 39, 0.16);
+  border: 1.5px solid rgba(197, 155, 39, 0.5);
+  color: #F3D98B;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tt-applock-title {
+  font-size: 1.2rem;
+  font-weight: 900;
+  margin: 0 0 6px;
+  color: #FFFFFF;
+}
+
+.tt-applock-desc {
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.82);
+  margin: 0 0 14px;
+}
+
+.tt-applock-status {
+  min-height: 20px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #FDE68A;
+  margin-bottom: 12px;
+}
+
+.tt-applock-btn {
+  width: 100%;
+  border: none;
+  border-radius: 14px;
+  padding: 0.88rem 1rem;
+  background: linear-gradient(135deg, #C59B27 0%, #DFBA4F 100%);
+  color: #0C2D54;
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(197, 155, 39, 0.32);
+  transition: transform 140ms ease, opacity 150ms ease;
+}
+
+.tt-applock-btn:active {
+  transform: scale(0.97);
+}
+
+.tt-applock-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
 
 /* Inputs inside modal */
 .tt-modal-box input,
