@@ -299,12 +299,11 @@
           ${iconSvg('edit', { size: 18 })}
           <span>${escapeHtml(t('editStudent'))}</span>
         </button>
-        ${halaqah && halaqah.feesEnabled ? `
         <button type="button" class="btn btn-secondary btn-full" style="margin-bottom:8px; padding:0.82rem; font-size:0.95rem; display:flex; align-items:center; justify-content:center; gap:8px;"
           data-action="open-fees">
-          <img src="icons/fee icon.svg" style="width:18px; height:18px;" alt="">
-          <span>${isAr ? 'سجل الرسوم' : 'Fees Record'}</span>
-        </button>` : ''}
+          ${iconSvg('receipt', { size: 18 })}
+          <span>${escapeHtml(t('feesRecordBtn'))}</span>
+        </button>
       </section>
 
       <div class="standalone-action-wrap">
@@ -606,7 +605,7 @@
           location.href = classId ? `class.html?classId=${encClassId}` : 'index.html';
         }
       } else if (action === 'open-fees') {
-        location.href = `fees.html?classId=${encClassId}&studentId=${encStudentId}`;
+        location.href = `fees.html?studentId=${encStudentId}&classId=${encClassId}`;
       }
     });
   }

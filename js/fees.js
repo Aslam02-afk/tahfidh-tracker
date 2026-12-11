@@ -1,14 +1,24 @@
 // js/fees.js
 (function () {
-  const classId   = getQueryParam('classId');
-  const studentId = getQueryParam('studentId');
+  const rawClassId = getQueryParam('classId');
+  const studentId  = getQueryParam('studentId');
+  let resolvedClassId = rawClassId || '';
 
-  // Back button — force reload class page so fee icon updates immediately
+  let _student = null;
+  let _halaqah = null;
+  let _unpaidPeriods = [];
+  let _initialScrolled = false;
+
+  // Back button — return to Student Details when opened from there, otherwise Class page
   const backBtn = document.getElementById('backBtn');
   if (backBtn) {
     backBtn.onclick = () => {
-      if (classId) {
-        location.href = `class.html?classId=${classId}`;
+      const targetClassId = resolvedClassId || (_student && _student.classId) || '';
+      const cameFromDetail = typeof document !== 'undefined' && document.referrer && document.referrer.includes('student-detail.html');
+      if (cameFromDetail && studentId) {
+        location.href = `student-detail.html?classId=${encodeURIComponent(targetClassId)}&studentId=${encodeURIComponent(studentId)}`;
+      } else if (targetClassId) {
+        location.href = `class.html?classId=${encodeURIComponent(targetClassId)}`;
       } else if (window.history.length > 1) {
         window.history.back();
       } else {
@@ -17,31 +27,32 @@
     };
   }
 
-  let _student = null;
-  let _halaqah = null;
-  let _unpaidPeriods = [];
-
   // ── Period helpers ────────────────────────────────────────────────────────
 
+  function getEffectiveFeePeriod(halaqah) {
+    return (halaqah && halaqah.feePeriod) ? halaqah.feePeriod : 'monthly';
+  }
+
   function getPeriodLabel(periodKey, feePeriod, isAr) {
+    const mode = feePeriod || 'monthly';
     // periodKey format: '2026-01' for monthly, '2026-W04' for weekly, '2026-T1' for term
-    if (feePeriod === 'monthly') {
+    if (mode === 'monthly' || mode === 'custom') {
       const [y, m] = periodKey.split('-');
       const date = new Date(Number(y), Number(m) - 1, 1);
       return date.toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { month: 'long', year: 'numeric', calendar: 'gregory' });
     }
-    if (feePeriod === 'weekly') {
+    if (mode === 'weekly') {
       return (isAr ? 'الأسبوع ' : 'Week ') + periodKey.split('-W')[1] + ' — ' + periodKey.split('-W')[0];
     }
-    if (feePeriod === 'term') {
-      const [y, t] = periodKey.split('-T');
-      return (isAr ? 'الفصل ' : 'Term ') + t + ' — ' + y;
+    if (mode === 'term') {
+      const [y, tNum] = periodKey.split('-T');
+      return (isAr ? 'الفصل ' : 'Term ') + tNum + ' — ' + y;
     }
     return periodKey;
   }
 
   function getAllPeriods(startMonth, feePeriod) {
-    return getFeePeriods(startMonth, feePeriod);
+    return getFeePeriods(startMonth, feePeriod || 'monthly');
   }
 
   function getPaidPeriods(student) {
@@ -52,8 +63,10 @@
     return paid;
   }
 
-  function getTotalBalance(student, halaqah) {
-    const periods   = getAllPeriods(student.feeStartMonth, halaqah.feePeriod);
+  function getTotalBalance(student, halaqah, opts) {
+    const mode = getEffectiveFeePeriod(halaqah);
+    const startMonth = student.feeStartMonth || (opts && opts.fallbackCurrentMonth ? localMonthStr() : '');
+    const periods   = getAllPeriods(startMonth, mode);
     const paid      = getPaidPeriods(student);
     const unpaid    = periods.filter(p => !paid.has(p));
     const feeAmount = student.feeAmount || 0;
@@ -114,8 +127,9 @@
     // Set currency
     qs('paymentCurrency').textContent = _halaqah.feeCurrency || '';
 
-    // Build period checkboxes — show all unpaid periods
-    const summary = getTotalBalance(_student, _halaqah);
+    // Build period checkboxes — default to current month if feeStartMonth was not yet set
+    const summary = getTotalBalance(_student, _halaqah, { fallbackCurrentMonth: true });
+    const mode = getEffectiveFeePeriod(_halaqah);
     _unpaidPeriods = summary.unpaidPeriods;
 
     let html = '';
@@ -126,7 +140,7 @@
       </div>`;
     } else {
       _unpaidPeriods.forEach(p => {
-        const label = getPeriodLabel(p, _halaqah.feePeriod, isAr);
+        const label = getPeriodLabel(p, mode, isAr);
         html += `
           <label style="display:flex; align-items:center; gap:10px; padding:8px; background:var(--surface-subtle); border:1px solid var(--color-border-subtle); border-radius:8px; cursor:pointer;">
             <input type="checkbox" value="${escapeHtml(p)}" style="width:18px; height:18px; cursor:pointer;" />
@@ -148,6 +162,33 @@
     qs('paymentModal').style.display = 'none';
   };
 
+  window.saveQuickFeeSetup = function() {
+    if (!_student || !_halaqah) return;
+    const amtEl = document.getElementById('quickFeeAmount');
+    const startEl = document.getElementById('quickFeeStartMonth');
+    const curEl = document.getElementById('quickFeeCurrency');
+    const amt = parseFloat(amtEl ? amtEl.value : '0') || 0;
+    const startMonth = (startEl && /^\d{4}-\d{2}$/.test(startEl.value)) ? startEl.value : localMonthStr();
+    const currency = curEl ? curEl.value.trim() : (_halaqah.feeCurrency || '');
+
+    const data = dbLoad();
+    const st = data.students.find(s => s.id === _student.id);
+    const hl = data.halaqah.find(h => h.id === _halaqah.id);
+    if (!st || !hl) return;
+
+    st.feeAmount = amt;
+    st.feeStartMonth = startMonth;
+    if (!hl.feesEnabled) hl.feesEnabled = true;
+    if (!hl.feePeriod) hl.feePeriod = 'monthly';
+    if (currency) hl.feeCurrency = currency;
+
+    if (!saveClass(hl)) return;
+    if (!saveStudent(st)) return;
+
+    showToast(t('feeSetupSavedMsg'), 'ok');
+    renderFees();
+  };
+
   window.savePayment = function() {
     const rawAmount = parseFloat(qs('paymentAmount').value);
     const method    = qs('paymentMethod').value;
@@ -166,6 +207,9 @@
       ? rawAmount
       : (checked.length * (student.feeAmount || 0));
 
+    if (!student.feeStartMonth) {
+      student.feeStartMonth = localMonthStr();
+    }
     if (!student.feePayments) student.feePayments = [];
     student.feePayments.push({
       id:     uid(),
@@ -174,6 +218,14 @@
       method: method,
       date:   localDateStr(),
     });
+
+    if (_halaqah && !_halaqah.feesEnabled) {
+      const updatedH = Object.assign({}, _halaqah, {
+        feesEnabled: true,
+        feePeriod: _halaqah.feePeriod || 'monthly'
+      });
+      saveClass(updatedH);
+    }
 
     if (!saveStudent(student)) return;
     closePaymentModal();
@@ -275,13 +327,47 @@
 
   function renderFees() {
     const data    = dbLoad();
-    _student      = data.students.find(s => s.id === studentId);
-    _halaqah      = data.halaqah.find(h => h.id === classId);
+    _student      = studentId ? data.students.find(s => s.id === studentId) : null;
+    resolvedClassId = rawClassId || (_student ? _student.classId : '') || '';
+    _halaqah      = resolvedClassId ? data.halaqah.find(h => h.id === resolvedClassId) : null;
     const container = qs('feesContainer');
+    if (!container) return;
+
+    // If opened with classId only (no studentId), show class student picker for fees
+    if (!studentId && _halaqah) {
+      const isArList = getLang() !== 'en';
+      const classStudents = typeof getStudentsByClass === 'function'
+        ? getStudentsByClass(_halaqah.id)
+        : data.students.filter(s => s.classId === _halaqah.id);
+      qs('pageTitle').textContent = _halaqah.name;
+      const chevSvg = typeof ttIcon === 'function' ? ttIcon('chevron-right', { size: 16 }) : '';
+      const receiptSvg = typeof ttIcon === 'function' ? ttIcon('receipt', { size: 18 }) : '';
+      if (!classStudents.length) {
+        container.innerHTML = `<div class="card" style="text-align:center; padding:2rem; color:var(--text-muted);">${escapeHtml(t('noStudents'))}</div>`;
+        return;
+      }
+      container.innerHTML = `<section class="card">
+        <div style="font-size:0.95rem; font-weight:800; margin-bottom:10px; display:flex; align-items:center; gap:8px;">
+          ${receiptSvg}<span>${escapeHtml(t('feesRecordTitle'))} — ${escapeHtml(_halaqah.name)}</span>
+        </div>
+        ${classStudents.map(st => {
+          const bal = getTotalBalance(st, _halaqah);
+          const href = `fees.html?studentId=${encodeURIComponent(st.id)}&classId=${encodeURIComponent(_halaqah.id)}`;
+          return `<a href="${href}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 4px; border-bottom:1px solid var(--border); color:inherit; text-decoration:none;">
+            <span style="font-weight:800; font-size:0.92rem;">${escapeHtml(st.name)}</span>
+            <span style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:800; color:${bal.balance > 0 ? '#DC2626' : '#16A34A'};">
+              <span>${escapeHtml(bal.balance)} ${escapeHtml(_halaqah.feeCurrency || '')}</span>
+              ${chevSvg}
+            </span>
+          </a>`;
+        }).join('')}
+      </section>`;
+      return;
+    }
 
     if (!_student || !_halaqah) {
       const isArMissing = getLang() !== 'en';
-      const backHref = classId ? `class.html?classId=${encodeURIComponent(classId)}` : 'index.html';
+      const backHref = resolvedClassId ? `class.html?classId=${encodeURIComponent(resolvedClassId)}` : 'index.html';
       container.innerHTML = `<div class="card" style="text-align:center; padding:2rem;">
         <div style="font-size:1.05rem; font-weight:900; margin-bottom:8px;">${escapeHtml(isArMissing ? 'الطالب غير موجود' : 'Student Not Found')}</div>
         <button type="button" class="btn btn-primary" onclick="location.href='${backHref}'">${escapeHtml(isArMissing ? 'العودة' : 'Go Back')}</button>
@@ -293,16 +379,20 @@
     qs('pageTitle').textContent = _student.name;
 
     const isAr    = getLang() === 'ar';
+    const mode    = getEffectiveFeePeriod(_halaqah);
     const summary = getTotalBalance(_student, _halaqah);
     const currency = _halaqah.feeCurrency || '';
     const hasBalance = summary.balance > 0;
+    const walletSvg = typeof ttIcon === 'function' ? ttIcon('wallet', { size: 17 }) : '';
+    const bellSvg   = typeof ttIcon === 'function' ? ttIcon('bell', { size: 17 }) : '';
+    const saveSvg   = typeof ttIcon === 'function' ? ttIcon('save', { size: 16 }) : '';
 
     let html = '';
 
     // ── Summary card ──
     const safeCurrency = escapeHtml(currency);
     html += `
-      <section class="card" style="background:${hasBalance ? 'linear-gradient(135deg,#7F1D1D,#DC2626)' : 'var(--grad-navy-primary)'}; color:#fff; border:${hasBalance ? 'none' : '1px solid rgba(183,144,46,0.35)'};">
+      <section id="feesStudentSummary" class="card" style="background:${hasBalance ? 'linear-gradient(135deg,#7F1D1D,#DC2626)' : 'var(--grad-navy-primary)'}; color:#fff; border:${hasBalance ? 'none' : '1px solid rgba(183,144,46,0.35)'};">
         <div style="font-size:0.85rem; opacity:0.9; margin-bottom:4px;">${isAr ? 'سجل رسوم' : 'Fee Record'} — ${escapeHtml(_student.name)}</div>
         <div style="font-size:0.82rem; opacity:0.8; margin-bottom:14px;">${escapeHtml(_halaqah.name)}</div>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; text-align:center;">
@@ -326,13 +416,39 @@
       <div style="display:flex; gap:8px; margin-bottom:0.9rem;">
         <button class="btn btn-success" style="flex:1; padding:0.75rem; font-size:0.9rem; display:flex; align-items:center; justify-content:center; gap:6px;"
           onclick="openPaymentModal()">
-          <img src="icons/wallet icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt=""> <span>${isAr ? 'تسجيل دفعة' : 'Record Payment'}</span>
+          ${walletSvg} <span>${isAr ? 'تسجيل دفعة' : 'Record Payment'}</span>
         </button>
         <button class="btn" style="flex:1; padding:0.75rem; font-size:0.9rem; background:#FEF3C7; color:#92400E; display:flex; align-items:center; justify-content:center; gap:6px;"
           onclick="sendFeeReminder()">
-          <img src="icons/bell icon.svg" style="width:16px; height:16px;" alt=""> <span>${isAr ? 'إرسال تذكير' : 'Send Reminder'}</span>
+          ${bellSvg} <span>${isAr ? 'إرسال تذكير' : 'Send Reminder'}</span>
         </button>
       </div>`;
+
+    // ── Quick Fee Setup when student has not had feeStartMonth configured yet ──
+    if (!_student.feeStartMonth) {
+      html += `
+        <section class="card">
+          <div style="font-size:0.95rem; font-weight:900; margin-bottom:4px;">${escapeHtml(t('setupStudentFeeTitle'))}</div>
+          <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px;">${escapeHtml(t('setupStudentFeeDesc'))}</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+            <div>
+              <label class="form-label" for="quickFeeAmount">${escapeHtml(t('feeAmountStudentLabel'))}</label>
+              <input id="quickFeeAmount" class="form-input" type="number" min="0" value="${escapeHtml(_student.feeAmount || '')}" placeholder="0" />
+            </div>
+            <div>
+              <label class="form-label" for="quickFeeCurrency">${escapeHtml(t('feeCurrencyLabel'))}</label>
+              <input id="quickFeeCurrency" class="form-input" type="text" value="${safeCurrency}" placeholder="${escapeHtml(t('feeCurrencyPh'))}" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="quickFeeStartMonth">${escapeHtml(t('feeStartMonthLabel'))}</label>
+            <input id="quickFeeStartMonth" class="form-input" type="month" value="${escapeHtml(localMonthStr())}" />
+          </div>
+          <button type="button" class="btn btn-primary btn-full" style="display:flex; align-items:center; justify-content:center; gap:6px;" onclick="saveQuickFeeSetup()">
+            ${saveSvg}<span>${escapeHtml(t('saveFeeSetupBtn'))}</span>
+          </button>
+        </section>`;
+    }
 
     // ── Periods list ──
     html += `<section class="card">
@@ -345,7 +461,7 @@
     } else {
       [...summary.allPeriods].reverse().forEach(period => {
         const isPaid = summary.paidSet.has(period);
-        const label  = getPeriodLabel(period, _halaqah.feePeriod, isAr);
+        const label  = getPeriodLabel(period, mode, isAr);
 
         // Find payment details if paid
         let paymentInfo = '';
@@ -410,6 +526,17 @@
     }
 
     container.innerHTML = html;
+
+    if (!_initialScrolled && studentId) {
+      _initialScrolled = true;
+      const summaryEl = document.getElementById('feesStudentSummary');
+      if (summaryEl && typeof summaryEl.scrollIntoView === 'function') {
+        summaryEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      if (getQueryParam('action') === 'pay') {
+        openPaymentModal();
+      }
+    }
   }
 
   const feesContainer = qs('feesContainer');

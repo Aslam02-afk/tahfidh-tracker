@@ -171,3 +171,36 @@ test('Ayah-level bookmarks save, deduplicate/update, undo, and survive JSON back
   assert.ok(quranJs.includes('LONG_TAP_MS   = 450') && quranJs.includes('LONG_TAP_SLOP = 8'));
   assert.ok(quranHtml.includes('data-jump-tab="bookmarks"') && quranHtml.includes('id="jumpBookmarksList"'));
 });
+
+test('Home class cards use swipe gestures (left=delete, right=settings/edit) and student detail links directly to Fees Record', () => {
+  const icons = require(path.join(ROOT, 'js/icons.js'));
+  assert.ok(icons.ICON_PATHS.settings, 'icons.js must define settings SVG');
+  assert.ok(icons.ICON_PATHS.wallet, 'icons.js must define wallet SVG');
+  assert.ok(icons.ICON_PATHS.receipt, 'icons.js must define receipt SVG');
+
+  const homeJs = fs.readFileSync(path.join(ROOT, 'js/home.js'), 'utf8');
+  assert.ok(homeJs.includes('class="swipe-class-row"'), 'home.js must wrap class cards in .swipe-class-row');
+  assert.ok(homeJs.includes('class="swipe-details-bg"'), 'home.js must include swipe-right settings/edit background');
+  assert.ok(homeJs.includes('class="swipe-delete-bg"'), 'home.js must include swipe-left delete background');
+  assert.ok(homeJs.includes('attachClassCardGestures('), 'home.js must attach swipe gesture coordinator');
+  assert.ok(homeJs.includes('openClassSettingsModal('), 'home.js must open Class Settings & Edit modal on swipe right');
+  assert.ok(!homeJs.includes('data-action="edit-class"'), 'home.js must not render inline edit-class buttons');
+  assert.ok(!homeJs.includes('data-action="delete-class"'), 'home.js must not render inline delete-class buttons');
+  assert.ok(!homeJs.includes('home-class-edit-btn'), 'home.js must not render .home-class-edit-btn');
+
+  const styleCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  assert.ok(styleCss.includes('.swipe-class-row'), 'style.css must style .swipe-class-row');
+  assert.ok(styleCss.includes('.swipe-class-card'), 'style.css must style .swipe-class-card');
+  assert.ok(!styleCss.includes('.home-class-edit-btn'), 'style.css must remove obsolete .home-class-edit-btn');
+
+  const detailJs = fs.readFileSync(path.join(ROOT, 'js/student-detail.js'), 'utf8');
+  assert.ok(detailJs.includes("iconSvg('receipt'"), 'student-detail.js must use crisp receipt SVG icon for Fees Record');
+  assert.ok(detailJs.includes('data-action="open-fees"'), 'student-detail.js must render open-fees button');
+  assert.ok(!detailJs.includes('halaqah && halaqah.feesEnabled ?'), 'Fees Record button must always be accessible in student-detail.js');
+  assert.ok(detailJs.includes('fees.html?studentId=${encStudentId}&classId=${encClassId}'), 'student-detail.js must deep-link to fees.html?studentId=...&classId=...');
+
+  const feesJs = fs.readFileSync(path.join(ROOT, 'js/fees.js'), 'utf8');
+  assert.ok(feesJs.includes("resolvedClassId = rawClassId || (_student ? _student.classId : '')"), 'fees.js must infer classId from student when classId param is omitted');
+  assert.ok(feesJs.includes('id="feesStudentSummary"'), 'fees.js must mark student fee summary for deep-link focus/scroll');
+  assert.ok(feesJs.includes('window.saveQuickFeeSetup'), 'fees.js must allow immediate fee setup when student feeStartMonth is unset');
+});
