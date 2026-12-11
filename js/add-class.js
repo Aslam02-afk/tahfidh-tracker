@@ -117,6 +117,22 @@
     });
   };
 
+  // ── Track Scope & Juz Numbering Order ────────────────────────────────────
+  function syncClassJuzOrderVisibility() {
+    var scopeEl = qs('classTrackScope');
+    var wrapEl  = qs('classJuzOrderWrap');
+    if (!wrapEl) return;
+    var scope = scopeEl ? scopeEl.value : 'mixed';
+    var show = typeof shouldShowClassJuzOrder === 'function'
+      ? shouldShowClassJuzOrder({ trackScope: scope })
+      : (scope !== 'qaida');
+    wrapEl.style.display = show ? 'block' : 'none';
+  }
+
+  if (qs('classTrackScope')) {
+    qs('classTrackScope').onchange = syncClassJuzOrderVisibility;
+  }
+
   // ── Load existing class for edit ──────────────────────────────────────────
   if (isEdit) {
     const h = getHalaqahById(classId);
@@ -125,6 +141,9 @@
       qs("className").value         = h.name;
       qs("teacherName").value       = h.teacher || "";
       if (qs("notes")) qs("notes").value = h.notes || "";
+      if (qs("classTrackScope")) qs("classTrackScope").value = (typeof isClassQaidaOnly === 'function' && isClassQaidaOnly(h)) ? 'qaida' : 'mixed';
+      if (qs("classJuzOrder")) qs("classJuzOrder").value = typeof normalizeClassJuzOrder === 'function' ? normalizeClassJuzOrder(h.juzOrder) : (h.juzOrder || 'standard');
+      syncClassJuzOrderVisibility();
       qs("btnDelete").style.display = "block";
       if (h.cardTheme)     selectCardTheme(h.cardTheme);
       if (h.teacherGender) selectGender(h.teacherGender);
@@ -185,6 +204,11 @@
       ? SCHEDULE_DAY_KEYS.filter(d => !selectedClassDays.includes(d))
       : (existingClass && Array.isArray(existingClass.weekendDays) ? existingClass.weekendDays : []);
 
+    const trackScope = qs("classTrackScope") ? qs("classTrackScope").value : (existingClass?.trackScope || 'mixed');
+    const juzOrder = qs("classJuzOrder")
+      ? (typeof normalizeClassJuzOrder === 'function' ? normalizeClassJuzOrder(qs("classJuzOrder").value) : qs("classJuzOrder").value)
+      : (typeof normalizeClassJuzOrder === 'function' ? normalizeClassJuzOrder(existingClass?.juzOrder) : 'standard');
+
     const halaqah = Object.assign({}, existingClass || {}, {
       id:              isEdit ? classId : uid(),
       name:            name,
@@ -195,6 +219,8 @@
       cardTheme:       qs("cardTheme").value || 'none',
       teacherPhoto:    safePhotoUrl(teacherPhotoBase64) || '',
       notes:           qs("notes") ? qs("notes").value.trim() : (existingClass?.notes || ''),
+      trackScope:      trackScope === 'qaida' ? 'qaida' : 'mixed',
+      juzOrder:        juzOrder,
       classDays:       selectedClassDays,
       weekendDays:     syncedWeekendDays,
       feesEnabled:     feesEnabled,
@@ -228,5 +254,6 @@
   if (!isEdit) {
     selectSalahTime('dhuhr');
     selectFeePeriod('monthly');
+    syncClassJuzOrderVisibility();
   }
 })();

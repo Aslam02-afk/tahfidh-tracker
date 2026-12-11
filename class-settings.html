@@ -149,6 +149,21 @@
 
 <main class="main-content">
 
+  <!-- ══ 0. Class Juz Numbering Order (Tahfidh / Muraja'ah / Mixed) ═══════ -->
+  <section class="card" id="csJuzOrderCard">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+      <span data-tt-icon="book-open" data-tt-size="20"></span>
+      <div style="font-weight:900; font-size:1.02rem;" data-i18n="classJuzOrderLabel">ترتيب الأجزاء</div>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <select id="csJuzOrderSelect" class="form-input form-select">
+        <option value="standard" data-i18n="juzOrderOptStandard">الترتيب العادي (من البقرة ١ ← ٣٠)</option>
+        <option value="reverse" data-i18n="juzOrderOptReverse">الترتيب العكسي (من جزء عمّ ٣٠ ← ١)</option>
+        <option value="both" data-i18n="juzOrderOptBoth">كلاهما (تحديد لكل طالب)</option>
+      </select>
+    </div>
+  </section>
+
   <!-- ══ 1. Holiday Manager ═══════════════════════════════════════════════ -->
   <section class="card">
     <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">

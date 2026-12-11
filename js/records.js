@@ -494,8 +494,8 @@
       return;
     }
 
-    var activeOrder = (typeof getEffectiveJuzNumberingOrder === 'function')
-      ? getEffectiveJuzNumberingOrder()
+    var activeOrder = (typeof getEffectiveJuzOrder === 'function')
+      ? getEffectiveJuzOrder(student, halaqah)
       : 'standard';
     var orderHint = activeOrder === 'reverse'
       ? (isAr ? 'الترتيب العكسي للحفظ: الجزء 1 = عمّ ← الجزء 30 = الم' : "Reverse Order: Juz 1 = 'Amma (عمّ) → Juz 30 = Al-Baqarah (الم)")
@@ -503,19 +503,19 @@
 
     var juzOptions = '';
     for (var d = 1; d <= 30; d++) {
-      var mJuz = ex ? ex.toMushafJuz(d) : d;
+      var mJuz = ex ? ex.toMushafJuz(d, activeOrder) : d;
       var lbl = ex
-        ? ex.formatJuzLabel(mJuz, { isAr: isAr })
+        ? ex.formatJuzLabel(mJuz, { isAr: isAr, order: activeOrder })
         : (isAr ? ('الجزء ' + d) : ('Juz ' + d));
       juzOptions += '<option value="' + mJuz + '"' + (mJuz === examState.singleJuz ? ' selected' : '') + '>' +
         escapeHtml(lbl) + '</option>';
     }
     var multiChips = '';
     for (var md = 1; md <= 30; md++) {
-      var mmJuz = ex ? ex.toMushafJuz(md) : md;
+      var mmJuz = ex ? ex.toMushafJuz(md, activeOrder) : md;
       var isSel = examState.multiJuz.indexOf(mmJuz) >= 0;
       var jNameAr = ex ? ex.getJuzName(mmJuz).ar : '';
-      var chipTitle = ex ? ex.formatJuzLabel(mmJuz, { isAr: isAr }) : String(md);
+      var chipTitle = ex ? ex.formatJuzLabel(mmJuz, { isAr: isAr, order: activeOrder }) : String(md);
       multiChips += '<button type="button" class="juz-chip' + (isSel ? ' active' : '') + '" data-multi-juz="' + mmJuz + '" title="' + escapeHtml(chipTitle) + '">' +
         '<div>' + md + '</div>' +
         (jNameAr ? '<div style="font-size:0.58rem;font-weight:600;opacity:0.8;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(jNameAr) + '</div>' : '') +
@@ -763,11 +763,6 @@
     bindSessionHeadingDropdown();
     refreshExamScorePreview();
     if (typeof applyLang === 'function') applyLang();
-    if (ex && typeof ex.promptJuzOrderIfUnset === 'function') {
-      ex.promptJuzOrderIfUnset(function () {
-        renderExamSection();
-      });
-    }
   }
 
   function renderLectureSection() {
@@ -1406,6 +1401,7 @@
         var juzList = examState.scopeMode === 'multi'
           ? examState.multiJuz.slice()
           : (examState.scopeMode === 'single' ? [examState.singleJuz] : []);
+        var effectiveOrder = typeof getEffectiveJuzOrder === 'function' ? getEffectiveJuzOrder(student, halaqah) : 'standard';
         var scopeLabel = ex ? ex.formatScopeLabel({
           scopeMode:       examState.scopeMode,
           juzList:         juzList,
@@ -1415,7 +1411,7 @@
           customAyahFrom:  examState.customAyahFrom,
           customSurahTo:   examState.customSurahTo,
           customAyahTo:    examState.customAyahTo
-        }, isAr) : ('Juz ' + examState.singleJuz);
+        }, isAr, effectiveOrder) : ('Juz ' + examState.singleJuz);
 
         var savedExam = upsertStudentExam(studentId, {
           id:              examState.id || undefined,

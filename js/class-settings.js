@@ -50,6 +50,26 @@
     };
   }
 
+  // ── 0. Class Juz Numbering Order ─────────────────────────────────────────
+  (function initClassJuzOrderSetting() {
+    const card = qs('csJuzOrderCard');
+    const sel  = qs('csJuzOrderSelect');
+    if (!card || !sel) return;
+    const show = typeof shouldShowClassJuzOrder === 'function' ? shouldShowClassJuzOrder(halaqah) : true;
+    card.style.display = show ? '' : 'none';
+    if (!show) return;
+    sel.value = typeof normalizeClassJuzOrder === 'function' ? normalizeClassJuzOrder(halaqah.juzOrder) : (halaqah.juzOrder || 'standard');
+    sel.onchange = function() {
+      const nextVal = typeof normalizeClassJuzOrder === 'function' ? normalizeClassJuzOrder(sel.value) : sel.value;
+      halaqah = getHalaqahById(classId) || halaqah;
+      const updated = Object.assign({}, halaqah, { juzOrder: nextVal });
+      if (saveClass(updated)) {
+        halaqah = updated;
+        showToast(t('classUpdatedMsg'), 'ok');
+      }
+    };
+  })();
+
   // ── Helper: format human date ────────────────────────────────────────────
   function formatPrettyDate(ymd) {
     if (!ymd) return '';

@@ -68,6 +68,19 @@
         <option value="talqin"   data-i18n="courseTalqin">تلقين</option>
       </select>
     </div>
+    <div class="form-group" id="studentJuzOrderWrap" style="display:none;">
+      <label class="form-label" for="studentJuzOrder" style="display:flex; align-items:center; gap:6px;">
+        <span data-tt-icon="book-open" data-tt-size="16"></span>
+        <span data-i18n="studentJuzOrderLabel">ترتيب أجزاء الطالب</span>
+      </label>
+      <select id="studentJuzOrder" class="form-input form-select">
+        <option value="standard" data-i18n="juzOrderOptStandard">الترتيب العادي (من البقرة ١ ← ٣٠)</option>
+        <option value="reverse"  data-i18n="juzOrderOptReverse">الترتيب العكسي (من جزء عمّ ٣٠ ← ١)</option>
+      </select>
+      <div style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;" data-i18n="studentJuzOrderHint">
+        يظهر هذا الخيار لأن الحلقة تدعم الترتيبين العادي والعكسي لطلاب الحفظ والمراجعة.
+      </div>
+    </div>
     <div class="form-group">
       <label class="form-label" data-i18n="phoneRequired">رقم الهاتف (ولي الأمر) *</label>
       <input id="phone" class="form-input" type="tel" placeholder="+966..." required />

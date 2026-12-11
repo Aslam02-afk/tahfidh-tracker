@@ -139,6 +139,30 @@
         <input type="hidden" id="cardTheme" value="none" />
       </div>
 
+      <!-- Class Track Scope & Juz Numbering Order -->
+      <div class="form-group" style="border-top:2px solid var(--border); padding-top:16px; margin-top:8px;">
+        <label class="form-label" for="classTrackScope" style="display:flex; align-items:center; gap:6px;">
+          <span data-tt-icon="layers" data-tt-size="16"></span>
+          <span data-i18n="classTrackScopeLabel">مسار الحلقة</span>
+        </label>
+        <select id="classTrackScope" class="form-input form-select">
+          <option value="mixed" data-i18n="classTrackScopeMixed">عام / مختلط (حفظ، مراجعة وجميع المسارات)</option>
+          <option value="qaida" data-i18n="classTrackScopeQaida">القاعدة فقط</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="classJuzOrderWrap">
+        <label class="form-label" for="classJuzOrder" style="display:flex; align-items:center; gap:6px;">
+          <span data-tt-icon="book-open" data-tt-size="16"></span>
+          <span data-i18n="classJuzOrderLabel">ترتيب الأجزاء</span>
+        </label>
+        <select id="classJuzOrder" class="form-input form-select">
+          <option value="standard" data-i18n="juzOrderOptStandard">الترتيب العادي (من البقرة ١ ← ٣٠)</option>
+          <option value="reverse" data-i18n="juzOrderOptReverse">الترتيب العكسي (من جزء عمّ ٣٠ ← ١)</option>
+          <option value="both" data-i18n="juzOrderOptBoth">كلاهما (تحديد لكل طالب)</option>
+        </select>
+      </div>
+
       <!-- Class Days — SINGLE SECTION -->
       <div class="form-group" style="border-top:2px solid var(--border); padding-top:16px; margin-top:8px;">
         <label class="form-label" style="margin-bottom:10px; display:flex; align-items:center; gap:6px;"><span data-tt-icon="calendar" data-tt-size="16"></span><span data-i18n="classDaysLabel">أيام الحلقة</span></label>

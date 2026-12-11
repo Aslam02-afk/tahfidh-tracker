@@ -38,15 +38,18 @@ function murajaahOff(r)      { return r.murajaahEnabled === false; }
 function noTahfidhRating(r)  { return !r.tahfidh || !r.tahfidh.rating; }
 function noMurajaahRating(r) { return !r.murajaah || !r.murajaah.rating; }
 
-function _formatExamScope(examObj, isAr, fallbackExams) {
+function _formatExamScope(examObj, isAr, fallbackExams, studentObj, classObj) {
   if (!examObj) return '—';
   let target = examObj;
   if ((!target.juzList || !target.juzList.length) && target._examId && Array.isArray(fallbackExams)) {
     const matched = fallbackExams.find(x => x.id === target._examId);
     if (matched) target = matched;
   }
+  const st = studentObj || (target.studentId && typeof getStudentById === 'function' ? getStudentById(target.studentId) : null);
+  const cls = classObj || (st && st.classId && typeof getHalaqahById === 'function' ? getHalaqahById(st.classId) : (target.classId && typeof getHalaqahById === 'function' ? getHalaqahById(target.classId) : null));
+  const order = typeof getEffectiveJuzOrder === 'function' ? getEffectiveJuzOrder(st, cls) : 'standard';
   if (typeof window !== 'undefined' && window.TahfidhExam && typeof window.TahfidhExam.getExamDisplayScope === 'function') {
-    return window.TahfidhExam.getExamDisplayScope(target, isAr);
+    return window.TahfidhExam.getExamDisplayScope(target, isAr, order);
   }
   return target.scopeLabel || '—';
 }

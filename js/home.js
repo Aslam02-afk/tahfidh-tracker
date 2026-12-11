@@ -235,6 +235,23 @@ function openClassSettingsModal(classId) {
       </div>
 
       <div class="form-group">
+        <label class="form-label" for="homeEditTrackScope">${escapeHtml(t('classTrackScopeLabel'))}</label>
+        <select id="homeEditTrackScope" class="form-select">
+          <option value="mixed"${!(typeof isClassQaidaOnly === 'function' && isClassQaidaOnly(h)) ? ' selected' : ''}>${escapeHtml(t('classTrackScopeMixed'))}</option>
+          <option value="qaida"${(typeof isClassQaidaOnly === 'function' && isClassQaidaOnly(h)) ? ' selected' : ''}>${escapeHtml(t('classTrackScopeQaida'))}</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="homeEditJuzOrderWrap" style="display:${(typeof shouldShowClassJuzOrder === 'function' ? shouldShowClassJuzOrder(h) : true) ? 'block' : 'none'};">
+        <label class="form-label" for="homeEditJuzOrder">${escapeHtml(t('classJuzOrderLabel'))}</label>
+        <select id="homeEditJuzOrder" class="form-select">
+          <option value="standard"${(typeof normalizeClassJuzOrder === 'function' ? normalizeClassJuzOrder(h.juzOrder) : (h.juzOrder || 'standard')) === 'standard' ? ' selected' : ''}>${escapeHtml(t('juzOrderOptStandard'))}</option>
+          <option value="reverse"${(typeof normalizeClassJuzOrder === 'function' ? normalizeClassJuzOrder(h.juzOrder) : (h.juzOrder || 'standard')) === 'reverse' ? ' selected' : ''}>${escapeHtml(t('juzOrderOptReverse'))}</option>
+          <option value="both"${(typeof normalizeClassJuzOrder === 'function' ? normalizeClassJuzOrder(h.juzOrder) : (h.juzOrder || 'standard')) === 'both' ? ' selected' : ''}>${escapeHtml(t('juzOrderOptBoth'))}</option>
+        </select>
+      </div>
+
+      <div class="form-group">
         <label class="form-label">${escapeHtml(t('teacherPhotoLabel'))}</label>
         <div class="home-class-logo-row">
           <img id="homeEditLogoPreview" class="home-class-logo-preview" src="${validPhoto || 'icons/Quran icon.svg'}" alt="" />
@@ -286,11 +303,23 @@ function openClassSettingsModal(classId) {
   const saveBtn = document.getElementById('homeEditSaveBtn');
   const timeSelect = document.getElementById('homeEditClassTime');
   const customWrap = document.getElementById('homeEditCustomTimeWrap');
+  const scopeSelect = document.getElementById('homeEditTrackScope');
+  const juzOrderWrap = document.getElementById('homeEditJuzOrderWrap');
+  const juzOrderSelect = document.getElementById('homeEditJuzOrder');
   const logoInput = document.getElementById('homeEditLogoInput');
   const logoClear = document.getElementById('homeEditLogoClearBtn');
 
   if (closeBtn) closeBtn.onclick = closeClassSettingsModal;
   if (cancelBtn) cancelBtn.onclick = closeClassSettingsModal;
+
+  if (scopeSelect && juzOrderWrap) {
+    scopeSelect.onchange = function () {
+      const show = typeof shouldShowClassJuzOrder === 'function'
+        ? shouldShowClassJuzOrder({ trackScope: scopeSelect.value })
+        : (scopeSelect.value !== 'qaida');
+      juzOrderWrap.style.display = show ? 'block' : 'none';
+    };
+  }
 
   if (timeSelect && customWrap) {
     timeSelect.onchange = function () {
@@ -343,11 +372,17 @@ function openClassSettingsModal(classId) {
         return;
       }
       const chosenTime = timeSelect ? timeSelect.value : (existing.classTime || 'dhuhr');
+      const chosenScope = scopeSelect && scopeSelect.value === 'qaida' ? 'qaida' : 'mixed';
+      const chosenJuzOrder = juzOrderSelect
+        ? (typeof normalizeClassJuzOrder === 'function' ? normalizeClassJuzOrder(juzOrderSelect.value) : juzOrderSelect.value)
+        : (typeof normalizeClassJuzOrder === 'function' ? normalizeClassJuzOrder(existing.juzOrder) : 'standard');
       const updated = Object.assign({}, existing, {
         name: name,
         teacher: teacherInput ? teacherInput.value.trim() : (existing.teacher || ''),
         classTime: chosenTime,
         classTimeCustom: chosenTime === 'custom' ? (customTimeInput ? customTimeInput.value : '') : '',
+        trackScope: chosenScope,
+        juzOrder: chosenJuzOrder,
         teacherPhoto: _homeEditPhotoValue
       });
       if (!saveClass(updated)) return;

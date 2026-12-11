@@ -39,9 +39,9 @@
     { ar: 'عمّ',            en: 'Amma' }
   ];
 
-  function resolveJuzOrder(orderOverride) {
+  function resolveJuzOrder(orderOverride, student, classObj) {
     if (orderOverride === 'standard' || orderOverride === 'reverse') return orderOverride;
-    if (typeof getEffectiveJuzNumberingOrder === 'function') return getEffectiveJuzNumberingOrder();
+    if (typeof getEffectiveJuzOrder === 'function') return getEffectiveJuzOrder(student, classObj);
     return 'standard';
   }
 
@@ -264,75 +264,9 @@
     return examObj.scopeLabel || formatScopeLabel(examObj, isAr, orderOverride);
   }
 
-  /**
-   * Non-blocking first-time modal asking which Juz numbering order the teacher follows
-   * when juzNumberingOrder has not yet been saved.
-   */
-  function promptJuzOrderIfUnset(onChosen) {
-    if (typeof document === 'undefined' || !document.body) return false;
-    if (typeof getJuzNumberingOrder === 'function' && getJuzNumberingOrder() !== null) {
-      return false;
-    }
-    if (document.getElementById('juzOrderPromptModal')) return true;
-
-    const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
-    const modal = document.createElement('div');
-    modal.id = 'juzOrderPromptModal';
-    modal.className = 'tt-modal show';
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-labelledby', 'juzOrderPromptTitle');
-
-    const bookSvg = typeof ttIcon === 'function' ? ttIcon('book-open', { size: 18 }) : '';
-    const closeSvg = typeof ttIcon === 'function' ? ttIcon('x', { size: 16 }) : '&times;';
-    modal.innerHTML =
-      '<div class="tt-modal-box" style="max-width:400px;">' +
-        '<div class="tt-modal-header">' +
-          '<div class="tt-modal-title tt-icon-inline" id="juzOrderPromptTitle">' + bookSvg + '<span>' + escapeHtml(isAr ? 'اختر ترتيب ترقيم الأجزاء' : 'Choose Juz Numbering Order') + '</span></div>' +
-          '<button type="button" class="tt-icon-btn" id="juzPromptCloseBtn" aria-label="' + (isAr ? 'إغلاق' : 'Close') + '">' + closeSvg + '</button>' +
-        '</div>' +
-        '<p style="font-size:0.84rem; color:var(--text-muted); line-height:1.6; margin:4px 0 12px;">' +
-          escapeHtml(isAr
-            ? 'كيف يتم ترقيم الأجزاء في حلقتك؟ يمكنك تغيير هذا الخيار لاحقاً من الإعدادات.'
-            : 'How does your class number Juz for exams? You can change this anytime in Settings.') +
-        '</p>' +
-        '<div style="display:flex; flex-direction:column; gap:10px;">' +
-          '<button type="button" class="juz-order-option" data-pick-juz-order="standard">' +
-            '<div style="font-weight:800; font-size:0.92rem;">' + escapeHtml(isAr ? 'الترتيب العادي للمصحف' : 'Standard Mushaf Order') + '</div>' +
-            '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">' + escapeHtml(isAr ? 'الجزء 1 = الم (البقرة) ← الجزء 30 = عمّ' : "Juz 1 = Al-Baqarah (الم) → Juz 30 = Juz 'Amma (عمّ)") + '</div>' +
-          '</button>' +
-          '<button type="button" class="juz-order-option" data-pick-juz-order="reverse">' +
-            '<div style="font-weight:800; font-size:0.92rem;">' + escapeHtml(isAr ? 'الترتيب العكسي للحفظ' : 'Reverse / Memorization Order') + '</div>' +
-            '<div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">' + escapeHtml(isAr ? 'الجزء 1 = عمّ ← الجزء 30 = الم (البقرة)' : "Juz 1 = Juz 'Amma (عمّ) → Juz 30 = Al-Baqarah (الم)") + '</div>' +
-          '</button>' +
-        '</div>' +
-      '</div>';
-
-    document.body.appendChild(modal);
-
-    function finish(choice) {
-      if (choice && typeof setJuzNumberingOrder === 'function') {
-        setJuzNumberingOrder(choice);
-        if (typeof showToast === 'function') {
-          showToast(
-            choice === 'reverse'
-              ? (isAr ? 'تم حفظ الترتيب العكسي (الجزء 1 = عمّ)' : "Saved Reverse Order (Juz 1 = 'Amma)")
-              : (isAr ? 'تم حفظ الترتيب العادي (الجزء 1 = الم)' : 'Saved Standard Order (Juz 1 = Al-Baqarah)'),
-            'ok'
-          );
-        }
-      }
-      modal.remove();
-      if (choice && typeof onChosen === 'function') onChosen(choice);
-    }
-
-    modal.addEventListener('click', function (e) {
-      if (e.target === modal) { finish(null); return; }
-      const pick = e.target.closest('[data-pick-juz-order]');
-      if (pick) finish(pick.dataset.pickJuzOrder);
-    });
-    modal.querySelector('#juzPromptCloseBtn').onclick = function () { finish(null); };
-    return true;
+  // Global Juz order prompt removed — Juz order is now configured per Class and conditionally per Student.
+  function promptJuzOrderIfUnset() {
+    return false;
   }
 
   // ── Offline Quran Loader (kfgqpc_hafs_smart_data/hafs_smart_v8.json) ──────

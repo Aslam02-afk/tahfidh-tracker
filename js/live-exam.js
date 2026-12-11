@@ -79,6 +79,10 @@
     return typeof getLang === 'function' ? getLang() !== 'en' : true;
   }
 
+  function getActiveJuzOrder() {
+    return typeof getEffectiveJuzOrder === 'function' ? getEffectiveJuzOrder(student, halaqah) : 'standard';
+  }
+
   function returnUrl() {
     const encC = encodeURIComponent(classId || '');
     const encS = encodeURIComponent(studentId || '');
@@ -97,7 +101,7 @@
     const progEl  = qs('liveQuestionProgress');
 
     if (nameEl) nameEl.textContent = student ? student.name : (isAr ? 'اختبار مباشر' : 'Live Exam');
-    if (scopeEl) scopeEl.textContent = ex.formatScopeLabel(state, isAr);
+    if (scopeEl) scopeEl.textContent = ex.formatScopeLabel(state, isAr, getActiveJuzOrder());
     if (progEl) {
       const total = state.passages.length || state.passageCount;
       const cur   = Math.min(total, state.activeIndex + 1);
@@ -352,7 +356,7 @@
 
     const noteVal = qs('liveExamNote') ? qs('liveExamNote').value.trim() : '';
     const calc = ex.calculateRubricScore(state.mistakes);
-    const scopeLabel = ex.formatScopeLabel(state, isAr);
+    const scopeLabel = ex.formatScopeLabel(state, isAr, getActiveJuzOrder());
     const passageSummaries = state.passages.map(p => ({
       surahAr: p.startSurahAr,
       surahEn: p.startSurahEn,
@@ -441,7 +445,7 @@
 
     const grade = ex.getExamGrade(savedExam.percentage);
     const gradeTxt = ex.formatGradeBadgeText(grade, isAr);
-    const displayScope = ex.getExamDisplayScope(savedExam, isAr);
+    const displayScope = ex.getExamDisplayScope(savedExam, isAr, getActiveJuzOrder());
 
     const trophySvg = typeof ttIcon === 'function' ? ttIcon('trophy', { size: 14 }) : '';
     summaryBox.innerHTML =
@@ -620,13 +624,5 @@
   renderHeader();
   renderScorecard();
   if (typeof applyLang === 'function') applyLang();
-
-  // Prompt Juz order if unset before generating passages (first-time teacher safeguard)
-  if (typeof ex.promptJuzOrderIfUnset === 'function') {
-    ex.promptJuzOrderIfUnset(function () {
-      renderHeader();
-      renderPassages();
-    });
-  }
   generatePassages();
 })();

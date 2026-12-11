@@ -3,30 +3,64 @@ const DB_KEY                 = "tahfidh_tracker_db";
 const DB_BACKUP_KEY          = "tahfidh_tracker_db_backup";   // auto-backup copy
 const DB_BACKUP_TS           = "tahfidh_tracker_backup_ts";   // last backup timestamp
 const DB_REMIND_KEY          = "tahfidh_tracker_remind_ts";   // last reminder timestamp
-const JUZ_ORDER_KEY          = "juzNumberingOrder";           // "standard" | "reverse" | null
 const CURRENT_SCHEMA_VERSION = 2;
 
-function getJuzNumberingOrder() {
-  try {
-    const val = localStorage.getItem(JUZ_ORDER_KEY);
-    return (val === 'standard' || val === 'reverse') ? val : null;
-  } catch (_) {
-    return null;
-  }
+// ── Per-Class & Per-Student Juz Numbering Order Helpers ───────────────────
+function normalizeClassJuzOrder(val) {
+  return (val === 'standard' || val === 'reverse' || val === 'both') ? val : 'standard';
 }
 
-function getEffectiveJuzNumberingOrder() {
-  return getJuzNumberingOrder() || 'standard';
+function normalizeStudentJuzOrder(val) {
+  return (val === 'standard' || val === 'reverse') ? val : 'standard';
 }
 
-function setJuzNumberingOrder(order) {
-  if (order !== 'standard' && order !== 'reverse') return false;
-  try {
-    localStorage.setItem(JUZ_ORDER_KEY, order);
-    return true;
-  } catch (_) {
-    return false;
+function isJuzTrack(track) {
+  const clean = String(track || '').trim().toLowerCase();
+  return clean === 'tahfidh' || clean === 'hifdh' || clean === 'murajaa' || clean === 'murajaah';
+}
+
+function isClassQaidaOnly(classObj) {
+  if (!classObj) return false;
+  const scope = String(classObj.trackScope || classObj.classTrack || classObj.program || '').trim().toLowerCase();
+  return scope === 'qaida' || scope === 'qaida_only';
+}
+
+function shouldShowClassJuzOrder(classObj) {
+  return !isClassQaidaOnly(classObj);
+}
+
+/**
+ * Shows the Student Juz Order selector ONLY when BOTH conditions hold:
+ * 1. Parent class has juzOrder === 'both'
+ * 2. Student track/program is Tahfidh (tahfidh/hifdh) or Muraja'ah (murajaa/murajaah)
+ */
+function shouldShowStudentJuzOrder(studentTrack, classObj) {
+  if (!classObj || classObj.juzOrder !== 'both') return false;
+  return isJuzTrack(studentTrack);
+}
+
+/**
+ * Resolves the effective Juz numbering order ('standard' | 'reverse') for a student/class.
+ * - If classObj.juzOrder === 'both', returns student.juzOrder || 'standard'.
+ * - Otherwise returns classObj.juzOrder || student.juzOrder || 'standard'.
+ */
+function getEffectiveJuzOrder(student, classObj) {
+  const cls = classObj || (student && student.classId && typeof getHalaqahById === 'function'
+    ? getHalaqahById(student.classId)
+    : null);
+  const clsOrder = cls && cls.juzOrder ? cls.juzOrder : '';
+  if (clsOrder === 'both') {
+    return (student && (student.juzOrder === 'standard' || student.juzOrder === 'reverse'))
+      ? student.juzOrder
+      : 'standard';
   }
+  if (clsOrder === 'standard' || clsOrder === 'reverse') {
+    return clsOrder;
+  }
+  if (student && (student.juzOrder === 'standard' || student.juzOrder === 'reverse')) {
+    return student.juzOrder;
+  }
+  return 'standard';
 }
 
 function _isValidDbShape(parsed) {

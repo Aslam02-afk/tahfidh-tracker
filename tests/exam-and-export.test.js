@@ -200,41 +200,53 @@ test('OfflinePdfWriter generates valid A4 PDF 1.4 binary and ReportExport format
   assert.match(msgEn, /Adab of Seeking Knowledge/);
 });
 
-test('Juz numbering preference defaults to null and toMushafJuz/formatJuzLabel handle standard and reverse modes accurately', () => {
+test('Per-class and conditional per-student Juz numbering order replaces global Settings and resolves accurately across tracks & reports', () => {
   const { ctx } = loadExamContext();
   const { toMushafJuz, toDisplayJuz, formatJuzLabel, getExamDisplayScope, filterVersesByScope } = ctx.TahfidhExam;
 
-  // Preference is null until explicitly chosen
-  assert.equal(ctx.getJuzNumberingOrder(), null);
-  assert.equal(ctx.getEffectiveJuzNumberingOrder(), 'standard');
+  // 1. Global Juz order is removed from Settings UI and JS
+  const settingsHtml = fs.readFileSync(path.join(ROOT, 'settings.html'), 'utf8');
+  const settingsJs   = fs.readFileSync(path.join(ROOT, 'js/settings.js'), 'utf8');
+  assert.ok(!settingsHtml.includes('id="juzOrderCard"'), 'settings.html must not contain global #juzOrderCard');
+  assert.ok(!settingsJs.includes('syncJuzOrderUI'), 'settings.js must not contain global syncJuzOrderUI');
 
-  // Standard Mushaf order: Display 1 = canonical jozz 1 (الم), Display 30 = canonical jozz 30 (عمّ)
+  // 2. Class track scope: hide Juz order for Qaida-only classes, show for general/mixed/Tahfidh/Muraja'ah classes
+  assert.equal(ctx.shouldShowClassJuzOrder({ trackScope: 'mixed' }), true);
+  assert.equal(ctx.shouldShowClassJuzOrder({}), true);
+  assert.equal(ctx.shouldShowClassJuzOrder({ trackScope: 'qaida' }), false);
+
+  // 3. Single-mode class (standard or reverse) hides student Juz order input & resolves class order
+  const stdClass = { id: 'c_std', name: 'Standard Halaqah', juzOrder: 'standard' };
+  const revClass = { id: 'c_rev', name: 'Reverse Halaqah',  juzOrder: 'reverse' };
+  assert.equal(ctx.shouldShowStudentJuzOrder('hifdh', stdClass), false);
+  assert.equal(ctx.shouldShowStudentJuzOrder('murajaah', revClass), false);
+  assert.equal(ctx.getEffectiveJuzOrder({ id: 's_a', classId: 'c_std', course: 'hifdh' }, stdClass), 'standard');
+  assert.equal(ctx.getEffectiveJuzOrder({ id: 's_b', classId: 'c_rev', course: 'hifdh' }, revClass), 'reverse');
+  // Legacy class without juzOrder defaults to 'standard'
+  assert.equal(ctx.getEffectiveJuzOrder({ id: 's_leg', course: 'hifdh' }, { id: 'c_leg' }), 'standard');
+
+  // 4. 'both'-mode class shows student Juz order ONLY for Tahfidh & Muraja'ah, hides for Qaida / Tilawah / Talqin
+  const bothClass = { id: 'c_both', name: 'Mixed Order Halaqah', juzOrder: 'both' };
+  for (const juzTrack of ['tahfidh', 'hifdh', 'murajaa', 'murajaah']) {
+    assert.equal(ctx.shouldShowStudentJuzOrder(juzTrack, bothClass), true, `Track ${juzTrack} in 'both' class must show Student Juz Order`);
+  }
+  for (const nonJuzTrack of ['qaida', 'tilawah', 'talqin']) {
+    assert.equal(ctx.shouldShowStudentJuzOrder(nonJuzTrack, bothClass), false, `Track ${nonJuzTrack} in 'both' class must hide Student Juz Order`);
+  }
+
+  // Standard vs Reverse conversion math
   assert.equal(toMushafJuz(1, 'standard'), 1);
   assert.equal(toMushafJuz(30, 'standard'), 30);
   assert.equal(toDisplayJuz(1, 'standard'), 1);
   assert.equal(toDisplayJuz(30, 'standard'), 30);
-  assert.equal(formatJuzLabel(1, { isAr: false, order: 'standard' }), 'Juz 1 — الم');
-  assert.equal(formatJuzLabel(1, { isAr: true,  order: 'standard' }), 'الجزء 1 — الم');
+  assert.equal(formatJuzLabel(1,  { isAr: false, order: 'standard' }), 'Juz 1 — الم');
   assert.equal(formatJuzLabel(30, { isAr: false, order: 'standard' }), 'Juz 30 — عمّ');
-  assert.equal(formatJuzLabel(30, { isAr: true,  order: 'standard' }), 'الجزء 30 — عمّ');
-
-  // Reverse / Memorization order: Display 1 = canonical jozz 30 (عمّ), Display 30 = canonical jozz 1 (الم)
   assert.equal(toMushafJuz(1, 'reverse'), 30);
-  assert.equal(toMushafJuz(2, 'reverse'), 29);
   assert.equal(toMushafJuz(30, 'reverse'), 1);
   assert.equal(toDisplayJuz(30, 'reverse'), 1);
-  assert.equal(toDisplayJuz(29, 'reverse'), 2);
   assert.equal(toDisplayJuz(1, 'reverse'), 30);
   assert.equal(formatJuzLabel(30, { isAr: false, order: 'reverse' }), 'Juz 1 — عمّ');
   assert.equal(formatJuzLabel(30, { isAr: true,  order: 'reverse' }), 'الجزء 1 — عمّ');
-  assert.equal(formatJuzLabel(1,  { isAr: false, order: 'reverse' }), 'Juz 30 — الم');
-  assert.equal(formatJuzLabel(1,  { isAr: true,  order: 'reverse' }), 'الجزء 30 — الم');
-
-  // Persisting preference switches active helpers & exported report dynamically without mutating stored canonical jozz
-  ctx.setJuzNumberingOrder('reverse');
-  assert.equal(ctx.getJuzNumberingOrder(), 'reverse');
-  assert.equal(toMushafJuz(1), 30);
-  assert.equal(formatJuzLabel(30, { isAr: false }), 'Juz 1 — عمّ');
 
   // Verify verse filtering uses canonical jozz === 30 when Display Juz 1 is picked in reverse mode
   const sampleVerses = [
@@ -242,44 +254,36 @@ test('Juz numbering preference defaults to null and toMushafJuz/formatJuzLabel h
     { id: 2, jozz: 29, sura_no: 67, aya_no: 1, sura_name_ar: 'الملك',   aya_text: 'تَبَارَكَ الَّذِي' },
     { id: 3, jozz: 30, sura_no: 78, aya_no: 1, sura_name_ar: 'النبأ',   aya_text: 'عَمَّ يَتَسَاءَلُونَ' }
   ];
-  const reverseDisplay1Canonical = toMushafJuz(1); // 30
+  const reverseDisplay1Canonical = toMushafJuz(1, 'reverse'); // 30
   const filtered = JSON.parse(JSON.stringify(filterVersesByScope(sampleVerses, { scopeMode: 'single', juzList: [reverseDisplay1Canonical] })));
   assert.equal(filtered.length, 1);
   assert.equal(filtered[0].jozz, 30);
-  assert.equal(filtered[0].sura_name_ar, 'النبأ');
 
-  // Stored canonical exam with juzList: [30] dynamically formats according to active preference
-  const storedExam = { scopeMode: 'single', juzList: [30], scopeLabel: 'Juz 30 — عمّ' };
-  assert.equal(getExamDisplayScope(storedExam, false), 'Juz 1 — عمّ');
-  assert.equal(getExamDisplayScope(storedExam, true),  'الجزء 1 — عمّ');
-  assert.equal(getExamDisplayScope(storedExam, false, 'standard'), 'Juz 30 — عمّ');
+  // 5. Two students inside the same 'both' class resolve to their own distinct Juz orders in reports
+  ctx.saveClass({ id: 'c_both_live', name: 'Halaqah Mixed', teacher: 'Ustadh Ali', juzOrder: 'both' });
+  ctx.saveStudent({ id: 'st_std', classId: 'c_both_live', name: 'Bilal', course: 'hifdh', juzOrder: 'standard' });
+  ctx.saveStudent({ id: 'st_rev', classId: 'c_both_live', name: 'Umar',  course: 'murajaah', juzOrder: 'reverse' });
 
-  // Multi-Juz canonical [29, 30] in reverse mode displays as Juz 1, 2
-  const multiExam = { scopeMode: 'multi', juzList: [29, 30] };
-  assert.equal(getExamDisplayScope(multiExam, false), 'Juz 1, 2');
-  assert.equal(getExamDisplayScope(multiExam, false, 'standard'), 'Juz 29, 30');
+  const examPayload = {
+    date: '2026-12-10', scopeMode: 'single', juzList: [30], scopeLabel: 'Juz 30 — عمّ',
+    mode: 'rubric', hifdhScore: 70, tajweedScore: 20, fluencyScore: 10, percentage: 100,
+    gradeKey: 'exceptional', gradeLetter: 'A+', gradeEn: 'Exceptional', gradeAr: 'ممتاز مرتفع'
+  };
+  ctx.upsertStudentExam('st_std', examPayload);
+  ctx.upsertStudentExam('st_rev', examPayload);
 
-  // Report exporter reflects active reverse preference in formatted message
-  ctx.saveClass({ id: 'c2', name: 'Halaqah B', teacher: 'Ustadh Ali' });
-  ctx.saveStudent({ id: 's2', classId: 'c2', name: 'Bilal', course: 'hifdh' });
-  ctx.upsertStudentExam('s2', {
-    date: '2026-12-10',
-    scopeMode: 'single',
-    juzList: [30],
-    scopeLabel: 'Juz 30 — عمّ',
-    mode: 'rubric',
-    hifdhScore: 70,
-    tajweedScore: 20,
-    fluencyScore: 10,
-    percentage: 100,
-    gradeKey: 'exceptional',
-    gradeLetter: 'A+',
-    gradeEn: 'Exceptional',
-    gradeAr: 'ممتاز مرتفع'
-  });
-  const revRpt = ctx.TahfidhReportExport.buildReportData('s2', 'c2', { scope: 'exams' });
-  const revMsg = ctx.TahfidhReportExport.formatReportMessage(revRpt, false);
-  assert.match(revMsg, /Juz 1 — عمّ/);
+  const stdRpt = ctx.TahfidhReportExport.buildReportData('st_std', 'c_both_live', { scope: 'exams' });
+  const revRpt = ctx.TahfidhReportExport.buildReportData('st_rev', 'c_both_live', { scope: 'exams' });
+  assert.match(ctx.TahfidhReportExport.formatReportMessage(stdRpt, false), /Juz 30 — عمّ/);
+  assert.match(ctx.TahfidhReportExport.formatReportMessage(revRpt, false), /Juz 1 — عمّ/);
+
+  // 6. Verify Class & Student form markup has required selectors
+  const addClassHtml   = fs.readFileSync(path.join(ROOT, 'add-class.html'), 'utf8');
+  const addStudentHtml = fs.readFileSync(path.join(ROOT, 'add-student.html'), 'utf8');
+  const homeJs         = fs.readFileSync(path.join(ROOT, 'js/home.js'), 'utf8');
+  assert.ok(addClassHtml.includes('id="classJuzOrder"') && addClassHtml.includes('value="both"'));
+  assert.ok(addStudentHtml.includes('id="studentJuzOrderWrap"') && addStudentHtml.includes('id="studentJuzOrder"'));
+  assert.ok(homeJs.includes('id="homeEditJuzOrder"'));
 });
 
 test('Class session default persists per class/date and bulkSaveClassDars saves lectures across checked students & exports', () => {

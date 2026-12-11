@@ -54,15 +54,18 @@
     return { color: '#047857', bg: '#D1FAE5', letter: exam.gradeLetter || '', ar: exam.gradeAr || '', en: exam.gradeEn || '' };
   }
 
-  function getExamScopeText(examObj, isAr, fallbackExams) {
+  function getExamScopeText(examObj, isAr, fallbackExams, studentObj, classObj) {
     if (!examObj) return '—';
     let target = examObj;
     if ((!target.juzList || !target.juzList.length) && target._examId && Array.isArray(fallbackExams)) {
       const matched = fallbackExams.find(x => x.id === target._examId);
       if (matched) target = matched;
     }
+    const st = studentObj || (typeof getStudentById === 'function' ? getStudentById(studentId) : null);
+    const cls = classObj || (typeof getHalaqahById === 'function' ? getHalaqahById(classId || (st && st.classId)) : null);
+    const order = typeof getEffectiveJuzOrder === 'function' ? getEffectiveJuzOrder(st, cls) : 'standard';
     if (window.TahfidhExam && typeof window.TahfidhExam.getExamDisplayScope === 'function') {
-      return window.TahfidhExam.getExamDisplayScope(target, isAr);
+      return window.TahfidhExam.getExamDisplayScope(target, isAr, order);
     }
     return target.scopeLabel || '—';
   }

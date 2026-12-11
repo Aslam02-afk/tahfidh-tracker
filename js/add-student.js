@@ -64,6 +64,21 @@
 
   // ── Show fee section if class has fees enabled ────────────────────────────
   const halaqah = getHalaqahById(effectiveClassId);
+
+  // ── Conditional Student Juz Order (only when class.juzOrder === 'both' AND track is Tahfidh/Muraja'ah) ──
+  function syncStudentJuzOrderVisibility() {
+    const wrapEl = qs('studentJuzOrderWrap');
+    const courseEl = qs('course');
+    if (!wrapEl || !courseEl) return;
+    const show = typeof shouldShowStudentJuzOrder === 'function'
+      ? shouldShowStudentJuzOrder(courseEl.value, halaqah)
+      : false;
+    wrapEl.style.display = show ? 'block' : 'none';
+  }
+
+  if (qs('course')) {
+    qs('course').addEventListener('change', syncStudentJuzOrderVisibility);
+  }
   if (halaqah && halaqah.feesEnabled) {
     qs('studentFeeSection').style.display = 'block';
     // Show currency label
@@ -98,6 +113,11 @@
       qs("studentName").value       = s.name;
       selectStudentGender((s.gender === 'أنثى' || s.gender === 'Female') ? 'female' : 'male');
       qs("course").value            = s.course      || "hifdh";
+      if (qs("studentJuzOrder")) {
+        qs("studentJuzOrder").value = typeof normalizeStudentJuzOrder === 'function'
+          ? normalizeStudentJuzOrder(s.juzOrder)
+          : (s.juzOrder === 'reverse' ? 'reverse' : 'standard');
+      }
       qs("phone").value             = s.phone       || "";
       qs("lastSurah").value         = s.lastSurah   || "";
       qs("examJuz").value           = s.examJuz != null ? s.examJuz : "";
@@ -129,16 +149,25 @@
     }
   }
 
+  syncStudentJuzOrderVisibility();
+
   qs("btnSave").onclick = () => {
     const name = qs("studentName").value.trim();
     if (!name) { showToast(t('enterStudentName'), 'warn'); qs("studentName").focus(); return; }
 
     const examJuzVal     = qs("examJuz").value.trim();
     const examPercentVal = qs("examPercent").value.trim();
+    const selectedCourse = qs("course").value;
+    const prevStudent    = isEdit ? (getStudentById(studentId) || {}) : {};
+    const askStudentJuz  = typeof shouldShowStudentJuzOrder === 'function'
+      ? shouldShowStudentJuzOrder(selectedCourse, halaqah)
+      : false;
+    const studentJuzOrderVal = askStudentJuz && qs("studentJuzOrder")
+      ? (typeof normalizeStudentJuzOrder === 'function' ? normalizeStudentJuzOrder(qs("studentJuzOrder").value) : qs("studentJuzOrder").value)
+      : (prevStudent.juzOrder || undefined);
 
     // Fee fields (preserve existing values if editing without fee section visible)
     const hasFees       = !!(halaqah && halaqah.feesEnabled);
-    const prevStudent   = isEdit ? (getStudentById(studentId) || {}) : {};
     const feeStartMonth = hasFees ? (qs('feeStartMonth').value || '') : (prevStudent.feeStartMonth || '');
     const feeAmountVal  = hasFees ? qs('feeAmount').value.trim() : '';
     const feeAmount     = hasFees
@@ -149,7 +178,8 @@
       ? Object.assign(prevStudent, {
           name,
           gender:        qs("gender").value,
-          course:        qs("course").value,
+          course:        selectedCourse,
+          juzOrder:      studentJuzOrderVal,
           phone:         qs("phone").value.trim(),
           lastSurah:     qs("lastSurah").value,
           examJuz:       examJuzVal !== "" ? Number(examJuzVal) : null,
@@ -166,7 +196,8 @@
           createdAt:     localDateStr(),
           name,
           gender:        qs("gender").value,
-          course:        qs("course").value,
+          course:        selectedCourse,
+          juzOrder:      studentJuzOrderVal,
           phone:         qs("phone").value.trim(),
           lastSurah:     qs("lastSurah").value,
           examJuz:       examJuzVal !== "" ? Number(examJuzVal) : null,
