@@ -258,3 +258,17 @@ test('Long-press Ayah floating popover has strictly 2 actions (silent gold bookm
   assert.ok(quranCss.includes('.ayah-pop-btn.is-bookmarked') && quranCss.includes('color: #D4AF4A'), 'Bookmarked popover icon must switch to filled Gold #D4AF4A');
   assert.ok(quranCss.includes('-webkit-touch-callout: none') && quranCss.includes('user-select: none'), 'Mushaf Ayah spans must suppress native selection callout');
 });
+
+test('Mushaf pages stretch to 100% viewport height with full-height line distribution and bottom-anchored page number', () => {
+  const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
+  assert.ok(quranCss.includes('--quran-header-height:'), 'css/quran.css must define --quran-header-height');
+  assert.ok(quranCss.includes('height: calc(100dvh - var(--quran-header-height)'), 'css/quran.css .mushaf-viewport must lock to exact remaining viewport height');
+  assert.ok(quranCss.includes('#tab-quran.audio-overlay-open'), 'css/quran.css must dock page footer cleanly above active Qari audio bar');
+  assert.ok(quranCss.includes('justify-content: space-between'), 'css/quran.css must distribute Mushaf page header, lines, and footer edge-to-edge');
+  assert.ok(quranCss.includes('padding: 4px 4px max(6px, env(safe-area-inset-bottom, 0px))'), 'css/quran.css .mushaf-footer must anchor page number cleanly at bottom edge');
+  assert.ok(quranCss.includes('min(5.2vw, 2.8dvh)'), 'css/quran.css must scale Uthmani font proportionally to both viewport width and height');
+
+  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
+  assert.ok(quranJs.includes('desiredLinePx = textAvailH / Math.max(1, totalLines)'), 'js/quran.js fitMushafLines must distribute visual lines evenly across full viewport height');
+  assert.ok(quranJs.includes("tabEl.classList.toggle('audio-overlay-open', overlaysVisible)"), 'js/quran.js must toggle audio-overlay-open class for clean bottom docking');
+});
