@@ -438,6 +438,12 @@ function buildPageHtml(pageNum) {
   const surahLabel    = formatSurahDisplay(firstSurahNum, verses[0]);
   const juzLabel      = formatJuzDisplay(juz);
   const isCenteredShortPage = pageNum === 1 || pageNum === 2;
+  const surahStartCount = verses.reduce((cnt, v) => cnt + (Number(v[FIELDS.ayahField]) === 1 ? 1 : 0), 0);
+  const linesExtraCls = [
+    isCenteredShortPage ? 'is-short-page' : '',
+    surahStartCount >= 1 ? 'has-surah-header' : '',
+    surahStartCount >= 2 ? 'is-multi-surah' : ''
+  ].filter(Boolean).join(' ');
 
   let html = `
     <div class="mushaf-page" data-page="${pageNum}" dir="rtl">
@@ -449,7 +455,7 @@ function buildPageHtml(pageNum) {
             <span class="mushaf-header-juz">${escapeHtml(juzLabel)}</span>
           </span>
         </div>
-        <div class="mushaf-lines${isCenteredShortPage ? ' is-short-page' : ''} notranslate" translate="no" lang="ar" dir="rtl">
+        <div class="mushaf-lines${linesExtraCls ? ' ' + linesExtraCls : ''} notranslate" data-surah-starts="${surahStartCount}" translate="no" lang="ar" dir="rtl">
   `;
 
   let lineBuffer = '';
@@ -489,8 +495,8 @@ function buildPageHtml(pageNum) {
       const surahNameAr = v[FIELDS.surahArField] || (getSurahMeta(surahNum)?.[1] || '');
       html += `
         <div class="surah-frame-wrap">
-          <img src="icons/surah-frame.svg" class="surah-layer surah-layer-frame" alt="" />
-          <img src="icons/surah-label.svg" class="surah-layer surah-layer-label" alt="سورة" />
+          <img src="icons/surah-frame.svg" width="192" height="21" class="surah-layer surah-layer-frame" alt="" />
+          <img src="icons/surah-label.svg" width="17" height="12" class="surah-layer surah-layer-label" alt="سورة" />
           <img src="icons/surah-${surahSvgNum}.svg" class="surah-layer surah-layer-name" alt="${escapeHtml(surahNameAr)}" />
         </div>
       `;
@@ -956,25 +962,31 @@ function fitMushafLines(targetContainer) {
     blockMeta.push({ el, px: chosenPx, lineCount: bestMetrics.lineCount, isCenter: false });
   });
 
-  // ── Vertical Full-Height Distribution: fill 100% of screen height with zero empty bottom gap ──
+  // ── Vertical Full-Height Distribution: preserve un-squished Surah banners & Basmalahs across all page types ──
   const isShortPage = Boolean(linesWrap && linesWrap.classList.contains('is-short-page'));
+  const isMultiSurah = Boolean(linesWrap && linesWrap.classList.contains('is-multi-surah'));
   if (linesWrap && availH > 120 && !isShortPage && blockMeta.length > 0 && blockMeta.every(Boolean)) {
-    let fixedH = 8; // vertical padding inside .mushaf-lines
+    const wrapCs = getComputedStyle(linesWrap);
+    let fixedH = (parseFloat(wrapCs.paddingTop) || 4) + (parseFloat(wrapCs.paddingBottom) || 4);
     Array.from(linesWrap.children).forEach(child => {
       if (!child.classList.contains('mushaf-line')) {
         const cs = getComputedStyle(child);
-        fixedH += (child.offsetHeight || 0) + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+        const boxH = Math.max(child.offsetHeight || 0, child.getBoundingClientRect().height || 0);
+        fixedH += boxH + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
       }
     });
 
     const totalLines = blockMeta.reduce((sum, b) => sum + Math.max(1, b.lineCount || 1), 0);
-    const textAvailH = Math.max(80, availH - fixedH);
+    const textAvailH = Math.max(60, availH - fixedH);
     const desiredLinePx = textAvailH / Math.max(1, totalLines);
+    const minLh = isMultiSurah ? 1.24 : 1.36;
+    const triggerRatio = isMultiSurah ? 1.34 : 1.44;
+    const scaleFloor = isMultiSurah ? 0.74 : 0.80;
 
-    // If user hasn't manually zoomed in (A+) and lines would exceed viewport height, gently scale font down to fit 100% cleanly
+    // If user hasn't manually zoomed in (A+) and lines would exceed remaining height after headers, gently scale down so nothing squishes or clips
     const avgPx = blockMeta.reduce((sum, b) => sum + b.px, 0) / blockMeta.length;
-    if (fontStepNum <= 0 && desiredLinePx < avgPx * 1.44) {
-      const vScale = Math.max(0.80, desiredLinePx / (avgPx * 1.44));
+    if (fontStepNum <= 0 && desiredLinePx < avgPx * triggerRatio) {
+      const vScale = Math.max(scaleFloor, desiredLinePx / (avgPx * triggerRatio));
       let newTotalLines = 0;
       blockMeta.forEach((b, idx) => {
         const nextPx = b.px * vScale;
@@ -987,14 +999,14 @@ function fitMushafLines(targetContainer) {
       });
       const recalcLinePx = textAvailH / Math.max(1, newTotalLines);
       blockMeta.forEach((b, idx) => {
-        const lh = Math.min(2.45, Math.max(1.38, recalcLinePx / Math.max(10, b.px)));
+        const lh = Math.min(2.45, Math.max(minLh, recalcLinePx / Math.max(10, b.px)));
         const lhStr = lh.toFixed(3);
         b.el.style.lineHeight = lhStr;
         computedEntries[idx].lineHeight = lhStr;
       });
     } else {
       blockMeta.forEach((b, idx) => {
-        const lh = Math.min(2.45, Math.max(1.42, desiredLinePx / Math.max(10, b.px)));
+        const lh = Math.min(2.45, Math.max(minLh, desiredLinePx / Math.max(10, b.px)));
         const lhStr = lh.toFixed(3);
         b.el.style.lineHeight = lhStr;
         computedEntries[idx].lineHeight = lhStr;

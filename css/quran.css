@@ -983,19 +983,31 @@ html.dark .quran-pg-indicator {
   display: inline-block;
 }
 
-/* ── Surah ornamental frame (proportionally locked to screen width) ── */
+/* ── Surah ornamental frame (un-squishable, proportionally locked to screen width) ── */
 .surah-frame-wrap {
   position: relative;
+  flex: 0 0 auto;
+  flex-shrink: 0;
   width: 100%;
-  max-width: min(100%, 340px);
+  max-width: min(100%, 380px);
+  min-height: clamp(36px, 5.4dvh, 50px);
   text-align: center;
-  margin: 6px auto 3px;
+  margin: 4px auto 2px;
+  padding: 2px 0;
   direction: rtl;
   display: flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  opacity: 1;
+  visibility: visible;
   overflow: hidden;
+}
+
+.mushaf-lines.is-multi-surah .surah-frame-wrap {
+  min-height: clamp(34px, 4.6dvh, 44px);
+  margin: 2px auto 1px;
+  padding: 1px 0;
 }
 
 .surah-layer {
@@ -1021,7 +1033,8 @@ html.dark .quran-pg-indicator {
 
 .surah-layer-label {
   width: auto;
-  height: 72%;
+  height: 62%;
+  max-height: 26px;
   max-width: 22%;
   object-fit: contain;
   top: 50%;
@@ -1030,7 +1043,8 @@ html.dark .quran-pg-indicator {
 
 .surah-layer-name {
   width: auto;
-  height: 64%;
+  height: 56%;
+  max-height: 24px;
   max-width: 42%;
   object-fit: contain;
   top: 50%;
@@ -1042,21 +1056,38 @@ html.dark .surah-layer-name {
   filter: brightness(0) invert(0.95) sepia(0.08) saturate(0.6);
 }
 
-/* ── Basmalah ── */
+/* ── Written Basmalah (un-squishable, centered below Surah banner) ── */
 .basmalah {
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: clamp(26px, 3.8dvh, 36px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
   font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;
   font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
   letter-spacing: 0 !important;
   text-rendering: optimizeLegibility;
-  font-size: clamp(1.02rem, 4.4vw, 1.24rem);
+  font-size: clamp(1.06rem, min(4.6vw, 2.5dvh), 1.32rem);
   color: var(--basmalah-color);
-  margin: 2px 0 4px;
-  line-height: 1.65;
-  max-width: 100%;
+  margin: 1px 0 3px;
+  padding: 2px 6px;
+  line-height: 1.45;
+  opacity: 1;
+  visibility: visible;
   box-sizing: border-box;
   overflow-x: hidden;
+}
+
+.mushaf-lines.is-multi-surah .basmalah {
+  min-height: clamp(24px, 3.2dvh, 32px);
+  font-size: clamp(1.0rem, min(4.3vw, 2.25dvh), 1.22rem);
+  margin: 0 0 2px;
+  padding: 1px 6px;
 }
 
 html.dark .basmalah {
@@ -1124,6 +1155,8 @@ html.dark .basmalah.playing {
 }
 
 .mushaf-line {
+  flex: 0 0 auto;
+  flex-shrink: 0;
   font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
   font-size: var(--mushaf-font-size);
   line-height: var(--mushaf-line-height);

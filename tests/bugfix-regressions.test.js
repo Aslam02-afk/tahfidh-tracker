@@ -212,7 +212,7 @@ test('Mushaf pages enforce exact 100% viewport containment, responsive scaling, 
   assert.ok(quranCss.includes('min-width: 100%') && quranCss.includes('max-width: 100%'), 'css/quran.css must enforce min/max-width: 100% on panes');
   assert.ok(quranCss.includes('transform: translate3d(-100%, 0, 0)'), 'css/quran.css track must use exact -100% center offset');
   assert.ok(quranCss.includes('.mushaf-track:not(.is-moving) .mushaf-pane-side'), 'css/quran.css must hide side panes at rest to prevent adjacent-page bleed');
-  assert.ok(quranCss.includes('max-width: min(100%, 340px)'), 'css/quran.css .surah-frame-wrap must lock proportionally within page width');
+  assert.ok(quranCss.includes('max-width: min(100%, 380px)'), 'css/quran.css .surah-frame-wrap must lock proportionally within page width');
   assert.ok(!quranCss.includes('width: 300%'), 'css/quran.css must not use legacy width: 300% track sizing');
 
   const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
@@ -411,4 +411,37 @@ test('Qari audio player queues Basmalah (001001.mp3) before new Surahs (2:1, 36:
   const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
   assert.ok(quranJs.includes('data-surah="${surahNum}"'), 'Basmalah header must carry data-surah for pre-roll highlight');
   assert.ok(quranCss.includes('.basmalah.playing'), 'css/quran.css must style .basmalah.playing during pre-roll');
+});
+
+test('Surah ornamental banner and written Basmalah never squish inside full-height Mushaf flex layout across single- and multi-Surah pages', () => {
+  const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
+  const frameRule = quranCss.slice(quranCss.indexOf('.surah-frame-wrap {'), quranCss.indexOf('.mushaf-lines.is-multi-surah .surah-frame-wrap'));
+  assert.ok(frameRule.includes('flex-shrink: 0'), '.surah-frame-wrap must set flex-shrink: 0');
+  assert.ok(frameRule.includes('min-height: clamp(36px, 5.4dvh, 50px)'), '.surah-frame-wrap must reserve explicit non-collapsing min-height');
+  assert.ok(frameRule.includes('opacity: 1') && frameRule.includes('visibility: visible'), '.surah-frame-wrap must stay visible');
+
+  const basmalahRule = quranCss.slice(quranCss.indexOf('.basmalah {'), quranCss.indexOf('.mushaf-lines.is-multi-surah .basmalah'));
+  assert.ok(basmalahRule.includes('flex-shrink: 0'), '.basmalah must set flex-shrink: 0');
+  assert.ok(basmalahRule.includes('width: 100%'), '.basmalah must span width: 100%');
+  assert.ok(basmalahRule.includes('min-height: clamp(26px, 3.8dvh, 36px)'), '.basmalah must reserve explicit non-collapsing min-height');
+  assert.ok(basmalahRule.includes('opacity: 1') && basmalahRule.includes('visibility: visible'), '.basmalah must stay visible');
+
+  assert.ok(quranCss.includes('.mushaf-lines.is-multi-surah .surah-frame-wrap'), 'css/quran.css must tune compact non-squishing banners on multi-Surah pages');
+  assert.ok(quranCss.includes('.mushaf-lines.is-multi-surah .basmalah'), 'css/quran.css must tune compact non-squishing Basmalah on multi-Surah pages');
+
+  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
+  assert.ok(quranJs.includes("surahStartCount >= 2 ? 'is-multi-surah' : ''"), 'js/quran.js must tag multi-Surah pages (e.g., Juz 30 pages 601-604)');
+  assert.ok(quranJs.includes('width="192" height="21"'), 'js/quran.js must include intrinsic SVG dimensions on surah-frame.svg');
+  assert.ok(quranJs.includes('const minLh = isMultiSurah ? 1.24 : 1.36;'), 'js/quran.js fitMushafLines must balance line-height dynamically for multi-Surah pages');
+
+  // Verify real Hafs page counts on Pages 1, 2, 151, 440, and 602-604
+  const verses = JSON.parse(fs.readFileSync(path.join(ROOT, 'kfgqpc_hafs_smart_data/hafs_smart_v8.json'), 'utf8'));
+  const startsOn = (p) => verses.filter(v => v.page === p && v.aya_no === 1).map(v => v.sura_no);
+  assert.deepEqual(startsOn(1), [1]);
+  assert.deepEqual(startsOn(2), [2]);
+  assert.deepEqual(startsOn(151), [7]);
+  assert.deepEqual(startsOn(440), [36]);
+  assert.equal(startsOn(602).length, 3);
+  assert.equal(startsOn(603).length, 3);
+  assert.equal(startsOn(604).length, 3);
 });
