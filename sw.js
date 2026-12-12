@@ -1,5 +1,5 @@
-// Service Worker – Tahfidh Tracker v126
-const CACHE = 'tahfidh-v126';
+// Service Worker – Tahfidh Tracker v127
+const CACHE = 'tahfidh-v127';
 const AUDIO_CACHE_NAME = 'tahfidh-quran-audio-v1';
 
 // ── ESSENTIAL files only — must exist on server ───────────────────────────

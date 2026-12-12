@@ -260,17 +260,20 @@ test('Long-press Ayah floating popover has strictly 2 actions (silent gold bookm
   assert.ok(quranCss.includes('-webkit-touch-callout: none') && quranCss.includes('user-select: none'), 'Mushaf Ayah spans must suppress native selection callout');
 });
 
-test('Mushaf pages stretch to 100% viewport height with full-height line distribution and bottom-anchored page number', () => {
+test('Mushaf pages use one uniform font size and a consistent 15-slot vertical grid across all 604 pages', () => {
   const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
   assert.ok(quranCss.includes('--quran-header-height:'), 'css/quran.css must define --quran-header-height');
   assert.ok(quranCss.includes('height: calc(100dvh - var(--quran-header-height)'), 'css/quran.css .mushaf-viewport must lock to exact remaining viewport height');
   assert.ok(quranCss.includes('#tab-quran.audio-overlay-open'), 'css/quran.css must dock page footer cleanly above active Qari audio bar');
-  assert.ok(quranCss.includes('justify-content: space-between'), 'css/quran.css must distribute Mushaf page header, lines, and footer edge-to-edge');
-  assert.ok(quranCss.includes('padding: 4px 4px max(6px, env(safe-area-inset-bottom, 0px))'), 'css/quran.css .mushaf-footer must anchor page number cleanly at bottom edge');
-  assert.ok(quranCss.includes('min(5.2vw, 2.8dvh)'), 'css/quran.css must scale Uthmani font proportionally to both viewport width and height');
+  assert.ok(quranCss.includes('--mushaf-font-base: clamp(1.06rem, 4.75vw, 1.38rem)'), 'css/quran.css must use one calibrated uniform font size');
+  assert.ok(quranCss.includes('--mushaf-slot-h:'), 'css/quran.css must define uniform 15-slot row height');
+  assert.ok(quranCss.includes('justify-content: flex-start'), 'css/quran.css .mushaf-lines must anchor from top down without vertical drift');
+  assert.ok(quranCss.includes('padding: 4px 4px max(6px, env(safe-area-inset-bottom, 0px))'), 'css/quran.css .mushaf-footer must anchor page number identically at bottom edge');
 
   const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
-  assert.ok(quranJs.includes('desiredLinePx = textAvailH / Math.max(1, totalLines)'), 'js/quran.js fitMushafLines must distribute visual lines evenly across full viewport height');
+  const fitBody = quranJs.slice(quranJs.indexOf('function fitMushafLines('), quranJs.indexOf('let _mushafResizeTimer'));
+  assert.ok(fitBody.includes('availH / 15'), 'js/quran.js fitMushafLines must compute exact 15-slot row height');
+  assert.ok(!fitBody.includes('basePx *'), 'js/quran.js fitMushafLines must NEVER rescale font size per block or per page');
   assert.ok(quranJs.includes("tabEl.classList.toggle('audio-overlay-open', overlaysVisible)"), 'js/quran.js must toggle audio-overlay-open class for clean bottom docking');
 });
 
@@ -413,34 +416,36 @@ test('Qari audio player queues Basmalah (001001.mp3) before new Surahs (2:1, 36:
   assert.ok(quranCss.includes('.basmalah.playing'), 'css/quran.css must style .basmalah.playing during pre-roll');
 });
 
-test('Surah ornamental banner and written Basmalah never squish inside full-height Mushaf flex layout across single- and multi-Surah pages', () => {
+test('Surah banner uses unified calligraphic typography, Basmalah has zero stray vertical line, and both occupy exactly 1 uniform slot', () => {
   const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
-  const frameRule = quranCss.slice(quranCss.indexOf('.surah-frame-wrap {'), quranCss.indexOf('.mushaf-lines.is-multi-surah .surah-frame-wrap'));
+  const frameRule = quranCss.slice(quranCss.indexOf('.surah-frame-wrap {'), quranCss.indexOf('.surah-layer {'));
   assert.ok(frameRule.includes('flex-shrink: 0'), '.surah-frame-wrap must set flex-shrink: 0');
-  assert.ok(frameRule.includes('min-height: clamp(36px, 5.4dvh, 50px)'), '.surah-frame-wrap must reserve explicit non-collapsing min-height');
+  assert.ok(frameRule.includes('height: var(--mushaf-slot-h)'), '.surah-frame-wrap must occupy exact 1 slot height');
   assert.ok(frameRule.includes('opacity: 1') && frameRule.includes('visibility: visible'), '.surah-frame-wrap must stay visible');
 
-  const basmalahRule = quranCss.slice(quranCss.indexOf('.basmalah {'), quranCss.indexOf('.mushaf-lines.is-multi-surah .basmalah'));
+  assert.ok(quranCss.includes('.surah-banner-title {'), 'css/quran.css must style unified .surah-banner-title');
+
+  const basmalahRule = quranCss.slice(quranCss.indexOf('.basmalah {'), quranCss.indexOf('html.dark .basmalah'));
   assert.ok(basmalahRule.includes('flex-shrink: 0'), '.basmalah must set flex-shrink: 0');
   assert.ok(basmalahRule.includes('width: 100%'), '.basmalah must span width: 100%');
-  assert.ok(basmalahRule.includes('min-height: clamp(26px, 3.8dvh, 36px)'), '.basmalah must reserve explicit non-collapsing min-height');
+  assert.ok(basmalahRule.includes('height: var(--mushaf-slot-h)'), '.basmalah must occupy exact 1 slot height');
+  assert.ok(basmalahRule.includes('border: none') && basmalahRule.includes('outline: none') && basmalahRule.includes('overflow: hidden'), '.basmalah must have zero stray borders or scrollbar artifacts');
   assert.ok(basmalahRule.includes('opacity: 1') && basmalahRule.includes('visibility: visible'), '.basmalah must stay visible');
 
-  assert.ok(quranCss.includes('.mushaf-lines.is-multi-surah .surah-frame-wrap'), 'css/quran.css must tune compact non-squishing banners on multi-Surah pages');
-  assert.ok(quranCss.includes('.mushaf-lines.is-multi-surah .basmalah'), 'css/quran.css must tune compact non-squishing Basmalah on multi-Surah pages');
-
   const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
-  assert.ok(quranJs.includes("surahStartCount >= 2 ? 'is-multi-surah' : ''"), 'js/quran.js must tag multi-Surah pages (e.g., Juz 30 pages 601-604)');
+  assert.ok(quranJs.includes('class="surah-banner-title"') && quranJs.includes('سُورَةُ ${escapeHtml(surahNameAr)}'), 'js/quran.js must render unified Surah banner title');
+  assert.ok(!quranJs.includes('surah-layer-label') && !quranJs.includes('surah-layer-name'), 'js/quran.js must replace mismatched SVG label/name layers with unified text');
   assert.ok(quranJs.includes('width="192" height="21"'), 'js/quran.js must include intrinsic SVG dimensions on surah-frame.svg');
-  assert.ok(quranJs.includes('const minLh = isMultiSurah ? 1.24 : 1.36;'), 'js/quran.js fitMushafLines must balance line-height dynamically for multi-Surah pages');
 
-  // Verify real Hafs page counts on Pages 1, 2, 151, 440, and 602-604
+  // Verify real Hafs page layouts on Pages 1, 2, 151, 435, 440, 589, and 602-604
   const verses = JSON.parse(fs.readFileSync(path.join(ROOT, 'kfgqpc_hafs_smart_data/hafs_smart_v8.json'), 'utf8'));
   const startsOn = (p) => verses.filter(v => v.page === p && v.aya_no === 1).map(v => v.sura_no);
   assert.deepEqual(startsOn(1), [1]);
   assert.deepEqual(startsOn(2), [2]);
   assert.deepEqual(startsOn(151), [7]);
+  assert.deepEqual(startsOn(435), []);
   assert.deepEqual(startsOn(440), [36]);
+  assert.deepEqual(startsOn(589), [84]);
   assert.equal(startsOn(602).length, 3);
   assert.equal(startsOn(603).length, 3);
   assert.equal(startsOn(604).length, 3);

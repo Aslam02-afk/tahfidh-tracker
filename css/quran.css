@@ -15,9 +15,10 @@
   --basmalah-color: #132B47;
   --quran-header-height: calc(54px + env(safe-area-inset-top, 0px));
   --quran-audio-offset: 0px;
-  --mushaf-font-base: clamp(1.16rem, min(5.2vw, 2.8dvh), 1.56rem);
+  --mushaf-font-base: clamp(1.06rem, 4.75vw, 1.38rem);
   --mushaf-font-size: var(--mushaf-font-base);
-  --mushaf-line-height: 1.85;
+  --mushaf-slot-h: calc((100dvh - var(--quran-header-height) - var(--quran-audio-offset, 0px) - 60px) / 15);
+  --mushaf-line-height: var(--mushaf-slot-h);
 }
 
 html.dark {
@@ -944,17 +945,20 @@ html.dark .quran-pg-indicator {
   position: relative;
 }
 
-/* ── Compact top metadata subheader (Zero side borders, seamless surface) ── */
+/* ── Compact top metadata subheader (Identical top offset on every page) ── */
 .mushaf-header {
   flex-shrink: 0;
+  height: 28px;
+  min-height: 28px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 3px 2px 4px;
+  padding: 2px 2px 4px;
   margin-bottom: 0;
   border: none;
   border-bottom: 1px solid rgba(124, 115, 103, 0.12);
+  box-sizing: border-box;
 }
 
 .mushaf-header-surah,
@@ -983,31 +987,30 @@ html.dark .quran-pg-indicator {
   display: inline-block;
 }
 
-/* ── Surah ornamental frame (un-squishable, proportionally locked to screen width) ── */
+/* ── Surah ornamental banner (1 uniform slot height, unified calligraphic title) ── */
 .surah-frame-wrap {
   position: relative;
   flex: 0 0 auto;
   flex-shrink: 0;
   width: 100%;
   max-width: min(100%, 380px);
-  min-height: clamp(36px, 5.4dvh, 50px);
+  height: var(--mushaf-slot-h);
+  min-height: var(--mushaf-slot-h);
+  max-height: var(--mushaf-slot-h);
   text-align: center;
-  margin: 4px auto 2px;
-  padding: 2px 0;
+  margin: 0 auto;
+  padding: 0;
   direction: rtl;
   display: flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  border: none;
+  outline: none;
+  box-shadow: none;
   opacity: 1;
   visibility: visible;
   overflow: hidden;
-}
-
-.mushaf-lines.is-multi-surah .surah-frame-wrap {
-  min-height: clamp(34px, 4.6dvh, 44px);
-  margin: 2px auto 1px;
-  padding: 1px 0;
 }
 
 .surah-layer {
@@ -1028,41 +1031,39 @@ html.dark .quran-pg-indicator {
   transform: none;
   width: 100%;
   max-width: 100%;
+  max-height: 92%;
   height: auto;
-}
-
-.surah-layer-label {
-  width: auto;
-  height: 62%;
-  max-height: 26px;
-  max-width: 22%;
   object-fit: contain;
-  top: 50%;
-  left: 71%;
 }
 
-.surah-layer-name {
-  width: auto;
-  height: 56%;
-  max-height: 24px;
-  max-width: 42%;
-  object-fit: contain;
-  top: 50%;
-  left: 47%;
+.surah-banner-title {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Amiri', 'HafsSmart', serif;
+  font-size: clamp(0.95rem, 3.85vw, 1.18rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--mushaf-header);
+  text-align: center;
+  white-space: nowrap;
+  padding-inline: 16%;
+  pointer-events: none;
 }
 
-html.dark .surah-layer-label,
-html.dark .surah-layer-name {
-  filter: brightness(0) invert(0.95) sepia(0.08) saturate(0.6);
-}
-
-/* ── Written Basmalah (un-squishable, centered below Surah banner) ── */
+/* ── Written Basmalah (1 uniform slot height, zero borders/artifacts) ── */
 .basmalah {
   flex: 0 0 auto;
   flex-shrink: 0;
   width: 100%;
   max-width: 100%;
-  min-height: clamp(26px, 3.8dvh, 36px);
+  height: var(--mushaf-slot-h);
+  min-height: var(--mushaf-slot-h);
+  max-height: var(--mushaf-slot-h);
+  line-height: var(--mushaf-slot-h);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1072,22 +1073,17 @@ html.dark .surah-layer-name {
   font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
   letter-spacing: 0 !important;
   text-rendering: optimizeLegibility;
-  font-size: clamp(1.06rem, min(4.6vw, 2.5dvh), 1.32rem);
+  font-size: var(--mushaf-font-size);
   color: var(--basmalah-color);
-  margin: 1px 0 3px;
-  padding: 2px 6px;
-  line-height: 1.45;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  box-shadow: none;
   opacity: 1;
   visibility: visible;
   box-sizing: border-box;
-  overflow-x: hidden;
-}
-
-.mushaf-lines.is-multi-surah .basmalah {
-  min-height: clamp(24px, 3.2dvh, 32px);
-  font-size: clamp(1.0rem, min(4.3vw, 2.25dvh), 1.22rem);
-  margin: 0 0 2px;
-  padding: 1px 6px;
+  overflow: hidden;
 }
 
 html.dark .basmalah {
@@ -1105,7 +1101,7 @@ html.dark .basmalah.playing {
   background: rgba(212, 175, 74, 0.24);
 }
 
-/* ── Dense 15-Line Madani Mushaf Text ── */
+/* ── Uniform 15-Slot Madani Mushaf Grid ── */
 .mushaf-lines,
 .mushaf-line,
 .ayah-span,
@@ -1123,22 +1119,31 @@ html.dark .basmalah.playing {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 0;
   box-sizing: border-box;
-  padding: 4px 0;
+  padding: 0;
   border: none;
-  overflow-x: hidden;
-  overflow-y: auto;
+  outline: none;
+  box-shadow: none;
+  overflow: hidden;
   scrollbar-width: none;
+}
+
+.mushaf-lines.allow-scroll {
+  overflow-y: auto;
 }
 
 .mushaf-lines::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
 }
 
 .mushaf-lines.is-short-page {
-  justify-content: center;
-  gap: clamp(6px, 1.6dvh, 14px);
+  justify-content: flex-start;
+  padding-top: calc(var(--mushaf-slot-h) * 2);
 }
 
 .mushaf-line,
@@ -1159,7 +1164,7 @@ html.dark .basmalah.playing {
   flex-shrink: 0;
   font-family: 'HafsSmart', 'KFGQPC Hafs', serif;
   font-size: var(--mushaf-font-size);
-  line-height: var(--mushaf-line-height);
+  line-height: var(--mushaf-slot-h);
   color: var(--mushaf-text);
   direction: rtl;
   text-align: justify;
@@ -1171,7 +1176,9 @@ html.dark .basmalah.playing {
   overflow-wrap: break-word;
   display: block;
   margin: 0;
-  padding: 0 1px;
+  padding: 0;
+  border: none;
+  outline: none;
   word-spacing: -0.05em;
   letter-spacing: 0 !important;
   font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;
@@ -1244,9 +1251,10 @@ html.dark .ayah-span.search-highlight {
   100% { background: transparent; box-shadow: none; }
 }
 
-/* ── Page number anchored cleanly at bottom edge (above safe-area / audio bar) ── */
+/* ── Page number anchored identically at bottom edge on every page ── */
 .mushaf-footer {
   flex-shrink: 0;
+  min-height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1256,6 +1264,7 @@ html.dark .ayah-span.search-highlight {
   font-size: 0.78rem;
   color: var(--mushaf-muted);
   font-weight: 700;
+  box-sizing: border-box;
 }
 
 #tab-quran.audio-overlay-open .mushaf-footer {

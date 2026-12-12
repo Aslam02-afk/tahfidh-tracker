@@ -244,7 +244,7 @@ function applyQuranFontStep() {
   if (step === 0) {
     tabEl.style.removeProperty('--mushaf-font-size');
   } else {
-    tabEl.style.setProperty('--mushaf-font-size', `calc(var(--mushaf-font-base, clamp(1.16rem, min(5.2vw, 2.8dvh), 1.56rem)) * ${scale.toFixed(2)})`);
+    tabEl.style.setProperty('--mushaf-font-size', `calc(var(--mushaf-font-base, clamp(1.06rem, 4.75vw, 1.38rem)) * ${scale.toFixed(2)})`);
   }
   requestAnimationFrame(() => {
     fitMetricsCache.clear();
@@ -491,13 +491,11 @@ function buildPageHtml(pageNum) {
     if (Number(ayahNum) === 1) {
       flushBlock(true);
 
-      const surahSvgNum = String(surahNum).padStart(3, '0');
-      const surahNameAr = v[FIELDS.surahArField] || (getSurahMeta(surahNum)?.[1] || '');
+      const surahNameAr = (getSurahMeta(surahNum)?.[1]) || v[FIELDS.surahArField] || '';
       html += `
         <div class="surah-frame-wrap">
           <img src="icons/surah-frame.svg" width="192" height="21" class="surah-layer surah-layer-frame" alt="" />
-          <img src="icons/surah-label.svg" width="17" height="12" class="surah-layer surah-layer-label" alt="سورة" />
-          <img src="icons/surah-${surahSvgNum}.svg" class="surah-layer surah-layer-name" alt="${escapeHtml(surahNameAr)}" />
+          <span class="surah-banner-title" dir="rtl" lang="ar">سُورَةُ ${escapeHtml(surahNameAr)}</span>
         </div>
       `;
 
@@ -791,230 +789,71 @@ function fitMushafLines(targetContainer) {
 
   const pageEl = container.querySelector('.mushaf-page');
   const linesWrap = container.querySelector('.mushaf-lines');
-  const pageNumAttr = pageEl ? pageEl.dataset.page : '';
-  const fontStepNum = parseInt(localStorage.getItem(FONT_STEP_KEY) || '0', 10) || 0;
-  const fontStep = String(fontStepNum);
+  if (!linesWrap) return;
+
   const measuredW = container.clientWidth || 0;
   if (measuredW < 40) return;
-  const availH = linesWrap ? (linesWrap.clientHeight || 0) : 0;
+
+  // 1. Standardize every page onto an identical 15-slot vertical grid (slotHeight = availableBodyHeight / 15)
+  const availH = linesWrap.clientHeight || 0;
+  if (availH > 120) {
+    const slotHeight = Math.max(24, Math.floor((availH / 15) * 100) / 100);
+    linesWrap.style.setProperty('--mushaf-slot-h', slotHeight.toFixed(2) + 'px');
+  }
+
+  // Only allow vertical scroll inside .mushaf-lines when the user explicitly zoomed in (A+)
+  const fontStepNum = parseInt(localStorage.getItem(FONT_STEP_KEY) || '0', 10) || 0;
+  const pageNumAttr = pageEl ? pageEl.dataset.page : '';
   const widthBucket  = Math.round(measuredW / 4) * 4;
   const heightBucket = Math.round(availH / 8) * 8;
-  const cacheKey = (pageNumAttr && widthBucket > 40) ? `${pageNumAttr}|${fontStep}|${widthBucket}|${heightBucket}` : '';
+  const cacheKey = (pageNumAttr && widthBucket > 40) ? `${pageNumAttr}|${fontStepNum}|${widthBucket}|${heightBucket}` : '';
 
   const blocks = container.querySelectorAll('.mushaf-line');
   const cachedEntries = cacheKey ? fitMetricsCache.get(cacheKey) : null;
   if (cachedEntries && cachedEntries.length === blocks.length) {
     blocks.forEach((el, idx) => {
-      const c = cachedEntries[idx];
-      if (!c) return;
-      el.style.fontSize = c.fontSize;
-      el.style.wordSpacing = c.wordSpacing;
-      el.style.lineHeight = c.lineHeight || '';
+      // Strictly enforce ONE identical uniform font size & 1-slot line-height across all blocks and all pages
+      el.style.fontSize = '';
+      el.style.wordSpacing = '';
+      el.style.lineHeight = '';
       if (!el.classList.contains('center')) {
-        el.classList.toggle('full-justify', c.fullJustify);
+        el.classList.toggle('full-justify', Boolean(cachedEntries[idx] && cachedEntries[idx].fullJustify));
       }
     });
+    linesWrap.classList.toggle('allow-scroll', fontStepNum > 0 || linesWrap.scrollHeight > linesWrap.clientHeight + 6);
     return;
   }
 
+  // 2. Enforce strictly uniform font size (never rescale per block/Surah/page) and set clean last-line justification only
   const computedEntries = [];
-  const blockMeta = [];
   blocks.forEach(el => {
     el.style.fontSize = '';
     el.style.wordSpacing = '';
     el.style.lineHeight = '';
 
     const isCenter = el.classList.contains('center');
-    const expectedLines = parseInt(el.dataset.expectedLines || '0', 10) || 0;
-    const isSurahEnd = el.dataset.surahEnd === '1';
-    const basePx = parseFloat(getComputedStyle(el).fontSize);
-    if (!basePx || isNaN(basePx)) {
-      computedEntries.push(null);
-      blockMeta.push(null);
+    if (isCenter) {
+      computedEntries.push({ fullJustify: false });
       return;
     }
 
+    const isSurahEnd = el.dataset.surahEnd === '1';
     const initial = _measureBlockLines(el);
     if (!initial) {
-      computedEntries.push(null);
-      blockMeta.push(null);
+      computedEntries.push({ fullJustify: !isSurahEnd });
       return;
     }
 
-    // Short centered pages (Al-Fatihah / Al-Baqarah start): scale down only on horizontal overflow
-    if (isCenter) {
-      let chosenSize = '';
-      let chosenPx = basePx;
-      let finalLineCount = initial.lineCount;
-      if (initial.overflowPx > 0.5) {
-        for (const s of [0.95, 0.90, 0.85, 0.80, 0.75]) {
-          chosenPx = basePx * s;
-          el.style.fontSize = chosenPx.toFixed(2) + 'px';
-          const m = _measureBlockLines(el);
-          if (m) finalLineCount = m.lineCount;
-          chosenSize = el.style.fontSize;
-          if (m && m.overflowPx <= 0.5) break;
-        }
-      }
-      computedEntries.push({ fontSize: chosenSize, wordSpacing: '', lineHeight: '2.1', fullJustify: false });
-      el.style.lineHeight = '2.1';
-      blockMeta.push({ el, px: chosenPx, lineCount: finalLineCount, isCenter: true });
-      return;
-    }
-
-    if (isSurahEnd && initial.overflowPx <= 0.5) {
-      const fullJ = initial.lineCount >= 2 && initial.lastLineFill >= 0.84;
-      el.classList.toggle('full-justify', fullJ);
-      computedEntries.push({ fontSize: '', wordSpacing: '', lineHeight: '', fullJustify: fullJ });
-      blockMeta.push({ el, px: basePx, lineCount: initial.lineCount, isCenter: false });
-      return;
-    }
-
-    let bestMetrics = initial;
-    let bestScale = 1;
-    let bestWordSpacing = null;
-
-    const needsFit = initial.overflowPx > 0.5 || (
-      initial.lineCount >= 2 && (
-        initial.lastLineFill < 0.78 ||
-        (expectedLines > 0 && initial.lineCount > expectedLines)
-      )
-    );
-
-    let chosenPx = basePx;
-    if (needsFit) {
-      const candidates = [
-        { s: 0.985, ws: '-0.06em' },
-        { s: 1.015, ws: '-0.05em' },
-        { s: 0.97,  ws: '-0.07em' },
-        { s: 1.03,  ws: '-0.04em' },
-        { s: 0.955, ws: '-0.08em' },
-        { s: 0.94,  ws: '-0.08em' },
-        { s: 0.92,  ws: '-0.09em' },
-        { s: 0.90,  ws: '-0.09em' },
-        { s: 0.875, ws: '-0.10em' },
-        { s: 0.84,  ws: '-0.10em' },
-        { s: 0.80,  ws: '-0.10em' },
-        { s: 0.76,  ws: '-0.10em' }
-      ];
-
-      const scoreOf = (m, s) => {
-        let score = m.lastLineFill * 120;
-        if (m.overflowPx > 0.5) {
-          score -= 1000 + m.overflowPx * 40;
-        }
-        if (m.lastLineFill >= 0.80) score += 60;
-        else if (m.lastLineFill >= 0.72) score += 25;
-        else if (m.lastLineFill < 0.62) score -= 50;
-        if (expectedLines > 0) {
-          if (m.lineCount <= expectedLines) score += 30;
-          else score -= (m.lineCount - expectedLines) * 22;
-        }
-        score -= Math.abs(1 - s) * 160;
-        return score;
-      };
-
-      let bestScore = scoreOf(initial, 1);
-
-      for (const c of candidates) {
-        if (initial.overflowPx > 0.5 && c.s > 1) continue;
-        el.style.fontSize = (basePx * c.s).toFixed(2) + 'px';
-        el.style.wordSpacing = c.ws;
-        const m = _measureBlockLines(el);
-        if (!m) continue;
-        const sc = scoreOf(m, c.s);
-        if (sc > bestScore) {
-          bestScore = sc;
-          bestMetrics = m;
-          bestScale = c.s;
-          bestWordSpacing = c.ws;
-        }
-        if (m.overflowPx <= 0.5 && m.lastLineFill >= 0.82 && Math.abs(1 - c.s) <= 0.045 && (!expectedLines || m.lineCount <= expectedLines)) {
-          break;
-        }
-      }
-
-      if (bestScale === 1 && bestMetrics.overflowPx <= 0.5) {
-        el.style.fontSize = '';
-        el.style.wordSpacing = '';
-      } else {
-        let finalPx = basePx * bestScale;
-        if (bestMetrics.overflowPx > 0.5 && bestMetrics.containerW > 40) {
-          const safeRatio = Math.max(0.72, (bestMetrics.containerW - 2) / (bestMetrics.containerW + bestMetrics.overflowPx));
-          finalPx = Math.min(finalPx, basePx * safeRatio);
-        }
-        chosenPx = finalPx;
-        el.style.fontSize = finalPx.toFixed(2) + 'px';
-        if (bestWordSpacing) el.style.wordSpacing = bestWordSpacing;
-      }
-    }
-
-    const fullJ = !isSurahEnd
-      ? (bestMetrics.lineCount >= 2 && bestMetrics.lastLineFill >= 0.70)
-      : (bestMetrics.lineCount >= 2 && bestMetrics.lastLineFill >= 0.84);
+    const fullJ = isSurahEnd
+      ? (initial.lineCount >= 2 && initial.lastLineFill >= 0.84)
+      : (initial.lineCount >= 2 && initial.lastLineFill >= 0.70);
     el.classList.toggle('full-justify', fullJ);
-    computedEntries.push({
-      fontSize: el.style.fontSize || '',
-      wordSpacing: el.style.wordSpacing || '',
-      lineHeight: '',
-      fullJustify: fullJ
-    });
-    blockMeta.push({ el, px: chosenPx, lineCount: bestMetrics.lineCount, isCenter: false });
+    computedEntries.push({ fullJustify: fullJ });
   });
 
-  // ── Vertical Full-Height Distribution: preserve un-squished Surah banners & Basmalahs across all page types ──
-  const isShortPage = Boolean(linesWrap && linesWrap.classList.contains('is-short-page'));
-  const isMultiSurah = Boolean(linesWrap && linesWrap.classList.contains('is-multi-surah'));
-  if (linesWrap && availH > 120 && !isShortPage && blockMeta.length > 0 && blockMeta.every(Boolean)) {
-    const wrapCs = getComputedStyle(linesWrap);
-    let fixedH = (parseFloat(wrapCs.paddingTop) || 4) + (parseFloat(wrapCs.paddingBottom) || 4);
-    Array.from(linesWrap.children).forEach(child => {
-      if (!child.classList.contains('mushaf-line')) {
-        const cs = getComputedStyle(child);
-        const boxH = Math.max(child.offsetHeight || 0, child.getBoundingClientRect().height || 0);
-        fixedH += boxH + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
-      }
-    });
+  linesWrap.classList.toggle('allow-scroll', fontStepNum > 0 || linesWrap.scrollHeight > linesWrap.clientHeight + 6);
 
-    const totalLines = blockMeta.reduce((sum, b) => sum + Math.max(1, b.lineCount || 1), 0);
-    const textAvailH = Math.max(60, availH - fixedH);
-    const desiredLinePx = textAvailH / Math.max(1, totalLines);
-    const minLh = isMultiSurah ? 1.24 : 1.36;
-    const triggerRatio = isMultiSurah ? 1.34 : 1.44;
-    const scaleFloor = isMultiSurah ? 0.74 : 0.80;
-
-    // If user hasn't manually zoomed in (A+) and lines would exceed remaining height after headers, gently scale down so nothing squishes or clips
-    const avgPx = blockMeta.reduce((sum, b) => sum + b.px, 0) / blockMeta.length;
-    if (fontStepNum <= 0 && desiredLinePx < avgPx * triggerRatio) {
-      const vScale = Math.max(scaleFloor, desiredLinePx / (avgPx * triggerRatio));
-      let newTotalLines = 0;
-      blockMeta.forEach((b, idx) => {
-        const nextPx = b.px * vScale;
-        b.px = nextPx;
-        b.el.style.fontSize = nextPx.toFixed(2) + 'px';
-        computedEntries[idx].fontSize = b.el.style.fontSize;
-        const re = _measureBlockLines(b.el);
-        if (re) b.lineCount = re.lineCount;
-        newTotalLines += Math.max(1, b.lineCount || 1);
-      });
-      const recalcLinePx = textAvailH / Math.max(1, newTotalLines);
-      blockMeta.forEach((b, idx) => {
-        const lh = Math.min(2.45, Math.max(minLh, recalcLinePx / Math.max(10, b.px)));
-        const lhStr = lh.toFixed(3);
-        b.el.style.lineHeight = lhStr;
-        computedEntries[idx].lineHeight = lhStr;
-      });
-    } else {
-      blockMeta.forEach((b, idx) => {
-        const lh = Math.min(2.45, Math.max(minLh, desiredLinePx / Math.max(10, b.px)));
-        const lhStr = lh.toFixed(3);
-        b.el.style.lineHeight = lhStr;
-        computedEntries[idx].lineHeight = lhStr;
-      });
-    }
-  }
-
-  if (cacheKey && computedEntries.length === blocks.length && computedEntries.every(Boolean)) {
+  if (cacheKey && computedEntries.length === blocks.length) {
     if (fitMetricsCache.size > 120) {
       const oldest = fitMetricsCache.keys().next().value;
       if (oldest !== undefined) fitMetricsCache.delete(oldest);
