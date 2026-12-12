@@ -714,3 +714,117 @@ test('Full-Surah continuous audio resolves Ayah timestamps, handles Basmalah pre
   assert.ok(vercelJson.includes('https://api.quran.com') && vercelJson.includes('https://download.quranicaudio.com'), 'vercel.json CSP must allow Quran.com API & audio CDN');
   assert.ok(appJs.includes('https://api.quran.com') && appJs.includes('https://download.quranicaudio.com'), 'app.js CSP must allow Quran.com API & audio CDN');
 });
+
+test('Auto-detects built-in Surah Basmalah (>=1500ms) vs Qari Basmalah pre-roll (<1500ms) across all Qaris and skips Surah 9 At-Tawbah', () => {
+  const store = new Map();
+  const noopEl = () => ({
+    style: { removeProperty() {}, setProperty() {} },
+    dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {},
+    removeEventListener() {},
+    setAttribute() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    options: []
+  });
+  const ctx = {
+    URL, Intl, Date, Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Promise,
+    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console,
+    escapeHtml: (s) => String(s == null ? '' : s),
+    localStorage: {
+      getItem(k) { return store.has(k) ? store.get(k) : null; },
+      setItem(k, v) { store.set(k, String(v)); },
+      removeItem(k) { store.delete(k); }
+    },
+    navigator: { onLine: true },
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    Audio: function MockAudio() {
+      this.playbackRate = 1;
+      this.preload = '';
+      this.src = '';
+      this.load = () => {};
+      this.addEventListener = () => {};
+      this.pause = () => {};
+      this.removeAttribute = () => {};
+      this.play = () => Promise.resolve();
+    },
+    fetch: async () => ({ ok: false, status: 404 }),
+    document: {
+      body: { dataset: { activeTab: 'quran' } },
+      documentElement: { dir: 'rtl', scrollHeight: 0, scrollTop: 0 },
+      visibilityState: 'hidden',
+      getElementById: () => noopEl(),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8'), ctx);
+  const qa = ctx.window.TahfidhQuranAudio;
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+
+  // Every configured Qari must resolve to its own voice-matched Basmalah URL (001001.mp3)
+  Object.keys(qa.RECITERS).forEach((reciterId) => {
+    const basUrl = qa.getBasmalahAudioUrl(reciterId);
+    assert.equal(basUrl, `https://everyayah.com/data/${reciterId}/001001.mp3`, `Qari ${reciterId} must map to its own Basmalah audio`);
+  });
+
+  // Case A: Built-in Surah Basmalah (timestamp_from >= 1500ms) -> plays from 0s with NO double-Basmalah pre-roll
+  const tsWithBuiltIn = qa.normalizeChapterTimestamps([
+    { verse_key: '36:1', timestamp_from: 4200, timestamp_to: 8800 },
+    { verse_key: '36:2', timestamp_from: 8800, timestamp_to: 14100 }
+  ], 36);
+  const planBuiltIn = plain(qa.getSurahOpeningPlan(36, 1, tsWithBuiltIn, true));
+  assert.equal(planBuiltIn.mode, 'builtin-basmalah');
+  assert.equal(planBuiltIn.playBasmalahPreroll, false, 'Built-in Basmalah must NOT double-play pre-roll');
+  assert.equal(planBuiltIn.hasBuiltInBasmalah, true);
+  assert.equal(planBuiltIn.surahStartSec, 0);
+
+  // Case B: Omitted Surah Basmalah (timestamp_from < 1500ms, e.g. 0ms on qdc/*/murattal/*.mp3) -> auto-plays Qari Basmalah pre-roll before Ayah 1
+  const tsWithoutBuiltIn = qa.normalizeChapterTimestamps([
+    { verse_key: '36:1', timestamp_from: 0, timestamp_to: 4620 },
+    { verse_key: '36:2', timestamp_from: 4620, timestamp_to: 9450 }
+  ], 36);
+  const planPreroll = plain(qa.getSurahOpeningPlan(36, 1, tsWithoutBuiltIn, true));
+  assert.equal(planPreroll.mode, 'preroll-basmalah');
+  assert.equal(planPreroll.playBasmalahPreroll, true, 'Missing built-in Basmalah must trigger Qari Basmalah pre-roll');
+  assert.equal(planPreroll.hasBuiltInBasmalah, false);
+  assert.equal(planPreroll.surahStartSec, 0);
+
+  // Short leading silence (<1500ms) also triggers pre-roll and seeks cleanly to timestamp_from / 1000 after pre-roll
+  const tsShortLead = qa.normalizeChapterTimestamps([
+    { verse_key: '2:1', timestamp_from: 400, timestamp_to: 4100 }
+  ], 2);
+  const planShortLead = plain(qa.getSurahOpeningPlan(2, 1, tsShortLead, true));
+  assert.equal(planShortLead.playBasmalahPreroll, true);
+  assert.equal(planShortLead.surahStartSec, 0.4);
+
+  // Surah 9 (At-Tawbah): skips Basmalah for ALL Qaris regardless of timestamp_from
+  const tsTawbahBuiltIn = qa.normalizeChapterTimestamps([{ verse_key: '9:1', timestamp_from: 2000, timestamp_to: 12000 }], 9);
+  const tsTawbahZero    = qa.normalizeChapterTimestamps([{ verse_key: '9:1', timestamp_from: 0, timestamp_to: 15100 }], 9);
+  assert.equal(qa.getSurahOpeningPlan(9, 1, tsTawbahBuiltIn, true).playBasmalahPreroll, false);
+  assert.equal(qa.getSurahOpeningPlan(9, 1, tsTawbahBuiltIn, true).hasBuiltInBasmalah, false);
+  assert.equal(qa.getSurahOpeningPlan(9, 1, tsTawbahBuiltIn, true).surahStartSec, 2);
+  assert.equal(qa.getSurahOpeningPlan(9, 1, tsTawbahZero, true).playBasmalahPreroll, false);
+  assert.equal(qa.getSurahOpeningPlan(9, 1, tsTawbahZero, false).playBasmalahPreroll, false);
+
+  // Surah 1 (Al-Fatihah): starts directly at 0s with no extra pre-roll
+  const planFatihah = plain(qa.getSurahOpeningPlan(1, 1, qa.normalizeChapterTimestamps([{ verse_key: '1:1', timestamp_from: 0, timestamp_to: 3500 }], 1), true));
+  assert.equal(planFatihah.playBasmalahPreroll, false);
+  assert.equal(planFatihah.surahStartSec, 0);
+
+  // Mid-Surah start (ayah > 1): skips Basmalah and seeks directly
+  const planMid = plain(qa.getSurahOpeningPlan(36, 2, tsWithoutBuiltIn, true));
+  assert.equal(planMid.playBasmalahPreroll, false);
+  assert.equal(planMid.surahStartSec, 4.62);
+});
