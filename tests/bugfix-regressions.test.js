@@ -204,3 +204,24 @@ test('Home class cards use swipe gestures (left=delete, right=settings/edit) and
   assert.ok(feesJs.includes('id="feesStudentSummary"'), 'fees.js must mark student fee summary for deep-link focus/scroll');
   assert.ok(feesJs.includes('window.saveQuickFeeSetup'), 'fees.js must allow immediate fee setup when student feeStartMonth is unset');
 });
+
+test('Mushaf pages enforce exact 100% viewport containment, responsive scaling, and accessible top navigation', () => {
+  const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
+  assert.ok(quranCss.includes('flex: 0 0 100%'), 'css/quran.css .mushaf-pane must lock flex: 0 0 100%');
+  assert.ok(quranCss.includes('min-width: 100%') && quranCss.includes('max-width: 100%'), 'css/quran.css must enforce min/max-width: 100% on panes');
+  assert.ok(quranCss.includes('transform: translate3d(-100%, 0, 0)'), 'css/quran.css track must use exact -100% center offset');
+  assert.ok(quranCss.includes('.mushaf-track:not(.is-moving) .mushaf-pane-side'), 'css/quran.css must hide side panes at rest to prevent adjacent-page bleed');
+  assert.ok(quranCss.includes('max-width: min(100%, 340px)'), 'css/quran.css .surah-frame-wrap must lock proportionally within page width');
+  assert.ok(!quranCss.includes('width: 300%'), 'css/quran.css must not use legacy width: 300% track sizing');
+
+  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
+  assert.ok(quranJs.includes("translate3d(-100%, 0, 0)"), 'js/quran.js must center track at exact -100%');
+  assert.ok(quranJs.includes("translate3d(-200%, 0, 0)"), 'js/quran.js must animate prev page to exact -200%');
+  assert.ok(quranJs.includes('overflowPx'), 'js/quran.js fitMushafLines must detect and eliminate horizontal overflow');
+
+  const quranHtml = fs.readFileSync(path.join(ROOT, 'quran.html'), 'utf8');
+  assert.ok(quranHtml.includes('id="quranTopOverlay" aria-hidden="false"'), 'quran.html must keep compact top bar accessible by default');
+
+  const styleCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  assert.ok(styleCss.includes('.live-mushaf-text') && styleCss.includes('overflow-x: hidden'), 'css/style.css must prevent horizontal clipping in live-exam Mushaf viewer');
+});

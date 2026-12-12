@@ -157,6 +157,7 @@ let overlaysVisible  = false;
 let audioDrawerOpen  = false;
 let moreMenuOpen     = false;
 let _trackAnimating  = false;
+let _snapBackTimer   = null;
 let _idlePrefetchId  = null;
 
 // Unified search state
@@ -243,7 +244,7 @@ function applyQuranFontStep() {
   if (step === 0) {
     tabEl.style.removeProperty('--mushaf-font-size');
   } else {
-    tabEl.style.setProperty('--mushaf-font-size', `calc(var(--mushaf-font-base, clamp(1.3125rem, 5.4vw, 1.48rem)) * ${scale.toFixed(2)})`);
+    tabEl.style.setProperty('--mushaf-font-size', `calc(var(--mushaf-font-base, clamp(1.06rem, 4.9vw, 1.44rem)) * ${scale.toFixed(2)})`);
   }
   requestAnimationFrame(() => {
     fitMetricsCache.clear();
@@ -558,9 +559,10 @@ function _renderPane(paneEl, pageNum, force) {
 function _resetTrackToCenter() {
   const track = document.getElementById('mushafTrack');
   if (!track) return;
-  track.classList.remove('snapping');
+  clearTimeout(_snapBackTimer);
+  track.classList.remove('snapping', 'is-moving');
   track.style.transition = 'none';
-  track.style.transform  = 'translate3d(-33.333333%, 0, 0)';
+  track.style.transform  = 'translate3d(-100%, 0, 0)';
 }
 
 function scheduleAdjacentPreRender(pageNum, force) {
@@ -744,9 +746,13 @@ function _measureBlockLines(el) {
 
   if (!rects.length) return null;
 
-  // Group inline client rects into visual lines by vertical center
+  // Group inline client rects into visual lines by vertical center and detect horizontal overflow
   const rows = [];
+  let minLeft = Infinity;
+  let maxRight = -Infinity;
   for (const r of rects) {
+    if (r.left < minLeft) minLeft = r.left;
+    if (r.right > maxRight) maxRight = r.right;
     const cy = r.top + r.height / 2;
     let row = rows.find(rowObj => Math.abs(rowObj.cy - cy) < Math.max(8, r.height * 0.45));
     if (!row) {
@@ -760,9 +766,15 @@ function _measureBlockLines(el) {
   rows.sort((a, b) => a.top - b.top);
   const lastRow = rows[rows.length - 1];
   const lastLineWidth = Math.max(0, lastRow.right - lastRow.left);
+  const scrollOverflow = Math.max(0, (el.scrollWidth || 0) - Math.ceil(containerW));
+  const rectOverflow = (minLeft < Infinity && maxRight > -Infinity)
+    ? Math.max(0, maxRight - containerRect.right, containerRect.left - minLeft)
+    : 0;
   return {
     lineCount: rows.length,
-    lastLineFill: Math.min(1, lastLineWidth / containerW)
+    lastLineFill: Math.min(1, lastLineWidth / containerW),
+    overflowPx: Math.max(scrollOverflow, rectOverflow),
+    containerW
   };
 }
 
@@ -774,10 +786,12 @@ function fitMushafLines(targetContainer) {
   const pageEl = container.querySelector('.mushaf-page');
   const pageNumAttr = pageEl ? pageEl.dataset.page : '';
   const fontStep = localStorage.getItem(FONT_STEP_KEY) || '0';
-  const widthBucket = Math.round((container.clientWidth || window.innerWidth || 0) / 4) * 4;
+  const measuredW = container.clientWidth || 0;
+  if (measuredW < 40) return;
+  const widthBucket = Math.round(measuredW / 4) * 4;
   const cacheKey = (pageNumAttr && widthBucket > 40) ? `${pageNumAttr}|${fontStep}|${widthBucket}` : '';
 
-  const blocks = container.querySelectorAll('.mushaf-line:not(.center)');
+  const blocks = container.querySelectorAll('.mushaf-line');
   const cachedEntries = cacheKey ? fitMetricsCache.get(cacheKey) : null;
   if (cachedEntries && cachedEntries.length === blocks.length) {
     blocks.forEach((el, idx) => {
@@ -785,7 +799,9 @@ function fitMushafLines(targetContainer) {
       if (!c) return;
       el.style.fontSize = c.fontSize;
       el.style.wordSpacing = c.wordSpacing;
-      el.classList.toggle('full-justify', c.fullJustify);
+      if (!el.classList.contains('center')) {
+        el.classList.toggle('full-justify', c.fullJustify);
+      }
     });
     return;
   }
@@ -795,6 +811,7 @@ function fitMushafLines(targetContainer) {
     el.style.fontSize = '';
     el.style.wordSpacing = '';
 
+    const isCenter = el.classList.contains('center');
     const expectedLines = parseInt(el.dataset.expectedLines || '0', 10) || 0;
     const isSurahEnd = el.dataset.surahEnd === '1';
     const basePx = parseFloat(getComputedStyle(el).fontSize);
@@ -809,7 +826,25 @@ function fitMushafLines(targetContainer) {
       return;
     }
 
-    if (isSurahEnd) {
+    // Short centered pages (Al-Fatihah / Al-Baqarah start): only scale down if horizontal overflow occurs
+    if (isCenter) {
+      let chosenSize = '';
+      if (initial.overflowPx > 0.5) {
+        for (const s of [0.95, 0.90, 0.85, 0.80, 0.75]) {
+          el.style.fontSize = (basePx * s).toFixed(2) + 'px';
+          const m = _measureBlockLines(el);
+          if (m && m.overflowPx <= 0.5) {
+            chosenSize = el.style.fontSize;
+            break;
+          }
+          chosenSize = el.style.fontSize;
+        }
+      }
+      computedEntries.push({ fontSize: chosenSize, wordSpacing: '', fullJustify: false });
+      return;
+    }
+
+    if (isSurahEnd && initial.overflowPx <= 0.5) {
       const fullJ = initial.lineCount >= 2 && initial.lastLineFill >= 0.84;
       el.classList.toggle('full-justify', fullJ);
       computedEntries.push({ fontSize: '', wordSpacing: '', fullJustify: fullJ });
@@ -820,29 +855,34 @@ function fitMushafLines(targetContainer) {
     let bestScale = 1;
     let bestWordSpacing = null;
 
-    const needsFit = initial.lineCount >= 2 && (
-      initial.lastLineFill < 0.78 ||
-      (expectedLines > 0 && initial.lineCount > expectedLines)
+    const needsFit = initial.overflowPx > 0.5 || (
+      initial.lineCount >= 2 && (
+        initial.lastLineFill < 0.78 ||
+        (expectedLines > 0 && initial.lineCount > expectedLines)
+      )
     );
 
     if (needsFit) {
       const candidates = [
-        { s: 0.985, ws: '-0.07em' },
+        { s: 0.985, ws: '-0.06em' },
         { s: 1.015, ws: '-0.05em' },
-        { s: 0.97,  ws: '-0.08em' },
+        { s: 0.97,  ws: '-0.07em' },
         { s: 1.03,  ws: '-0.04em' },
-        { s: 0.955, ws: '-0.09em' },
-        { s: 1.045, ws: '-0.04em' },
-        { s: 0.94,  ws: '-0.10em' },
-        { s: 1.06,  ws: '-0.03em' },
-        { s: 0.925, ws: '-0.10em' },
-        { s: 0.91,  ws: '-0.11em' },
-        { s: 1.075, ws: '-0.03em' },
-        { s: 0.895, ws: '-0.11em' }
+        { s: 0.955, ws: '-0.08em' },
+        { s: 0.94,  ws: '-0.08em' },
+        { s: 0.92,  ws: '-0.09em' },
+        { s: 0.90,  ws: '-0.09em' },
+        { s: 0.875, ws: '-0.10em' },
+        { s: 0.84,  ws: '-0.10em' },
+        { s: 0.80,  ws: '-0.10em' },
+        { s: 0.76,  ws: '-0.10em' }
       ];
 
       const scoreOf = (m, s) => {
         let score = m.lastLineFill * 120;
+        if (m.overflowPx > 0.5) {
+          score -= 1000 + m.overflowPx * 40;
+        }
         if (m.lastLineFill >= 0.80) score += 60;
         else if (m.lastLineFill >= 0.72) score += 25;
         else if (m.lastLineFill < 0.62) score -= 50;
@@ -857,6 +897,7 @@ function fitMushafLines(targetContainer) {
       let bestScore = scoreOf(initial, 1);
 
       for (const c of candidates) {
+        if (initial.overflowPx > 0.5 && c.s > 1) continue;
         el.style.fontSize = (basePx * c.s).toFixed(2) + 'px';
         el.style.wordSpacing = c.ws;
         const m = _measureBlockLines(el);
@@ -868,21 +909,28 @@ function fitMushafLines(targetContainer) {
           bestScale = c.s;
           bestWordSpacing = c.ws;
         }
-        if (m.lastLineFill >= 0.82 && Math.abs(1 - c.s) <= 0.045 && (!expectedLines || m.lineCount <= expectedLines)) {
+        if (m.overflowPx <= 0.5 && m.lastLineFill >= 0.82 && Math.abs(1 - c.s) <= 0.045 && (!expectedLines || m.lineCount <= expectedLines)) {
           break;
         }
       }
 
-      if (bestScale === 1) {
+      if (bestScale === 1 && bestMetrics.overflowPx <= 0.5) {
         el.style.fontSize = '';
         el.style.wordSpacing = '';
       } else {
-        el.style.fontSize = (basePx * bestScale).toFixed(2) + 'px';
+        let finalPx = basePx * bestScale;
+        if (bestMetrics.overflowPx > 0.5 && bestMetrics.containerW > 40) {
+          const safeRatio = Math.max(0.72, (bestMetrics.containerW - 2) / (bestMetrics.containerW + bestMetrics.overflowPx));
+          finalPx = Math.min(finalPx, basePx * safeRatio);
+        }
+        el.style.fontSize = finalPx.toFixed(2) + 'px';
         if (bestWordSpacing) el.style.wordSpacing = bestWordSpacing;
       }
     }
 
-    const fullJ = bestMetrics.lineCount >= 2 && bestMetrics.lastLineFill >= 0.70;
+    const fullJ = !isSurahEnd
+      ? (bestMetrics.lineCount >= 2 && bestMetrics.lastLineFill >= 0.70)
+      : (bestMetrics.lineCount >= 2 && bestMetrics.lastLineFill >= 0.84);
     el.classList.toggle('full-justify', fullJ);
     computedEntries.push({
       fontSize: el.style.fontSize || '',
@@ -971,17 +1019,20 @@ function animateTrackTurn(dir) {
 
   if (dir === 'next' && nextPane && nextPane.dataset.renderedPage !== String(targetPage)) {
     _renderPane(nextPane, targetPage, false);
+    if (nextPane.firstElementChild) fitMushafLines(nextPane);
   } else if (dir === 'prev' && prevPane && prevPane.dataset.renderedPage !== String(targetPage)) {
     _renderPane(prevPane, targetPage, false);
+    if (prevPane.firstElementChild) fitMushafLines(prevPane);
   }
 
+  clearTimeout(_snapBackTimer);
   _trackAnimating = true;
   const targetTransform = dir === 'next'
     ? 'translate3d(0%, 0, 0)'
-    : 'translate3d(-66.666667%, 0, 0)';
+    : 'translate3d(-200%, 0, 0)';
 
   track.style.transition = '';
-  track.classList.add('snapping');
+  track.classList.add('is-moving', 'snapping');
   requestAnimationFrame(() => {
     track.style.transform = targetTransform;
   });
@@ -1005,13 +1056,14 @@ function animateTrackTurn(dir) {
 function snapTrackBackToCenter() {
   const track = document.getElementById('mushafTrack');
   if (!track) return;
+  clearTimeout(_snapBackTimer);
   track.style.transition = '';
   track.classList.add('snapping');
   requestAnimationFrame(() => {
-    track.style.transform = 'translate3d(-33.333333%, 0, 0)';
+    track.style.transform = 'translate3d(-100%, 0, 0)';
   });
-  setTimeout(() => {
-    track.classList.remove('snapping');
+  _snapBackTimer = setTimeout(() => {
+    track.classList.remove('snapping', 'is-moving');
   }, 260);
 }
 
@@ -1032,15 +1084,15 @@ function goPage(n, direction) {
   renderPage(target, dir);
 }
 
-// ── Floating Overlay Controls (Zero Layout Shift) ─────────────────────────
+// ── Floating Bottom Audio Overlay (Top Bar Remains Cleanly Accessible) ────
 function setQuranOverlays(show) {
   overlaysVisible = Boolean(show);
   const topEl    = document.getElementById('quranTopOverlay');
   const bottomEl = document.getElementById('quranBottomOverlay');
 
   if (topEl) {
-    topEl.classList.toggle('show', overlaysVisible);
-    topEl.setAttribute('aria-hidden', overlaysVisible ? 'false' : 'true');
+    topEl.classList.add('show');
+    topEl.setAttribute('aria-hidden', 'false');
   }
   if (bottomEl) {
     bottomEl.classList.toggle('show', overlaysVisible);
@@ -2199,9 +2251,10 @@ function _isInsideQuranControls(el) {
     } else {
       dx = Math.max(-viewportW, Math.min(viewportW, dx));
     }
+    track.classList.add('is-moving');
     track.classList.remove('snapping');
     track.style.transition = 'none';
-    track.style.transform  = `translate3d(${Math.round(-viewportW + dx)}px, 0, 0)`;
+    track.style.transform  = `translate3d(calc(-100% + ${Math.round(dx)}px), 0, 0)`;
   }
 
   scrollArea.addEventListener('touchstart', e => {
@@ -2481,10 +2534,13 @@ window.addEventListener('beforeunload', () => { releaseQuranWakeLock(); });
 // ── Tab Activation Lifecycle Hooks ────────────────────────────────────────
 window.onQuranTabActive = function() {
   setQuranOverlays(false);
+  _resetTrackToCenter();
   syncWakeLockToggleUI();
   requestQuranWakeLock();
   requestAnimationFrame(() => {
-    fitMushafLines();
+    fitMetricsCache.clear();
+    fitMushafLines(document.getElementById('mushafPage'));
+    scheduleAdjacentPreRender(currentPage, false);
     updateScrollFadeState();
   });
 };

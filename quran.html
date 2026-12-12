@@ -19,8 +19,8 @@
   <div id="appTabStage" class="app-tab-stage">
     <div id="tab-quran" class="app-tab-view active notranslate" data-tab="quran" translate="no">
 
-      <!-- ── Floating Top Overlay Bar (hidden by default, shown on single tap) ── -->
-      <header class="quran-top-overlay" id="quranTopOverlay" aria-hidden="true">
+      <!-- ── Pinned Compact Top Bar (Always Accessible) ── -->
+      <header class="quran-top-overlay show" id="quranTopOverlay" aria-hidden="false">
         <button type="button" class="quran-ov-btn" id="quranBackBtn"
           onclick="if(typeof navigateBackFromTab==='function'){navigateBackFromTab();}else{history.back();}"
           data-i18n-title="back" title="رجوع" aria-label="Back">

@@ -7,27 +7,27 @@
   --mushaf-bg: var(--color-bg-quran, #F7F0E7);
   --mushaf-surface: rgba(255, 255, 255, 0.96);
   --mushaf-border: #DFD2BE;
-  --mushaf-text: #0C2D54;
-  --mushaf-muted: #5A6B7F;
-  --mushaf-header: #0C2D54;
-  --mushaf-frame: #B7902E;
-  --ayah-marker: #B7902E;
-  --basmalah-color: #0C2D54;
-  --mushaf-font-base: clamp(1.3125rem, 5.4vw, 1.48rem);
+  --mushaf-text: #132B47;
+  --mushaf-muted: #54667B;
+  --mushaf-header: #132B47;
+  --mushaf-frame: #B38B2D;
+  --ayah-marker: #B38B2D;
+  --basmalah-color: #132B47;
+  --mushaf-font-base: clamp(1.06rem, 4.9vw, 1.44rem);
   --mushaf-font-size: var(--mushaf-font-base);
   --mushaf-line-height: 1.74;
 }
 
 html.dark {
-  --mushaf-bg: var(--color-bg-quran, #071A33);
-  --mushaf-surface: rgba(15, 41, 74, 0.96);
-  --mushaf-border: #1A3A63;
-  --mushaf-text: #F7F0E7;
-  --mushaf-muted: #A8B9CF;
-  --mushaf-header: #F7F0E7;
-  --mushaf-frame: #B7902E;
-  --ayah-marker: #B7902E;
-  --basmalah-color: #F7F0E7;
+  --mushaf-bg: var(--color-bg-quran, #0E1724);
+  --mushaf-surface: rgba(22, 34, 52, 0.96);
+  --mushaf-border: rgba(255, 255, 255, 0.10);
+  --mushaf-text: #F2F0EA;
+  --mushaf-muted: #9FB1C7;
+  --mushaf-header: #F2F0EA;
+  --mushaf-frame: #D4AF4A;
+  --ayah-marker: #D4AF4A;
+  --basmalah-color: #F2F0EA;
 }
 
 /* ── Immersive full-screen mode on Qur'an tab ── */
@@ -35,6 +35,8 @@ body[data-active-tab="quran"] {
   background-color: var(--mushaf-bg);
   background-image: none !important;
   color: var(--mushaf-text);
+  overflow-x: hidden;
+  max-width: 100%;
 }
 
 /* Hide global bottom navigation bar by default in immersive Mushaf reading mode */
@@ -50,11 +52,14 @@ body[data-active-tab="quran"] .bottom-nav {
   color: var(--mushaf-text);
   min-height: 100vh;
   min-height: 100dvh;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   position: relative;
 }
 
 /* ═══════════════════════════════════════════
-   1. FLOATING TOP OVERLAY BAR (Zero layout shift)
+   1. PINNED COMPACT TOP BAR (Always accessible, zero reflow)
 ═══════════════════════════════════════════ */
 .quran-top-overlay {
   position: fixed;
@@ -67,22 +72,21 @@ body[data-active-tab="quran"] .bottom-nav {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
-  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  padding: 6px 10px;
+  padding-top: calc(6px + env(safe-area-inset-top, 0px));
   background: var(--grad-navy-primary);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   color: #fff;
-  border-bottom: 1px solid rgba(183, 144, 46, 0.3);
-  box-shadow: 0 6px 22px rgba(12, 45, 84, 0.28);
-  transform: translate3d(0, -110%, 0);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+  border-bottom: 1px solid rgba(179, 139, 45, 0.32);
+  box-shadow: 0 4px 16px rgba(19, 43, 71, 0.24);
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
   will-change: transform, opacity;
-  transition: transform 240ms cubic-bezier(0.32, 0, 0.67, 0),
-              opacity 190ms ease,
-              visibility 0ms linear 240ms;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 190ms ease;
 }
 
 .quran-top-overlay.show {
@@ -90,9 +94,6 @@ body[data-active-tab="quran"] .bottom-nav {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transition: transform 270ms cubic-bezier(0.22, 1, 0.36, 1),
-              opacity 210ms ease,
-              visibility 0ms linear 0ms;
 }
 
 @media (min-width: 641px) {
@@ -772,12 +773,15 @@ html.dark .quran-pg-indicator {
 .mushaf-scroll {
   min-height: 100vh;
   min-height: 100dvh;
-  padding: calc(58px + env(safe-area-inset-top, 0px)) 0 max(18px, calc(12px + env(safe-area-inset-bottom, 0px)));
+  width: 100%;
+  max-width: 100%;
+  padding: calc(56px + env(safe-area-inset-top, 0px)) 0 max(18px, calc(12px + env(safe-area-inset-bottom, 0px)));
   background: var(--mushaf-bg);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   overflow-x: hidden;
+  box-sizing: border-box;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -788,19 +792,27 @@ html.dark .quran-pg-indicator {
   padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px));
 }
 
-/* ── 3-Pane GPU-Accelerated RTL Swipe Track ── */
+/* ── 3-Pane GPU-Accelerated RTL Swipe Track (Exact 100% Viewport Lock) ── */
 .mushaf-viewport {
   width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  overflow: hidden;
   overflow-x: hidden;
   position: relative;
+  box-sizing: border-box;
 }
 
 .mushaf-track {
   display: flex;
   flex-direction: row;
+  flex-wrap: nowrap;
   align-items: flex-start;
-  width: 300%;
-  transform: translate3d(-33.333333%, 0, 0);
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  transform: translate3d(-100%, 0, 0);
   will-change: transform;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -811,24 +823,32 @@ html.dark .quran-pg-indicator {
 }
 
 .mushaf-pane {
-  flex: 0 0 33.333333%;
-  width: 33.333333%;
-  padding: 0 12px;
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  padding: 0 clamp(10px, 3.2vw, 16px);
   box-sizing: border-box;
-  min-width: 0;
+  overflow-x: hidden;
 }
 
 .mushaf-pane-side {
-  max-height: 100vh;
-  max-height: 100dvh;
+  max-height: calc(100vh - 80px);
+  max-height: calc(100dvh - 80px);
   overflow: hidden;
   pointer-events: none;
   contain: layout style;
 }
 
+/* Guarantee adjacent pages can never visually bleed into the viewport while at rest */
+.mushaf-track:not(.is-moving) .mushaf-pane-side {
+  visibility: hidden;
+}
+
 .mushaf-pane-active {
   max-height: none;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: visible;
   pointer-events: auto;
 }
 
@@ -851,9 +871,11 @@ html.dark .quran-pg-indicator {
 
 .mushaf-page {
   background: var(--mushaf-bg);
-  max-width: 540px;
   width: 100%;
+  max-width: min(100%, 540px);
   margin: 0 auto;
+  box-sizing: border-box;
+  overflow-x: hidden;
   position: relative;
   will-change: transform, opacity;
 }
@@ -886,7 +908,11 @@ html.dark .quran-pg-indicator {
 }
 
 .mushaf-page-inner {
-  padding: 2px 2px 4px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 2px 4px 4px;
+  overflow-x: hidden;
   position: relative;
 }
 
@@ -927,15 +953,19 @@ html.dark .quran-pg-indicator {
   display: inline-block;
 }
 
-/* ── Surah ornamental frame (compact for 15-line density) ── */
+/* ── Surah ornamental frame (proportionally locked to screen width) ── */
 .surah-frame-wrap {
   position: relative;
+  width: 100%;
+  max-width: min(100%, 340px);
   text-align: center;
-  margin: 6px 0 3px;
+  margin: 6px auto 3px;
   direction: rtl;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .surah-layer {
@@ -944,7 +974,7 @@ html.dark .quran-pg-indicator {
   left: 50%;
   transform: translate(-50%, -50%);
   width: 100%;
-  max-width: 310px;
+  max-width: 100%;
   height: auto;
   display: block;
 }
@@ -954,20 +984,24 @@ html.dark .quran-pg-indicator {
   top: auto;
   left: auto;
   transform: none;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
 }
 
 .surah-layer-label {
   width: auto;
-  height: 74%;
-  max-width: none;
+  height: 72%;
+  max-width: 22%;
+  object-fit: contain;
   top: 50%;
   left: 71%;
 }
 
 .surah-layer-name {
   width: auto;
-  height: 66%;
-  max-width: 44%;
+  height: 64%;
+  max-width: 42%;
   object-fit: contain;
   top: 50%;
   left: 47%;
@@ -986,10 +1020,13 @@ html.dark .surah-layer-name {
   font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
   letter-spacing: 0 !important;
   text-rendering: optimizeLegibility;
-  font-size: 1.18rem;
+  font-size: clamp(1.02rem, 4.4vw, 1.24rem);
   color: var(--basmalah-color);
   margin: 2px 0 4px;
   line-height: 1.65;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 html.dark .basmalah {
@@ -1008,6 +1045,10 @@ html.dark .basmalah {
 
 .mushaf-lines {
   direction: rtl;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 .mushaf-line,
@@ -1033,10 +1074,13 @@ html.dark .basmalah {
   text-align-last: center;
   text-justify: inter-word;
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: break-word;
   display: block;
   margin: 0;
-  padding: 0;
-  word-spacing: -0.06em;
+  padding: 0 1px;
+  word-spacing: -0.05em;
   letter-spacing: 0 !important;
   font-feature-settings: "rlig" 1, "calt" 1, "liga" 1, "dlig" 1, "mark" 1, "mkmk" 1;
   font-variant-ligatures: common-ligatures contextual discretionary-ligatures;

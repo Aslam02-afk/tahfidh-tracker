@@ -2487,15 +2487,19 @@ html.dark .live-passage-tab.active {
 
 .live-exam-viewer {
   background: var(--color-bg-quran);
-  border: 1.5px solid rgba(183, 144, 46, 0.42);
+  border: 1.5px solid rgba(179, 139, 45, 0.42);
   border-radius: 14px;
   padding: 12px;
   margin-bottom: 12px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 html.dark .live-exam-viewer {
   background: #141B24;
-  border-color: rgba(183, 144, 46, 0.35);
+  border-color: rgba(212, 175, 74, 0.35);
 }
 
 .live-passage-meta {
@@ -2506,6 +2510,7 @@ html.dark .live-exam-viewer {
   font-size: 0.78rem;
   color: var(--text-muted);
   margin-bottom: 8px;
+  flex-wrap: wrap;
 }
 
 .live-mushaf-text {
@@ -2514,13 +2519,18 @@ html.dark .live-exam-viewer {
   font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
   letter-spacing: 0 !important;
   text-rendering: optimizeLegibility;
-  font-size: 1.48rem;
+  font-size: clamp(1.12rem, 4.7vw, 1.50rem);
   line-height: 2.05;
   text-align: justify;
-  color: #111827;
+  color: #132B47;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   max-height: 210px;
   overflow-y: auto;
-  padding: 4px 2px;
+  overflow-x: hidden;
+  overflow-wrap: break-word;
+  padding: 4px 6px;
 }
 
 html.dark .live-mushaf-text {
@@ -2800,8 +2810,12 @@ html.dark .live-start-badge {
 .live-mushaf-halfpage {
   max-height: 46vh;
   min-height: 185px;
-  font-size: clamp(1.38rem, 4.8vw, 1.62rem);
-  line-height: 2.15;
+  font-size: clamp(1.12rem, 4.6vw, 1.54rem);
+  line-height: 2.1;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 .live-passage-loading {
