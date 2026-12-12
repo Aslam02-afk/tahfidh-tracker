@@ -572,3 +572,145 @@ test('Continuous Qari recitation advances across pages, Surahs (with Basmalah), 
   assert.ok(quranJs.includes("quranAudio.addEventListener('stalled'"), 'quran.js must recover from stalled online streams');
   assert.ok(quranJs.includes('if (!audioPlaying && !isQuranWakeLockEnabled()) return;'), 'WakeLock must stay active during recitation even if reading wake-lock toggle is off');
 });
+
+test('Full-Surah continuous audio resolves Ayah timestamps, handles Basmalah pre-Ayah-1 window, computes mid-Surah start offsets, wraps 114 -> 1, and caches offline', async () => {
+  const store = new Map();
+  const cachedResponses = new Map();
+  const mockCache = {
+    async match(url) { return cachedResponses.get(String(url)) || null; },
+    async put(url, res) { cachedResponses.set(String(url), res); },
+    async keys() { return Array.from(cachedResponses.keys()).map(u => ({ url: u })); }
+  };
+  const noopEl = () => ({
+    style: { removeProperty() {}, setProperty() {} },
+    dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {},
+    removeEventListener() {},
+    setAttribute() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    options: []
+  });
+  let apiFetches = 0;
+  const ctx = {
+    URL, Intl, Date, Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Promise,
+    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console, Response,
+    escapeHtml: (s) => String(s == null ? '' : s),
+    localStorage: {
+      getItem(k) { return store.has(k) ? store.get(k) : null; },
+      setItem(k, v) { store.set(k, String(v)); },
+      removeItem(k) { store.delete(k); }
+    },
+    navigator: { onLine: true },
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    Audio: function MockAudio() {
+      this.playbackRate = 1;
+      this.preload = '';
+      this.src = '';
+      this.load = () => {};
+      this.addEventListener = () => {};
+      this.pause = () => {};
+      this.removeAttribute = () => {};
+      this.play = () => Promise.resolve();
+    },
+    caches: {
+      async open(name) {
+        assert.equal(name, 'tahfidh-quran-audio-v1');
+        return mockCache;
+      }
+    },
+    fetch: async (url) => {
+      if (String(url).includes('/chapter_recitations/7/36')) {
+        apiFetches++;
+        return {
+          ok: true,
+          async json() {
+            return {
+              audio_file: {
+                chapter_id: 36,
+                audio_url: 'https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal/36.mp3',
+                timestamps: [
+                  { verse_key: '36:1', timestamp_from: 4200, timestamp_to: 8800, segments: [[1, 4200, 8800]] },
+                  { verse_key: '36:2', timestamp_from: 8800, timestamp_to: 14100 },
+                  { verse_key: '36:3', timestamp_from: 14100, timestamp_to: 19600 }
+                ]
+              }
+            };
+          }
+        };
+      }
+      return { ok: false, status: 404 };
+    },
+    document: {
+      body: { dataset: { activeTab: 'quran' } },
+      documentElement: { dir: 'rtl', scrollHeight: 0, scrollTop: 0 },
+      visibilityState: 'hidden',
+      getElementById: () => noopEl(),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8'), ctx);
+  const qa = ctx.window.TahfidhQuranAudio;
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+
+  // 1. Reciter ID mapping (Quran.com v4 full-Surah + EveryAyah fallback for Ghamadi)
+  assert.equal(qa.getQuranComReciterId('Alafasy_128kbps'), 7);
+  assert.equal(qa.getQuranComReciterId('Husary_128kbps'), 6);
+  assert.equal(qa.getQuranComReciterId('Abdul_Basit_Murattal_192kbps'), 2);
+  assert.equal(qa.getQuranComReciterId('Ghamadi_40kbps'), null);
+
+  // 2. Fetch, normalize & cache Surah 36 timestamps in memory, localStorage, and tahfidh-quran-audio-v1
+  const meta = await qa.fetchChapterRecitation('Alafasy_128kbps', 36);
+  assert.ok(meta && meta.audio_url.endsWith('/36.mp3'));
+  assert.equal(meta.timestamps.length, 3);
+  assert.equal(apiFetches, 1);
+  assert.ok(cachedResponses.has('https://api.quran.com/api/v4/chapter_recitations/7/36?segments=true'), 'Timestamp JSON must be stored in tahfidh-quran-audio-v1');
+  assert.ok(store.has('quran_ch_ts_v1_7_36'), 'Compact timestamps must be cached in localStorage');
+
+  // 3. Basmalah pre-Ayah-1 window on Surahs 2..114 (excluding Surah 9 At-Tawbah)
+  const preBasmalah = plain(qa.resolveTimestampToAyah(meta.timestamps, 2100, 36));
+  assert.equal(preBasmalah.surah, 36);
+  assert.equal(preBasmalah.ayah, 1);
+  assert.equal(preBasmalah.isBasmalah, true, 'currentMs < firstAyah.timestamp_from on Surah 36 must highlight Basmalah');
+
+  const tawbahTs = qa.normalizeChapterTimestamps([
+    { verse_key: '9:1', timestamp_from: 500, timestamp_to: 9000 }
+  ], 9);
+  const tawbahStart = plain(qa.resolveTimestampToAyah(tawbahTs, 200, 9));
+  assert.equal(tawbahStart.isBasmalah, false, 'Surah 9 At-Tawbah must never enter Basmalah pre-roll state');
+
+  // 4. Exact millisecond timestamp-to-Ayah resolution
+  assert.equal(qa.resolveTimestampToAyah(meta.timestamps, 4200, 36).verse_key, '36:1');
+  assert.equal(qa.resolveTimestampToAyah(meta.timestamps, 8799, 36).verse_key, '36:1');
+  assert.equal(qa.resolveTimestampToAyah(meta.timestamps, 8800, 36).verse_key, '36:2');
+  assert.equal(qa.resolveTimestampToAyah(meta.timestamps, 15000, 36).verse_key, '36:3');
+  assert.equal(qa.resolveTimestampToAyah(meta.timestamps, 25000, 36).verse_key, '36:3');
+
+  // 5. Start offset calculation: Ayah 1 -> 0s (natural opening Basmalah), mid-Surah -> timestamp_from / 1000
+  assert.equal(qa.getChapterStartOffsetSec(meta.timestamps, 36, 1), 0, 'Ayah 1 must start at 0s');
+  assert.equal(qa.getChapterStartOffsetSec(meta.timestamps, 36, 2), 8.8, 'Mid-Surah 36:2 must seek directly to 8.8s');
+  assert.equal(qa.getChapterStartOffsetSec(meta.timestamps, 36, 3), 14.1, 'Mid-Surah 36:3 must seek directly to 14.1s');
+
+  // 6. Continuous Surah wraparound 114 -> 1 and 1 -> 114
+  assert.equal(qa.getNextChapterNumber(36), 37);
+  assert.equal(qa.getNextChapterNumber(114), 1, 'Surah 114 must wrap seamlessly to Surah 1');
+  assert.equal(qa.getPrevChapterNumber(1), 114, 'Previous before Surah 1 must wrap to Surah 114');
+
+  // 7. CSP allowlist permits Quran.com API v4 + full-Surah audio CDN in both vercel.json and app.js
+  const vercelJson = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  assert.ok(vercelJson.includes('https://api.quran.com') && vercelJson.includes('https://download.quranicaudio.com'), 'vercel.json CSP must allow Quran.com API & audio CDN');
+  assert.ok(appJs.includes('https://api.quran.com') && appJs.includes('https://download.quranicaudio.com'), 'app.js CSP must allow Quran.com API & audio CDN');
+});
