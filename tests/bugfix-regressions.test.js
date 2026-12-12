@@ -450,3 +450,125 @@ test('Surah banner uses unified calligraphic typography, Basmalah has zero stray
   assert.equal(startsOn(603).length, 3);
   assert.equal(startsOn(604).length, 3);
 });
+
+test('Continuous Qari recitation advances across pages, Surahs (with Basmalah), wraps 114:6 -> 1:1, preloads next track, retries once, and wires MediaSession + WakeLock', () => {
+  const store = new Map();
+  const actionHandlers = {};
+  let mediaMetadata = null;
+  let playbackState = 'none';
+  const noopEl = () => ({
+    style: { removeProperty() {}, setProperty() {} },
+    dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {},
+    removeEventListener() {},
+    setAttribute() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    options: []
+  });
+  const ctx = {
+    URL, Intl, Date, Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Promise,
+    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console,
+    escapeHtml: (s) => String(s == null ? '' : s),
+    localStorage: {
+      getItem(k) { return store.has(k) ? store.get(k) : null; },
+      setItem(k, v) { store.set(k, String(v)); },
+      removeItem(k) { store.delete(k); }
+    },
+    MediaMetadata: function MockMediaMetadata(init) { Object.assign(this, init); },
+    navigator: {
+      onLine: true,
+      mediaSession: {
+        setActionHandler(name, fn) { actionHandlers[name] = fn; },
+        get metadata() { return mediaMetadata; },
+        set metadata(v) { mediaMetadata = v; },
+        get playbackState() { return playbackState; },
+        set playbackState(v) { playbackState = v; }
+      }
+    },
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    Audio: function MockAudio() {
+      this.playbackRate = 1;
+      this.preload = '';
+      this.src = '';
+      this.load = () => {};
+      this.addEventListener = () => {};
+      this.pause = () => {};
+      this.removeAttribute = () => {};
+      this.play = () => Promise.resolve();
+    },
+    fetch: async () => ({ ok: false, status: 404 }),
+    document: {
+      body: { dataset: { activeTab: 'quran' } },
+      documentElement: { dir: 'rtl', scrollHeight: 0, scrollTop: 0 },
+      visibilityState: 'hidden',
+      getElementById: () => noopEl(),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8'), ctx);
+  const qa = ctx.window.TahfidhQuranAudio;
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+
+  // 1. Mid-Surah progression across Mushaf page boundary (Al-Baqarah 2:5 on Page 2 -> 2:6 on Page 3)
+  assert.deepEqual(
+    plain(qa.getNextRecitationStep({ surah: 2, ayah: 5, isBasmalah: false })),
+    { surah: 2, ayah: 6, audioSurah: 2, audioAyah: 6, isBasmalah: false }
+  );
+
+  // 2. Surah-to-Surah transition with Basmalah pre-roll (1:7 -> Basmalah for 2:1 -> 2:1)
+  const afterFatihah = qa.getNextRecitationStep({ surah: 1, ayah: 7, isBasmalah: false });
+  assert.deepEqual(plain(afterFatihah), { surah: 2, ayah: 1, audioSurah: 1, audioAyah: 1, isBasmalah: true });
+  assert.deepEqual(
+    plain(qa.getNextRecitationStep(afterFatihah)),
+    { surah: 2, ayah: 1, audioSurah: 2, audioAyah: 1, isBasmalah: false }
+  );
+
+  // 3. Fatir 35:45 -> Basmalah for Ya-Sin 36:1 -> 36:1
+  const afterFatir = qa.getNextRecitationStep({ surah: 35, ayah: 45, isBasmalah: false });
+  assert.deepEqual(plain(afterFatir), { surah: 36, ayah: 1, audioSurah: 1, audioAyah: 1, isBasmalah: true });
+  assert.deepEqual(
+    plain(qa.getNextRecitationStep(afterFatir)),
+    { surah: 36, ayah: 1, audioSurah: 36, audioAyah: 1, isBasmalah: false }
+  );
+
+  // 4. Al-Anfal 8:75 -> At-Tawbah 9:1 skips Basmalah directly
+  assert.deepEqual(
+    plain(qa.getNextRecitationStep({ surah: 8, ayah: 75, isBasmalah: false })),
+    { surah: 9, ayah: 1, audioSurah: 9, audioAyah: 1, isBasmalah: false }
+  );
+
+  // 5. End of Mushaf: Surah An-Nas 114:6 wraps seamlessly back to Al-Fatihah 1:1
+  assert.deepEqual(
+    plain(qa.getNextRecitationStep({ surah: 114, ayah: 6, isBasmalah: false })),
+    { surah: 1, ayah: 1, audioSurah: 1, audioAyah: 1, isBasmalah: false }
+  );
+
+  // 6. MediaSession wiring & metadata
+  qa.syncMediaSession({ surah: 36, ayah: 1, isBasmalah: false });
+  assert.ok(typeof actionHandlers.play === 'function', 'MediaSession must wire play handler');
+  assert.ok(typeof actionHandlers.pause === 'function', 'MediaSession must wire pause handler');
+  assert.ok(typeof actionHandlers.previoustrack === 'function', 'MediaSession must wire previoustrack handler');
+  assert.ok(typeof actionHandlers.nexttrack === 'function', 'MediaSession must wire nexttrack handler');
+  assert.ok(mediaMetadata && mediaMetadata.title && mediaMetadata.artist, 'MediaSession must populate Surah/Ayah title and Qari artist');
+
+  // 7. Verify standby preloadAudio, single retry on error/stall, Page 604 -> Page 1 wrap, and WakeLock during audio
+  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
+  assert.ok(quranJs.includes('const nextPage = currentPage < 604 ? currentPage + 1 : 1;'), 'advanceToNextAudioTrack must wrap Page 604 seamlessly back to Page 1');
+  assert.ok(quranJs.includes('preloadNextAudioTrack(item)'), 'playQueueIndex must gaplessly preload the next track');
+  assert.ok(quranJs.includes('if (audioTrackRetryCount < 1 && isOnline)'), 'Transient audio error/stall must retry once before surfacing error toast');
+  assert.ok(quranJs.includes("quranAudio.addEventListener('stalled'"), 'quran.js must recover from stalled online streams');
+  assert.ok(quranJs.includes('if (!audioPlaying && !isQuranWakeLockEnabled()) return;'), 'WakeLock must stay active during recitation even if reading wake-lock toggle is off');
+});
