@@ -561,6 +561,9 @@
     } catch (_) {}
 
     window.addEventListener('popstate', function(e) {
+      if (typeof window.handleAndroidBackOverlay === 'function' && window.handleAndroidBackOverlay()) {
+        return;
+      }
       const tabFromState = e.state && e.state.tab;
       const targetTab = (tabFromState && MAIN_TABS[tabFromState])
         ? tabFromState

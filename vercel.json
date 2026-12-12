@@ -1,7 +1,7 @@
 {
   "functions": {
     "app.js": {
-      "includeFiles": "{*.html,manifest.json,sw.js,css/**,js/**,icons/**,assets/**,assets_icons/**,themes/**,screenshots/**,kfgqpc_hafs_smart_data/hafs_smart_v8.json,kfgqpc_hafs_smart_font/HafsSmart_08.ttf}"
+      "includeFiles": "{*.html,manifest.json,sw.js,.well-known/assetlinks.json,css/**,js/**,icons/**,assets/**,assets_icons/**,themes/**,screenshots/**,kfgqpc_hafs_smart_data/hafs_smart_v8.json,kfgqpc_hafs_smart_font/HafsSmart_08.ttf}"
     }
   },
   "headers": [
@@ -17,6 +17,13 @@
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: https://everyayah.com https://download.quranicaudio.com https://verses.quran.com https://audio.qurancdn.com; connect-src 'self' https://everyayah.com https://api.quran.com https://download.quranicaudio.com https://verses.quran.com https://audio.qurancdn.com https://cloudflareinsights.com https://static.cloudflareinsights.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
         }
+      ]
+    },
+    {
+      "source": "/.well-known/assetlinks.json",
+      "headers": [
+        { "key": "Content-Type", "value": "application/json; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=300" }
       ]
     },
     {

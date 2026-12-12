@@ -1,5 +1,5 @@
-// Service Worker – Tahfidh Tracker v133
-const CACHE = 'tahfidh-v133';
+// Service Worker – Tahfidh Tracker v134
+const CACHE = 'tahfidh-v134';
 const AUDIO_CACHE_NAME = 'tahfidh-quran-audio-v1';
 
 // ── ESSENTIAL files only — must exist on server ───────────────────────────
@@ -54,7 +54,9 @@ const OPTIONAL = [
   'assets_icons/appicon.svg',
   'assets_icons/appicon-64.png',
   'assets_icons/appicon-192.png',
+  'assets_icons/appicon-maskable-192.png',
   'assets_icons/appicon-512.png',
+  'assets_icons/appicon-maskable-512.png',
   'icons/home icon.svg',
   'icons/students icon.svg',
   'icons/Quran icon.svg',
@@ -119,8 +121,9 @@ const OPTIONAL = [
   'kfgqpc_hafs_smart_font/HafsSmart_08.ttf',
 ];
 
-// ── Never cache these ──────────────────────────────────────────────────────
+// ── Never cache these (including Android TWA Digital Asset Links) ─────────
 const NETWORK_ONLY = [
+  '/.well-known/',
   '/api/',
   'api.telegram.org',
   'wa.me',
@@ -194,11 +197,18 @@ self.addEventListener('fetch', e => {
   );
   if (isNetworkOnly) return;
 
-  // Serve downloaded Quran recitation audio cache-first from dedicated AUDIO_CACHE_NAME
-  if (url.hostname === 'everyayah.com' || url.hostname.endsWith('.everyayah.com')) {
+  // Serve downloaded Quran recitation audio & timestamps cache-first from dedicated AUDIO_CACHE_NAME
+  const isQuranAudioHost = (
+    url.hostname === 'everyayah.com' || url.hostname.endsWith('.everyayah.com') ||
+    url.hostname === 'download.quranicaudio.com' ||
+    (url.hostname === 'api.quran.com' && url.pathname.includes('/chapter_recitations/'))
+  );
+  if (isQuranAudioHost) {
     e.respondWith(
       caches.open(AUDIO_CACHE_NAME).then(cache =>
-        cache.match(e.request, { ignoreSearch: true }).then(cached => cached || fetch(e.request))
+        cache.match(e.request, { ignoreSearch: false }).then(cached =>
+          cached || cache.match(e.request, { ignoreSearch: true }).then(c2 => c2 || fetch(e.request))
+        )
       )
     );
     return;

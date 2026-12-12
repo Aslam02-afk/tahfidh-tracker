@@ -117,6 +117,12 @@ app.get('/manifest.json', (req, res) => {
   res.sendFile('manifest.json', { root: __dirname });
 });
 
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.sendFile('.well-known/assetlinks.json', { root: __dirname });
+});
+
 app.get('/sw.js', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.setHeader('Pragma', 'no-cache');

@@ -1193,3 +1193,91 @@ test('End-to-end Quran Mushaf page shifting (buttons, swipe, keyboard, jumps, bo
   assert.equal(sp.getCurrentPage(), 601, 'Prev from 603–604 returns to 601–602');
   assert.equal(pageNumEl.textContent, '601–602');
 });
+
+test('Google Play Store (TWA / PWA) readiness: manifest, exact square & maskable icons, .well-known/assetlinks.json, SW bypass, HTTPS, privacy policy, and Android Back dismissal', () => {
+  // 1. Manifest completeness & CMYK-calibrated theme colors
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.id, '/', 'manifest.json must define explicit id');
+  assert.ok(manifest.name && manifest.short_name && manifest.description, 'manifest.json must include name, short_name, and description');
+  assert.equal(manifest.start_url, '/index.html');
+  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.orientation, 'any');
+  assert.equal(manifest.background_color, '#132B47');
+  assert.equal(manifest.theme_color, '#132B47');
+
+  // Verify every declared PNG icon exists on disk and matches exact square pixel dimensions
+  const pngIcons = (manifest.icons || []).filter(ic => ic.type === 'image/png');
+  assert.ok(pngIcons.some(ic => ic.sizes === '192x192' && ic.purpose === 'any'), 'Must declare 192x192 any icon');
+  assert.ok(pngIcons.some(ic => ic.sizes === '512x512' && ic.purpose === 'any'), 'Must declare 512x512 any icon');
+  assert.ok(pngIcons.some(ic => ic.sizes === '512x512' && ic.purpose === 'maskable' && ic.src.includes('maskable')), 'Must declare dedicated safe-zone 512x512 maskable icon');
+  pngIcons.forEach((ic) => {
+    const abs = path.join(ROOT, ic.src);
+    assert.ok(fs.existsSync(abs), `Icon ${ic.src} must exist on disk`);
+    const buf = fs.readFileSync(abs);
+    assert.equal(buf.toString('hex', 0, 8), '89504e470d0a1a0a', `${ic.src} must be valid PNG`);
+    const actualDims = `${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)}`;
+    assert.equal(actualDims, ic.sizes, `Icon ${ic.src} dimensions (${actualDims}) must exactly match declared ${ic.sizes}`);
+  });
+
+  // 2. Digital Asset Links (.well-known/assetlinks.json) + SW NETWORK_ONLY bypass + Express & Vercel serving
+  const assetLinksPath = path.join(ROOT, '.well-known/assetlinks.json');
+  assert.ok(fs.existsSync(assetLinksPath), '.well-known/assetlinks.json must exist');
+  const assetLinks = JSON.parse(fs.readFileSync(assetLinksPath, 'utf8'));
+  assert.ok(Array.isArray(assetLinks) && assetLinks.length >= 1);
+  assert.ok(assetLinks[0].relation.includes('delegate_permission/common.handle_all_urls'));
+  assert.equal(assetLinks[0].target.namespace, 'android_app');
+  assert.ok(assetLinks[0].target.package_name && Array.isArray(assetLinks[0].target.sha256_cert_fingerprints));
+
+  const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  assert.ok(swJs.includes("'/.well-known/'"), 'sw.js NETWORK_ONLY must exclude /.well-known/ from interception');
+  assert.ok(swJs.includes("const AUDIO_CACHE_NAME = 'tahfidh-quran-audio-v1'"), 'sw.js must preserve tahfidh-quran-audio-v1');
+  // Every PRECACHE and OPTIONAL asset in sw.js must exist on disk
+  ['PRECACHE', 'OPTIONAL'].forEach((listName) => {
+    const m = swJs.match(new RegExp(`const ${listName}\\s*=\\s*\\[([\\s\\S]*?)\\];`));
+    assert.ok(m, `sw.js must define ${listName}`);
+    const entries = Array.from(m[1].matchAll(/'([^']+)'/g)).map(x => x[1]);
+    entries.forEach((rel) => {
+      assert.ok(fs.existsSync(path.join(ROOT, rel)), `sw.js ${listName} entry ${rel} must exist on disk`);
+    });
+  });
+
+  const appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  const vercelJson = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
+  assert.ok(appJs.includes("'/.well-known/assetlinks.json'"), 'app.js must serve /.well-known/assetlinks.json');
+  assert.ok(vercelJson.includes('.well-known/assetlinks.json'), 'vercel.json must bundle and serve /.well-known/assetlinks.json');
+
+  // 3. Privacy Policy linked in settings.html and documents local storage + Quran audio providers
+  const privacyHtml = fs.readFileSync(path.join(ROOT, 'privacy.html'), 'utf8');
+  const settingsHtml = fs.readFileSync(path.join(ROOT, 'settings.html'), 'utf8');
+  assert.ok(settingsHtml.includes('privacy.html'), 'settings.html must link to privacy.html');
+  assert.ok(privacyHtml.includes('api.quran.com') && privacyHtml.includes('download.quranicaudio.com') && privacyHtml.includes('localStorage'), 'privacy.html must accurately document local storage and Quran audio providers');
+
+  // 4. Zero insecure http:// URLs in app HTML/JS/CSS
+  const walk = (dir, out = []) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ent.name === 'node_modules' || ent.name === '.git' || ent.name === 'tests') continue;
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(full, out);
+      else if (/\.(html|js|css)$/i.test(ent.name)) out.push(full);
+    }
+    return out;
+  };
+  walk(ROOT).forEach((file) => {
+    const txt = fs.readFileSync(file, 'utf8');
+    const matches = (txt.match(/http:\/\/[^\s'"<>)]+/gi) || [])
+      .filter(u => !u.includes('w3.org') && !u.includes('localhost') && !u.includes('127.0.0.1') && !u.includes('example.com'));
+    assert.equal(matches.length, 0, `Insecure http:// URL found in ${path.relative(ROOT, file)}: ${matches.join(', ')}`);
+  });
+
+  // 5. Android Back-button overlay dismissal helper & >=44px touch targets
+  const uiJs = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
+  const navJs = fs.readFileSync(path.join(ROOT, 'js/nav.js'), 'utf8');
+  assert.ok(uiJs.includes('function handleAndroidBackOverlay()') && uiJs.includes('function dismissTopOverlay()'), 'js/ui.js must handle Android Back dismissal for modals/menus/popovers');
+  assert.ok(navJs.includes('handleAndroidBackOverlay()'), 'js/nav.js popstate must defer to handleAndroidBackOverlay() first');
+
+  const styleCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
+  assert.ok(styleCss.includes('min-width: 44px;') && styleCss.includes('height: 44px;'), 'css/style.css must enforce >= 44px touch targets');
+  assert.ok(quranCss.includes('width: 44px;') && quranCss.includes('height: 44px;'), 'css/quran.css must enforce >= 44px touch targets');
+});

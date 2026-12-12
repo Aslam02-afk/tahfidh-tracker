@@ -948,24 +948,154 @@ function surahSearchInput(id, selected) {
     });
   }
 
-  // ── 3. Global Modal Escape-to-Close & Focus Trap ─────────────────────────
+  // ── 3. Global Modal Escape-to-Close, Focus Trap & Android Back-Button Overlay Dismissal ──
+  const NON_DISMISSIBLE_OVERLAY_IDS = new Set([
+    'ttPinLockOverlay',
+    'ttTermsGateOverlay',
+    'ttAppLockOverlay'
+  ]);
+
   function getTopOpenModal() {
     const modals = document.querySelectorAll('.tt-modal.show, .surah-modal.show, .bk-modal.show');
     return modals.length ? modals[modals.length - 1] : null;
   }
+
+  function getOpenDismissibleOverlay() {
+    const pop = document.getElementById('ayahActionPopover');
+    if (pop && pop.classList.contains('show')) return pop;
+
+    const more = document.getElementById('quranMoreMenu');
+    if (more && more.classList.contains('show')) return more;
+
+    const topModal = getTopOpenModal();
+    if (topModal && !NON_DISMISSIBLE_OVERLAY_IDS.has(topModal.id)) return topModal;
+
+    const drawer = document.getElementById('quranAudioDrawer');
+    if (drawer && drawer.classList.contains('show')) return drawer;
+
+    return null;
+  }
+
+  function hasOpenDismissibleOverlay() {
+    return Boolean(getOpenDismissibleOverlay());
+  }
+
+  function dismissTopOverlay() {
+    const target = getOpenDismissibleOverlay();
+    if (!target) return false;
+
+    if (target.id === 'ayahActionPopover') {
+      if (typeof window.closeAyahPopover === 'function') window.closeAyahPopover();
+      else target.classList.remove('show');
+      return true;
+    }
+    if (target.id === 'quranMoreMenu') {
+      if (typeof window.closeQuranMoreMenu === 'function') window.closeQuranMoreMenu();
+      else target.classList.remove('show');
+      return true;
+    }
+    if (target.id === 'quranAudioDrawer') {
+      if (typeof window.setQuranAudioDrawer === 'function') window.setQuranAudioDrawer(false);
+      else target.classList.remove('show');
+      return true;
+    }
+    if (target.id === 'surahModal') {
+      if (typeof window.closeSurahModal === 'function') window.closeSurahModal();
+      else target.classList.remove('show');
+      return true;
+    }
+    if (target.id === 'bkModal') {
+      if (typeof window.closeBkModal === 'function') window.closeBkModal();
+      else target.classList.remove('show');
+      return true;
+    }
+    if (target.id === 'ttConfirmModal' && typeof target._closeWith === 'function') {
+      target._closeWith(false);
+      return true;
+    }
+    target.classList.remove('show');
+    return true;
+  }
+
+  let overlayHistoryPushed = false;
+  let ignoreOverlayBackPop = false;
+  let lastOverlayHandledPopAt = 0;
+
+  function syncOverlayHistoryGuard() {
+    if (typeof window === 'undefined' || !window.history || typeof window.history.pushState !== 'function') return;
+    const isOpen = hasOpenDismissibleOverlay();
+    if (isOpen && !overlayHistoryPushed) {
+      overlayHistoryPushed = true;
+      try {
+        const nextState = Object.assign({}, window.history.state || {}, { __ttOverlayGuard: true });
+        window.history.pushState(nextState, '');
+      } catch (_) {}
+    } else if (!isOpen && overlayHistoryPushed) {
+      overlayHistoryPushed = false;
+      try {
+        if (window.history.state && window.history.state.__ttOverlayGuard) {
+          ignoreOverlayBackPop = true;
+          window.history.back();
+        }
+      } catch (_) {
+        ignoreOverlayBackPop = false;
+      }
+    }
+  }
+
+  function handleAndroidBackOverlay() {
+    if (Date.now() - lastOverlayHandledPopAt < 80) return true;
+    if (ignoreOverlayBackPop) {
+      ignoreOverlayBackPop = false;
+      lastOverlayHandledPopAt = Date.now();
+      return true;
+    }
+    if (hasOpenDismissibleOverlay()) {
+      overlayHistoryPushed = false;
+      dismissTopOverlay();
+      lastOverlayHandledPopAt = Date.now();
+      if (hasOpenDismissibleOverlay()) {
+        syncOverlayHistoryGuard();
+      }
+      return true;
+    }
+    overlayHistoryPushed = false;
+    return false;
+  }
+
+  window.addEventListener('popstate', function (e) {
+    if (handleAndroidBackOverlay()) {
+      if (e && typeof e.stopImmediatePropagation === 'function') {
+        e.stopImmediatePropagation();
+      }
+    }
+  });
+
+  if (typeof MutationObserver === 'function' && document.body) {
+    try {
+      const overlayObserver = new MutationObserver(function () {
+        syncOverlayHistoryGuard();
+      });
+      overlayObserver.observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class']
+      });
+    } catch (_) {}
+  }
+
+  window.hasOpenDismissibleOverlay = hasOpenDismissibleOverlay;
+  window.dismissTopOverlay = dismissTopOverlay;
+  window.handleAndroidBackOverlay = handleAndroidBackOverlay;
 
   document.addEventListener('keydown', function (e) {
     const topModal = getTopOpenModal();
     if (!topModal) return;
 
     if (e.key === 'Escape') {
-      if (topModal.id === 'ttPinLockOverlay' || topModal.id === 'ttTermsGateOverlay') return;
+      if (NON_DISMISSIBLE_OVERLAY_IDS.has(topModal.id)) return;
       e.preventDefault();
-      if (topModal.id === 'ttConfirmModal' && typeof topModal._closeWith === 'function') {
-        topModal._closeWith(false);
-      } else {
-        topModal.classList.remove('show');
-      }
+      dismissTopOverlay();
       return;
     }
 
