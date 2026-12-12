@@ -250,7 +250,7 @@ html[dir="ltr"] body {
 .app-header {
   background: var(--grad-navy-primary);
   color: #fff;
-  padding: 10px 10px;
+  padding: 10px max(10px, env(safe-area-inset-right, 0px)) 10px max(10px, env(safe-area-inset-left, 0px));
   padding-top: calc(10px + env(safe-area-inset-top, 0px));
   display: flex;
   align-items: center;
@@ -324,8 +324,7 @@ html[dir="rtl"] .icon-back {
 .main-content {
   max-width: 640px;
   margin: 0 auto;
-  padding: 1.25rem;
-  padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
+  padding: 1.25rem max(1.25rem, env(safe-area-inset-right, 0px)) calc(8rem + env(safe-area-inset-bottom, 0px)) max(1.25rem, env(safe-area-inset-left, 0px));
   width: 100%;
 }
 
@@ -781,7 +780,7 @@ button[id^="cardTheme-"].btn-secondary {
   display: flex;
   align-items: stretch;
   justify-content: space-around;
-  padding: 6px 8px;
+  padding: 6px max(8px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px));
   padding-bottom: max(8px, calc(6px + constant(safe-area-inset-bottom, 0px)));
   padding-bottom: max(8px, calc(6px + env(safe-area-inset-bottom, 0px)));
   border-top: 1px solid rgba(12, 45, 84, 0.08);
@@ -1488,7 +1487,7 @@ html.dark .ayah-number {
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   z-index: 2000;
   backdrop-filter: blur(3px);
   animation: modalBgIn 0.2s ease both;
@@ -3444,4 +3443,165 @@ html.dark .exam-mode-pill-btn.active {
 html.dark .topic-exam-score-preview {
   background: rgba(255, 255, 255, 0.04);
   border-color: rgba(183, 144, 46, 0.38);
+}
+
+/* =========================================================
+   Responsive Full-Screen Tablet Layout (iPad & Android Tablets)
+   Preserves mobile phone layout (< 768px) unchanged
+   ========================================================= */
+@media (min-width: 768px) {
+  .app-header {
+    max-width: 920px;
+    padding: 12px max(18px, env(safe-area-inset-right, 0px)) 12px max(18px, env(safe-area-inset-left, 0px));
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    border-radius: 0 0 18px 18px;
+  }
+
+  .main-content {
+    max-width: 920px;
+    padding: 1.5rem max(1.5rem, env(safe-area-inset-right, 0px)) calc(7.5rem + env(safe-area-inset-bottom, 0px)) max(1.5rem, env(safe-area-inset-left, 0px));
+  }
+
+  .bottom-nav {
+    max-width: 720px;
+    border-radius: 18px 18px 0 0;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  .branding-footer {
+    max-width: 920px;
+    margin-inline: auto;
+  }
+
+  /* Comfortable >= 44px tablet touch targets */
+  .menu-btn,
+  .lang-switcher,
+  .hdr-ghost-btn {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .form-input,
+  .form-select,
+  .btn,
+  .summary-pill-btn {
+    min-height: 44px;
+  }
+
+  /* Balanced multi-column CSS grids for Dashboard Classes & Student Lists */
+  #classesContainer {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+    align-items: stretch;
+  }
+
+  #classesContainer .swipe-class-row {
+    margin-bottom: 0;
+    height: 100%;
+  }
+
+  #classesContainer .home-class-card {
+    margin-bottom: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  #studentsContainer {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  #studentsContainer .swipe-student-row {
+    margin-bottom: 0;
+    height: 100%;
+  }
+
+  #studentsContainer .swipe-student-card {
+    margin-bottom: 0;
+    height: 100%;
+  }
+
+  #classesContainer .empty-state,
+  #studentsContainer .empty-state,
+  #classesContainer > .card:only-child,
+  #studentsContainer > .card:only-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Attendance 4-column bar on tablet */
+  .att-status-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  .att-status-grid .btn {
+    min-height: 46px;
+  }
+
+  /* Balanced modals on tablet */
+  .tt-modal-box {
+    max-width: 520px;
+    padding: 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-header {
+    max-width: 1120px;
+  }
+
+  .main-content {
+    max-width: 1120px;
+    padding: 1.75rem max(2rem, env(safe-area-inset-right, 0px)) calc(7.5rem + env(safe-area-inset-bottom, 0px)) max(2rem, env(safe-area-inset-left, 0px));
+  }
+
+  .bottom-nav {
+    max-width: 760px;
+  }
+
+  .branding-footer {
+    max-width: 1120px;
+  }
+
+  #classesContainer {
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 16px;
+  }
+
+  #studentsContainer {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+  }
+}
+
+/* ── Live Exam Side-by-Side Tablet Landscape Layout (live-exam.html) ── */
+@media (min-width: 900px) and (orientation: landscape), (min-width: 1024px) {
+  .live-exam-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .live-exam-main .live-passage-card,
+  .live-exam-main .live-scorecard-section {
+    margin-bottom: 0;
+  }
+
+  .live-exam-main .live-mushaf-halfpage {
+    max-height: 60dvh;
+    font-size: clamp(1.22rem, 2.15vw, 1.62rem);
+    line-height: 2.15;
+  }
+
+  .live-exam-main .standalone-action-wrap {
+    grid-column: 1 / -1;
+    margin-top: 2px;
+  }
 }

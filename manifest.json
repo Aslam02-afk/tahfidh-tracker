@@ -9,7 +9,7 @@
   "theme_color": "#0C2D54",
   "lang": "ar",
   "dir": "rtl",
-  "orientation": "portrait",
+  "orientation": "any",
   "categories": [
     "education",
     "productivity"

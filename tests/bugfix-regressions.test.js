@@ -277,12 +277,13 @@ test('Mushaf pages use one uniform font size and a consistent 15-slot vertical g
   assert.ok(quranJs.includes("tabEl.classList.toggle('audio-overlay-open', overlaysVisible)"), 'js/quran.js must toggle audio-overlay-open class for clean bottom docking');
 });
 
-test('Qari audio player queues Basmalah (001001.mp3) before new Surahs (2:1, 36:1), skips 9:1 At-Tawbah, 1:1 Al-Fatihah, and mid-Surah (2:5), and caches offline', async () => {
+test('Qari audio player enforces strictly continuous full-Surah streaming only (zero ayah-by-ayah fallbacks), expands verified Qaris, and caches voice-matched Basmalah', async () => {
   const store = new Map();
   const cachedUrls = new Map();
   const mockCache = {
-    async match(url) { return cachedUrls.get(url) || null; },
-    async put(url, res) { cachedUrls.set(url, res); },
+    async match(url) { return cachedUrls.get(String(url)) || null; },
+    async put(url, res) { cachedUrls.set(String(url), res); },
+    async delete(url) { return cachedUrls.delete(String(url)); },
     async keys() { return Array.from(cachedUrls.keys()).map(u => ({ url: u })); }
   };
   const noopEl = () => ({
@@ -298,7 +299,7 @@ test('Qari audio player queues Basmalah (001001.mp3) before new Surahs (2:1, 36:
   });
   const ctx = {
     URL, Intl, Date, Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Promise,
-    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console,
+    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console, Response,
     escapeHtml: (s) => String(s == null ? '' : s),
     localStorage: {
       getItem(k) { return store.has(k) ? store.get(k) : null; },
@@ -345,72 +346,40 @@ test('Qari audio player queues Basmalah (001001.mp3) before new Surahs (2:1, 36:
   ctx.window = ctx;
   ctx.globalThis = ctx;
 
-  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8'), ctx);
+  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
+  vm.runInNewContext(quranJs, ctx);
   const qa = ctx.window.TahfidhQuranAudio;
   assert.ok(qa, 'js/quran.js must expose window.TahfidhQuranAudio helpers');
 
-  // 1. shouldPrependBasmalah rules
-  assert.equal(qa.shouldPrependBasmalah(2, 1), true, 'Al-Baqarah 2:1 requires Basmalah pre-roll');
-  assert.equal(qa.shouldPrependBasmalah(36, 1), true, 'Ya-Sin 36:1 requires Basmalah pre-roll');
+  // 1. Strictly continuous full-Surah playback only: NO ayah-by-ayah playback functions or fallbacks
+  assert.ok(!quranJs.includes('function startAyahByAyahPlayback'), 'js/quran.js must not include startAyahByAyahPlayback');
+  assert.ok(!quranJs.includes('function playQueueIndex'), 'js/quran.js must not include playQueueIndex');
+  assert.ok(!quranJs.includes('function buildAudioQueueForVerses'), 'js/quran.js must not include buildAudioQueueForVerses');
+  assert.ok(!quranJs.includes('function getAyahAudioUrl'), 'js/quran.js must not include per-Ayah getAyahAudioUrl');
+
+  // 2. Expanded Qari list: >= 10 verified continuous full-Surah reciters, EVERY Qari has positive quranComId & voice-matched Basmalah
+  const reciterIds = Object.keys(qa.RECITERS);
+  assert.ok(reciterIds.length >= 10, 'RECITERS must offer at least 10 verified continuous full-Surah Qaris');
+  reciterIds.forEach((id) => {
+    const info = qa.RECITERS[id];
+    assert.ok(Number(info.quranComId) > 0, `Qari ${id} must have a verified Quran.com v4 chapter reciter ID`);
+    assert.ok(info.ar && info.en, `Qari ${id} must have both Arabic and English display names`);
+    assert.equal(qa.getBasmalahAudioUrl(id), `https://everyayah.com/data/${info.basmalahDir}/001001.mp3`);
+  });
+
+  // 3. shouldPrependBasmalah rules
+  assert.equal(qa.shouldPrependBasmalah(2, 1), true, 'Al-Baqarah 2:1 requires Basmalah');
+  assert.equal(qa.shouldPrependBasmalah(36, 1), true, 'Ya-Sin 36:1 requires Basmalah');
   assert.equal(qa.shouldPrependBasmalah(9, 1), false, 'At-Tawbah 9:1 must skip Basmalah');
   assert.equal(qa.shouldPrependBasmalah(1, 1), false, 'Al-Fatihah 1:1 must not double-play Basmalah');
   assert.equal(qa.shouldPrependBasmalah(2, 5), false, 'Mid-Surah 2:5 must skip Basmalah');
 
-  const plain = (v) => JSON.parse(JSON.stringify(v));
-
-  // 2. Starting at Al-Baqarah 2:1 queues Basmalah (001001.mp3) first while keeping surah=2 (never navigates to Page 1)
-  const baqarahQueue = qa.buildAudioQueueForVerses([
-    { surah: 2, ayah: 1 },
-    { surah: 2, ayah: 2 },
-    { surah: 2, ayah: 5 }
-  ]);
-  assert.equal(baqarahQueue.length, 4);
-  assert.deepEqual(plain(baqarahQueue[0]), { surah: 2, ayah: 1, audioSurah: 1, audioAyah: 1, isBasmalah: true });
-  assert.deepEqual(plain(baqarahQueue[1]), { surah: 2, ayah: 1, audioSurah: 2, audioAyah: 1, isBasmalah: false });
-  assert.equal(qa.findAudioStartIndex(baqarahQueue, 2, 1), 0, 'Playing from 2:1 must start on Basmalah pre-roll');
-  assert.equal(qa.findAudioStartIndex(baqarahQueue, 2, 5), 3, 'Playing mid-Surah from 2:5 must start directly on 2:5 without Basmalah');
-
-  // 3. Continuous transition from Fatir 35:45 -> Ya-Sin 36:1 inserts Basmalah between them
-  const yasinPageQueue = qa.buildAudioQueueForVerses([
-    { surah: 35, ayah: 45 },
-    { surah: 36, ayah: 1 },
-    { surah: 36, ayah: 2 }
-  ]);
-  assert.deepEqual(
-    plain(yasinPageQueue.map(it => `${it.isBasmalah ? 'B:' : ''}${it.audioSurah}:${it.audioAyah}@s${it.surah}`)),
-    ['35:45@s35', 'B:1:1@s36', '36:1@s36', '36:2@s36']
-  );
-  assert.equal(qa.findAudioStartIndex(yasinPageQueue, 36, 1), 1, 'Starting from 36:1 must start on Basmalah pre-roll');
-
-  // 4. Surah At-Tawbah 9:1 skips Basmalah completely
-  const tawbahQueue = qa.buildAudioQueueForVerses([
-    { surah: 8, ayah: 75 },
-    { surah: 9, ayah: 1 },
-    { surah: 9, ayah: 2 }
-  ]);
-  assert.deepEqual(
-    plain(tawbahQueue.map(it => `${it.isBasmalah ? 'B:' : ''}${it.audioSurah}:${it.audioAyah}`)),
-    ['8:75', '9:1', '9:2']
-  );
-  assert.equal(qa.findAudioStartIndex(tawbahQueue, 9, 1), 1, 'Starting from 9:1 must play 009001.mp3 directly');
-
-  // 5. Surah Al-Fatihah 1:1 does not duplicate Basmalah
-  const fatihahQueue = qa.buildAudioQueueForVerses([{ surah: 1, ayah: 1 }, { surah: 1, ayah: 2 }]);
-  assert.equal(fatihahQueue.length, 2);
-  assert.equal(fatihahQueue[0].isBasmalah, false);
-
-  // 6. Offline download & reciter Basmalah prefetch cache 001001.mp3 into tahfidh-quran-audio-v1
-  const dlYasin = qa.withBasmalahDownloadItem([{ surah: 36, ayah: 1 }, { surah: 36, ayah: 2 }]);
-  assert.deepEqual(plain(dlYasin[0]), { surah: 1, ayah: 1 }, 'Offline download for Surah 36 must include 001001.mp3 Basmalah');
-  const dlTawbah = qa.withBasmalahDownloadItem([{ surah: 9, ayah: 1 }, { surah: 9, ayah: 2 }]);
-  assert.deepEqual(plain(dlTawbah[0]), { surah: 9, ayah: 1 }, 'Offline download for Surah 9 must not prepend Basmalah');
-
+  // 4. Reciter Basmalah prefetch caches voice-matched 001001.mp3 into tahfidh-quran-audio-v1
   const ok = await qa.prefetchReciterBasmalah('Husary_128kbps');
   assert.equal(ok, true);
   assert.ok(cachedUrls.has('https://everyayah.com/data/Husary_128kbps/001001.mp3'), 'prefetchReciterBasmalah must store active Qari 001001.mp3 in offline audio cache');
 
-  // Verify Basmalah header DOM tagging and CSS playing highlight
-  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
+  // 5. Verify Basmalah header DOM tagging and CSS playing highlight
   const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
   assert.ok(quranJs.includes('data-surah="${surahNum}"'), 'Basmalah header must carry data-surah for pre-roll highlight');
   assert.ok(quranCss.includes('.basmalah.playing'), 'css/quran.css must style .basmalah.playing during pre-roll');
@@ -451,11 +420,21 @@ test('Surah banner uses unified calligraphic typography, Basmalah has zero stray
   assert.equal(startsOn(604).length, 3);
 });
 
-test('Continuous Qari recitation advances across pages, Surahs (with Basmalah), wraps 114:6 -> 1:1, preloads next track, retries once, and wires MediaSession + WakeLock', () => {
+test('Continuous full-Surah recitation wires MediaSession, WakeLock, 114 -> 1 wrap, single online retry, and 114-Surah resumable offline download + per-Qari delete', async () => {
   const store = new Map();
+  const cachedResponses = new Map();
+  const mockCache = {
+    async match(url) { return cachedResponses.get(String(url)) || null; },
+    async put(url, res) { cachedResponses.set(String(url), res); },
+    async delete(url) { return cachedResponses.delete(String(url)); },
+    async keys() { return Array.from(cachedResponses.keys()).map(u => ({ url: u })); }
+  };
   const actionHandlers = {};
   let mediaMetadata = null;
   let playbackState = 'none';
+  let storagePersistCalled = false;
+  let mp3Fetches = 0;
+
   const noopEl = () => ({
     style: { removeProperty() {}, setProperty() {} },
     dataset: {},
@@ -469,7 +448,8 @@ test('Continuous Qari recitation advances across pages, Surahs (with Basmalah), 
   });
   const ctx = {
     URL, Intl, Date, Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Promise,
-    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console,
+    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console, Response,
+    AbortController: typeof AbortController !== 'undefined' ? AbortController : undefined,
     escapeHtml: (s) => String(s == null ? '' : s),
     localStorage: {
       getItem(k) { return store.has(k) ? store.get(k) : null; },
@@ -479,6 +459,9 @@ test('Continuous Qari recitation advances across pages, Surahs (with Basmalah), 
     MediaMetadata: function MockMediaMetadata(init) { Object.assign(this, init); },
     navigator: {
       onLine: true,
+      storage: {
+        async persist() { storagePersistCalled = true; return true; }
+      },
       mediaSession: {
         setActionHandler(name, fn) { actionHandlers[name] = fn; },
         get metadata() { return mediaMetadata; },
@@ -502,7 +485,39 @@ test('Continuous Qari recitation advances across pages, Surahs (with Basmalah), 
       this.removeAttribute = () => {};
       this.play = () => Promise.resolve();
     },
-    fetch: async () => ({ ok: false, status: 404 }),
+    caches: {
+      async open(name) {
+        assert.equal(name, 'tahfidh-quran-audio-v1');
+        return mockCache;
+      }
+    },
+    fetch: async (url) => {
+      const u = String(url);
+      const m = u.match(/\/chapter_recitations\/(\d+)\/(\d+)/);
+      if (m) {
+        const rid = Number(m[1]);
+        const s = Number(m[2]);
+        return {
+          ok: true,
+          async json() {
+            return {
+              audio_file: {
+                chapter_id: s,
+                audio_url: `https://download.quranicaudio.com/qdc/reciter_${rid}/murattal/${s}.mp3`,
+                timestamps: [
+                  { verse_key: `${s}:1`, timestamp_from: 0, timestamp_to: 4500 }
+                ]
+              }
+            };
+          }
+        };
+      }
+      if (u.endsWith('.mp3')) {
+        mp3Fetches++;
+        return { ok: true, type: 'cors', clone() { return this; } };
+      }
+      return { ok: false, status: 404 };
+    },
     document: {
       body: { dataset: { activeTab: 'quran' } },
       documentElement: { dir: 'rtl', scrollHeight: 0, scrollTop: 0 },
@@ -518,45 +533,11 @@ test('Continuous Qari recitation advances across pages, Surahs (with Basmalah), 
   ctx.window = ctx;
   ctx.globalThis = ctx;
 
-  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8'), ctx);
+  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
+  vm.runInNewContext(quranJs, ctx);
   const qa = ctx.window.TahfidhQuranAudio;
-  const plain = (v) => JSON.parse(JSON.stringify(v));
 
-  // 1. Mid-Surah progression across Mushaf page boundary (Al-Baqarah 2:5 on Page 2 -> 2:6 on Page 3)
-  assert.deepEqual(
-    plain(qa.getNextRecitationStep({ surah: 2, ayah: 5, isBasmalah: false })),
-    { surah: 2, ayah: 6, audioSurah: 2, audioAyah: 6, isBasmalah: false }
-  );
-
-  // 2. Surah-to-Surah transition with Basmalah pre-roll (1:7 -> Basmalah for 2:1 -> 2:1)
-  const afterFatihah = qa.getNextRecitationStep({ surah: 1, ayah: 7, isBasmalah: false });
-  assert.deepEqual(plain(afterFatihah), { surah: 2, ayah: 1, audioSurah: 1, audioAyah: 1, isBasmalah: true });
-  assert.deepEqual(
-    plain(qa.getNextRecitationStep(afterFatihah)),
-    { surah: 2, ayah: 1, audioSurah: 2, audioAyah: 1, isBasmalah: false }
-  );
-
-  // 3. Fatir 35:45 -> Basmalah for Ya-Sin 36:1 -> 36:1
-  const afterFatir = qa.getNextRecitationStep({ surah: 35, ayah: 45, isBasmalah: false });
-  assert.deepEqual(plain(afterFatir), { surah: 36, ayah: 1, audioSurah: 1, audioAyah: 1, isBasmalah: true });
-  assert.deepEqual(
-    plain(qa.getNextRecitationStep(afterFatir)),
-    { surah: 36, ayah: 1, audioSurah: 36, audioAyah: 1, isBasmalah: false }
-  );
-
-  // 4. Al-Anfal 8:75 -> At-Tawbah 9:1 skips Basmalah directly
-  assert.deepEqual(
-    plain(qa.getNextRecitationStep({ surah: 8, ayah: 75, isBasmalah: false })),
-    { surah: 9, ayah: 1, audioSurah: 9, audioAyah: 1, isBasmalah: false }
-  );
-
-  // 5. End of Mushaf: Surah An-Nas 114:6 wraps seamlessly back to Al-Fatihah 1:1
-  assert.deepEqual(
-    plain(qa.getNextRecitationStep({ surah: 114, ayah: 6, isBasmalah: false })),
-    { surah: 1, ayah: 1, audioSurah: 1, audioAyah: 1, isBasmalah: false }
-  );
-
-  // 6. MediaSession wiring & metadata
+  // 1. MediaSession wiring & metadata
   qa.syncMediaSession({ surah: 36, ayah: 1, isBasmalah: false });
   assert.ok(typeof actionHandlers.play === 'function', 'MediaSession must wire play handler');
   assert.ok(typeof actionHandlers.pause === 'function', 'MediaSession must wire pause handler');
@@ -564,13 +545,43 @@ test('Continuous Qari recitation advances across pages, Surahs (with Basmalah), 
   assert.ok(typeof actionHandlers.nexttrack === 'function', 'MediaSession must wire nexttrack handler');
   assert.ok(mediaMetadata && mediaMetadata.title && mediaMetadata.artist, 'MediaSession must populate Surah/Ayah title and Qari artist');
 
-  // 7. Verify standby preloadAudio, single retry on error/stall, Page 604 -> Page 1 wrap, and WakeLock during audio
-  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
-  assert.ok(quranJs.includes('const nextPage = currentPage < 604 ? currentPage + 1 : 1;'), 'advanceToNextAudioTrack must wrap Page 604 seamlessly back to Page 1');
-  assert.ok(quranJs.includes('preloadNextAudioTrack(item)'), 'playQueueIndex must gaplessly preload the next track');
-  assert.ok(quranJs.includes('if (audioTrackRetryCount < 1 && isOnline)'), 'Transient audio error/stall must retry once before surfacing error toast');
+  // 2. Pre-seed Surah 1 MP3 for Alafasy (id 7) and Surah 1 MP3 for Husary (id 6) to verify resume + per-Qari delete isolation
+  cachedResponses.set('https://download.quranicaudio.com/qdc/reciter_7/murattal/1.mp3', { ok: true, type: 'cors' });
+  cachedResponses.set('https://download.quranicaudio.com/qdc/reciter_6/murattal/1.mp3', { ok: true, type: 'cors' });
+
+  // 3. Full 114-Surah concurrent download skips already-cached Surah 1, calls navigator.storage.persist(), and caches all 114 Surahs + Basmalah
+  const res1 = await qa.downloadFullRecitationAudio('Alafasy_128kbps');
+  assert.equal(storagePersistCalled, true, 'Full download must request navigator.storage.persist()');
+  assert.equal(res1.started, true);
+  assert.equal(res1.failed, 0);
+  assert.equal(res1.skipped, 1, 'Already-cached Surah 1 must be skipped cleanly for resume support');
+  assert.equal(res1.downloaded, 113, 'Remaining 113 Surahs must be downloaded');
+  assert.ok(cachedResponses.has('https://everyayah.com/data/Alafasy_128kbps/001001.mp3'), 'Full download must cache Qari Basmalah');
+
+  const summaryFull = await qa.getReciterOfflineSummary('Alafasy_128kbps');
+  assert.equal(summaryFull.cachedCount, 114);
+  assert.equal(summaryFull.isFullReady, true);
+
+  // 4. Re-running downloadFullRecitationAudio skips all 114 already-cached Surahs (0 new MP3 fetches)
+  const fetchesBeforeResume = mp3Fetches;
+  const res2 = await qa.downloadFullRecitationAudio('Alafasy_128kbps');
+  assert.equal(res2.skipped, 114);
+  assert.equal(res2.downloaded, 0);
+  assert.equal(mp3Fetches, fetchesBeforeResume, 'Resuming a complete Qari must not re-fetch cached MP3s');
+
+  // 5. Deleting Alafasy offline audio removes ONLY Alafasy's cache entries and preserves Husary's cached audio
+  const delOk = await qa.deleteReciterOfflineAudio('Alafasy_128kbps', { skipConfirm: true });
+  assert.equal(delOk, true);
+  const summaryAfterDel = await qa.getReciterOfflineSummary('Alafasy_128kbps');
+  assert.equal(summaryAfterDel.cachedCount, 0);
+  assert.equal(summaryAfterDel.isFullReady, false);
+  assert.ok(cachedResponses.has('https://download.quranicaudio.com/qdc/reciter_6/murattal/1.mp3'), 'Deleting one Qari must NOT delete another Qari offline audio');
+
+  // 6. Verify retry, stalled recovery, WakeLock, and continuous 114 -> 1 Surah wrap in source
+  assert.ok(quranJs.includes('if (audioTrackRetryCount < 1 && isOnline && chapterAudioState.surah > 0)'), 'Transient error/stall must retry once');
   assert.ok(quranJs.includes("quranAudio.addEventListener('stalled'"), 'quran.js must recover from stalled online streams');
-  assert.ok(quranJs.includes('if (!audioPlaying && !isQuranWakeLockEnabled()) return;'), 'WakeLock must stay active during recitation even if reading wake-lock toggle is off');
+  assert.ok(quranJs.includes('startChapterPlayback(getNextChapterNumber(chapterAudioState.surah), 1)'), 'ended event must continuously advance to next Surah wrapping 114 -> 1');
+  assert.ok(quranJs.includes('if (!audioPlaying && !isQuranWakeLockEnabled()) return;'), 'WakeLock must stay active during recitation');
 });
 
 test('Full-Surah continuous audio resolves Ayah timestamps, handles Basmalah pre-Ayah-1 window, computes mid-Surah start offsets, wraps 114 -> 1, and caches offline', async () => {
@@ -665,11 +676,17 @@ test('Full-Surah continuous audio resolves Ayah timestamps, handles Basmalah pre
   const qa = ctx.window.TahfidhQuranAudio;
   const plain = (v) => JSON.parse(JSON.stringify(v));
 
-  // 1. Reciter ID mapping (Quran.com v4 full-Surah + EveryAyah fallback for Ghamadi)
+  // 1. Reciter ID mapping (all configured Qaris map to verified Quran.com v4 full-Surah chapter reciters)
   assert.equal(qa.getQuranComReciterId('Alafasy_128kbps'), 7);
   assert.equal(qa.getQuranComReciterId('Husary_128kbps'), 6);
   assert.equal(qa.getQuranComReciterId('Abdul_Basit_Murattal_192kbps'), 2);
-  assert.equal(qa.getQuranComReciterId('Ghamadi_40kbps'), null);
+  assert.equal(qa.getQuranComReciterId('Yasser_Ad-Dussary_128kbps'), 97);
+  assert.equal(qa.getQuranComReciterId('Minshawy_Murattal_128kbps'), 9);
+  assert.equal(qa.getQuranComReciterId('Saood_ash-Shuraym_128kbps'), 10);
+  assert.equal(qa.getQuranComReciterId('Abdurrahmaan_As-Sudais_192kbps'), 3);
+  assert.equal(qa.getQuranComReciterId('Abu_Bakr_Ash-Shaatree_128kbps'), 4);
+  assert.equal(qa.getQuranComReciterId('Hani_Rifai_192kbps'), 5);
+  assert.equal(qa.getQuranComReciterId('khalefa_al_tunaiji_64kbps'), 161);
 
   // 2. Fetch, normalize & cache Surah 36 timestamps in memory, localStorage, and tahfidh-quran-audio-v1
   const meta = await qa.fetchChapterRecitation('Alafasy_128kbps', 36);
@@ -827,4 +844,352 @@ test('Auto-detects built-in Surah Basmalah (>=1500ms) vs Qari Basmalah pre-roll 
   const planMid = plain(qa.getSurahOpeningPlan(36, 2, tsWithoutBuiltIn, true));
   assert.equal(planMid.playBasmalahPreroll, false);
   assert.equal(planMid.surahStartSec, 4.62);
+});
+
+test('Full-screen tablet PWA config, portrait/landscape 2-page RTL Mushaf spread, and multi-column tablet app grids', () => {
+  // 1. manifest.json standalone + orientation: any
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.display, 'standalone', 'manifest.json must keep display: standalone');
+  assert.equal(manifest.orientation, 'any', 'manifest.json must allow orientation: any for tablets');
+
+  // 2. Every HTML page includes viewport-fit=cover + Apple/Android full-screen PWA meta tags
+  const htmlFiles = fs.readdirSync(ROOT).filter(f => f.endsWith('.html'));
+  assert.ok(htmlFiles.length >= 13, 'Expected all HTML pages in repo root');
+  htmlFiles.forEach((f) => {
+    const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.ok(/name=["']viewport["'][^>]*viewport-fit=cover/i.test(html), `${f} must include viewport-fit=cover`);
+    assert.ok(/name=["']apple-mobile-web-app-capable["'][^>]*content=["']yes["']/i.test(html), `${f} must include apple-mobile-web-app-capable`);
+    assert.ok(/name=["']mobile-web-app-capable["'][^>]*content=["']yes["']/i.test(html), `${f} must include mobile-web-app-capable`);
+  });
+
+  // 3. CSS checks: safe-area insets, tablet portrait Mushaf framing, 2-page RTL spread, and tablet app grids
+  const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
+  assert.ok(quranCss.includes('env(safe-area-inset-left') && quranCss.includes('env(safe-area-inset-right'), 'css/quran.css must apply horizontal safe-area insets');
+  assert.ok(quranCss.includes('@media (min-width: 600px) and (orientation: portrait)'), 'css/quran.css must style tablet portrait Mushaf');
+  assert.ok(quranCss.includes('max-width: min(680px, 90vw)'), 'Tablet portrait Mushaf must center book page cleanly');
+  assert.ok(quranCss.includes('@media (min-width: 900px) and (orientation: landscape)'), 'css/quran.css must style tablet landscape 2-page Mushaf spread');
+  assert.ok(quranCss.includes('grid-template-columns: 1fr 1fr') && quranCss.includes('.mushaf-spread-spine'), 'Landscape spread must render side-by-side 2-page grid with center spine');
+
+  const styleCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  assert.ok(styleCss.includes('env(safe-area-inset-left') && styleCss.includes('env(safe-area-inset-right'), 'css/style.css must apply horizontal safe-area insets');
+  assert.ok(styleCss.includes('@media (min-width: 768px)') && styleCss.includes('@media (min-width: 1024px)'), 'css/style.css must define 768px and 1024px tablet breakpoints');
+  assert.ok(styleCss.includes('repeat(auto-fit, minmax(280px, 1fr))'), 'Tablet dashboard/student lists must use responsive multi-column grids');
+  assert.ok(styleCss.includes('max-width: 1120px'), 'Large tablet containers must scale up to 1120px');
+  assert.ok(styleCss.includes('.live-exam-main') && styleCss.includes('minmax(0, 1.15fr) minmax(0, 0.85fr)'), 'Live Exam page must use side-by-side layout on tablet landscape');
+
+  // 4. Runtime verification of 2-page RTL spread helpers in js/quran.js
+  const store = new Map();
+  const noopEl = () => ({
+    style: { removeProperty() {}, setProperty() {} },
+    dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {},
+    removeEventListener() {},
+    setAttribute() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    options: []
+  });
+  let mockWidth = 1024;
+  let mockHeight = 768;
+  const ctx = {
+    URL, Intl, Date, Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Promise,
+    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console, Response,
+    escapeHtml: (s) => String(s == null ? '' : s),
+    get innerWidth() { return mockWidth; },
+    get innerHeight() { return mockHeight; },
+    matchMedia: (q) => ({ matches: q.includes('900px') && q.includes('landscape') ? (mockWidth >= 900 && mockWidth > mockHeight) : false }),
+    localStorage: {
+      getItem(k) { return store.has(k) ? store.get(k) : null; },
+      setItem(k, v) { store.set(k, String(v)); },
+      removeItem(k) { store.delete(k); }
+    },
+    navigator: { onLine: true },
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    Audio: function MockAudio() {
+      this.playbackRate = 1;
+      this.addEventListener = () => {};
+      this.pause = () => {};
+      this.removeAttribute = () => {};
+      this.play = () => Promise.resolve();
+    },
+    fetch: async () => ({ ok: false, status: 404 }),
+    document: {
+      body: { dataset: { activeTab: 'quran' } },
+      documentElement: { dir: 'rtl', scrollHeight: 0, scrollTop: 0 },
+      visibilityState: 'hidden',
+      getElementById: () => noopEl(),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8'), ctx);
+  const spread = ctx.window.TahfidhQuranSpread;
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+
+  assert.equal(spread.isMushafSpreadMode(), true, '1024x768 landscape must activate 2-page Mushaf spread');
+  assert.deepEqual(plain(spread.getSpreadPages(1)), { rightPage: 1, leftPage: 2 }, 'Page 1 opens spread (1 right, 2 left)');
+  assert.deepEqual(plain(spread.getSpreadPages(2)), { rightPage: 1, leftPage: 2 }, 'Page 2 normalizes to spread (1 right, 2 left)');
+  assert.deepEqual(plain(spread.getSpreadPages(440)), { rightPage: 439, leftPage: 440 }, 'Page 440 opens spread (439 right, 440 left)');
+  assert.deepEqual(plain(spread.getSpreadPages(604)), { rightPage: 603, leftPage: 604 }, 'Page 604 opens final spread (603 right, 604 left)');
+  assert.deepEqual(plain(spread.getVisiblePages(440)), [439, 440]);
+
+  const spreadHtml = spread.buildSpreadHtml(439, 440);
+  assert.ok(spreadHtml.includes('class="mushaf-spread"') && spreadHtml.includes('dir="rtl"'), 'buildSpreadHtml must emit RTL .mushaf-spread');
+  assert.ok(spreadHtml.indexOf('mushaf-spread-right" data-page="439"') < spreadHtml.indexOf('mushaf-spread-left" data-page="440"'), 'Odd page 439 must be rendered first (right in RTL) before even page 440 (left)');
+
+  // Tablet portrait & mobile portrait must stay single-page
+  mockWidth = 768; mockHeight = 1024;
+  assert.equal(spread.isMushafSpreadMode(), false, '768x1024 tablet portrait must use single-page book mode');
+  assert.deepEqual(plain(spread.getVisiblePages(440)), [440]);
+
+  mockWidth = 390; mockHeight = 844;
+  assert.equal(spread.isMushafSpreadMode(), false, '390x844 mobile phone must stay single-page mode');
+});
+
+test('End-to-end Quran Mushaf page shifting (buttons, swipe, keyboard, jumps, boundaries) works accurately on Mobile Portrait, Tablet Portrait, and Tablet Landscape 2-Page Spread', async () => {
+  const realVerses = JSON.parse(fs.readFileSync(path.join(ROOT, 'kfgqpc_hafs_smart_data/hafs_smart_v8.json'), 'utf8'));
+  const store = new Map();
+  const makeEl = (id) => {
+    const classes = new Set();
+    const listeners = new Map();
+    const el = {
+      id,
+      _html: '',
+      _children: [],
+      dataset: {},
+      style: {
+        transform: '',
+        transition: '',
+        display: '',
+        removeProperty() {},
+        setProperty() {}
+      },
+      textContent: '',
+      disabled: false,
+      clientWidth: 390,
+      clientHeight: 740,
+      offsetWidth: 390,
+      scrollTop: 0,
+      scrollHeight: 740,
+      options: [],
+      get innerHTML() { return this._html; },
+      set innerHTML(v) {
+        this._html = String(v || '');
+        this._children = this._html.trim() ? [{ _html: this._html, classList: { add() {}, remove() {} }, addEventListener() {} }] : [];
+      },
+      get firstElementChild() { return this._children[0] || null; },
+      replaceChildren(node) {
+        this._children = node ? [node] : [];
+        this._html = node ? (node._html || '') : '';
+      },
+      classList: {
+        add(...cs) { cs.forEach(c => classes.add(c)); },
+        remove(...cs) { cs.forEach(c => classes.delete(c)); },
+        toggle(c, force) {
+          const on = force === undefined ? !classes.has(c) : Boolean(force);
+          if (on) classes.add(c); else classes.delete(c);
+          return on;
+        },
+        contains(c) { return classes.has(c); }
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const arr = listeners.get(type);
+        if (!arr) return;
+        const i = arr.indexOf(fn);
+        if (i >= 0) arr.splice(i, 1);
+      },
+      dispatch(type, ev) {
+        const arr = (listeners.get(type) || []).slice();
+        arr.forEach(fn => fn(ev));
+      },
+      setAttribute() {},
+      closest() { return null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
+    };
+    return el;
+  };
+
+  const els = new Map();
+  [
+    'tab-quran', 'mushafScroll', 'mushafViewport', 'mushafTrack',
+    'mushafPaneNext', 'mushafPage', 'mushafPanePrev', 'loadingState',
+    'pageNum', 'btnPrev', 'btnNext', 'ovSurahName', 'ovPageMeta',
+    'mushafScrollFade', 'quranTopOverlay', 'quranBottomOverlay', 'quranMoreMenu',
+    'ayahActionPopover', 'ayahPopBookmarkBtn', 'ayahPopPlayBtn'
+  ].forEach(id => els.set(id, makeEl(id)));
+
+  const docListeners = new Map();
+  const winListeners = new Map();
+  let mockWidth = 390;
+  let mockHeight = 844;
+  const ctx = {
+    URL, Intl, Date, Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Promise,
+    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console, Response,
+    escapeHtml: (s) => String(s == null ? '' : s),
+    get innerWidth() { return mockWidth; },
+    get innerHeight() { return mockHeight; },
+    pageYOffset: 0,
+    scrollTo: () => {},
+    matchMedia: (q) => ({ matches: q.includes('900px') && q.includes('landscape') ? (mockWidth >= 900 && mockWidth > mockHeight) : false }),
+    localStorage: {
+      getItem(k) { return store.has(k) ? store.get(k) : null; },
+      setItem(k, v) { store.set(k, String(v)); },
+      removeItem(k) { store.delete(k); }
+    },
+    navigator: { onLine: true },
+    performance: { now: () => Date.now() },
+    requestAnimationFrame: (cb) => { cb(); return 1; },
+    cancelAnimationFrame: () => {},
+    setTimeout: (cb) => { cb(); return 1; },
+    clearTimeout: () => {},
+    Audio: function MockAudio() {
+      this.playbackRate = 1;
+      this.addEventListener = () => {};
+      this.pause = () => {};
+      this.removeAttribute = () => {};
+      this.play = () => Promise.resolve();
+    },
+    fetch: async (url) => {
+      if (String(url).includes('hafs_smart_v8.json')) {
+        return { ok: true, async json() { return realVerses; } };
+      }
+      return { ok: false, status: 404 };
+    },
+    document: {
+      body: { dataset: { activeTab: 'quran' } },
+      documentElement: { dir: 'rtl', scrollHeight: 0, scrollTop: 0 },
+      visibilityState: 'visible',
+      getElementById: (id) => els.get(id) || null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: (type, fn) => {
+        if (!docListeners.has(type)) docListeners.set(type, []);
+        docListeners.get(type).push(fn);
+      }
+    },
+    addEventListener: (type, fn) => {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    removeEventListener: () => {}
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8'), ctx);
+  await new Promise(r => setImmediate(r));
+
+  const sp = ctx.window.TahfidhQuranSpread;
+  const pageNumEl = els.get('pageNum');
+  const btnPrev   = els.get('btnPrev');
+  const btnNext   = els.get('btnNext');
+  const scrollEl  = els.get('mushafScroll');
+  const pagePane  = els.get('mushafPage');
+  const trackEl   = els.get('mushafTrack');
+
+  const swipe = (dx) => {
+    scrollEl.dispatch('touchstart', { touches: [{ clientX: 200, clientY: 300 }], target: pagePane });
+    scrollEl.dispatch('touchmove',  { touches: [{ clientX: 200 + dx, clientY: 302 }], target: pagePane });
+    scrollEl.dispatch('touchend',   { changedTouches: [{ clientX: 200 + dx, clientY: 302 }], target: pagePane });
+  };
+  const key = (k) => (docListeners.get('keydown') || []).forEach(fn => fn({ key: k, target: null }));
+
+  // ── 1. Mobile Portrait (390x844): 1-page shifts ──
+  assert.equal(sp.getCurrentPage(), 1);
+  assert.equal(pageNumEl.textContent, '1');
+  assert.equal(btnPrev.disabled, true);
+  assert.equal(btnNext.disabled, false);
+
+  sp.goNextPage();
+  assert.equal(sp.getCurrentPage(), 2, 'Mobile goNextPage must advance 1 -> 2');
+  assert.equal(trackEl.style.transform, 'translate3d(-100%, 0, 0)', 'Track must reset to center after turn');
+
+  swipe(+120); // RTL left-to-right drag = Next page
+  assert.equal(sp.getCurrentPage(), 3, 'Mobile RTL swipe right (+dx) must advance 2 -> 3');
+
+  swipe(-120); // RTL right-to-left drag = Prev page
+  assert.equal(sp.getCurrentPage(), 2, 'Mobile RTL swipe left (-dx) must go back 3 -> 2');
+
+  key('ArrowRight');
+  assert.equal(sp.getCurrentPage(), 3, 'Keyboard ArrowRight advances 2 -> 3');
+  key('ArrowLeft');
+  assert.equal(sp.getCurrentPage(), 2, 'Keyboard ArrowLeft returns 3 -> 2');
+
+  sp.goPage(604, 'fade');
+  assert.equal(sp.getCurrentPage(), 604);
+  assert.equal(btnNext.disabled, true);
+  sp.goNextPage();
+  assert.equal(sp.getCurrentPage(), 604, 'Cannot shift past Page 604');
+  swipe(+120);
+  assert.equal(sp.getCurrentPage(), 604, 'Swipe next at Page 604 stays on 604');
+
+  // ── 2. Tablet Portrait (768x1024): 1-page centered book shifts ──
+  mockWidth = 768; mockHeight = 1024;
+  (winListeners.get('resize') || []).forEach(fn => fn());
+  sp.goPage(1, 'fade');
+  assert.equal(sp.isMushafSpreadMode(), false);
+  sp.goNextPage();
+  assert.equal(sp.getCurrentPage(), 2, 'Tablet Portrait advances 1 page per turn');
+  sp.goPrevPage();
+  assert.equal(sp.getCurrentPage(), 1);
+
+  // ── 3. Tablet Landscape (1024x768): 2-page RTL spread shifts ──
+  mockWidth = 1024; mockHeight = 768;
+  (winListeners.get('orientationchange') || []).forEach(fn => fn());
+  assert.equal(sp.isMushafSpreadMode(), true);
+  assert.equal(sp.getCurrentPage(), 1);
+  assert.equal(pageNumEl.textContent, '1–2');
+  assert.equal(btnPrev.disabled, true);
+  assert.ok(pagePane.innerHTML.includes('mushaf-spread-right" data-page="1"') && pagePane.innerHTML.includes('mushaf-spread-left" data-page="2"'));
+
+  sp.goNextPage();
+  assert.equal(sp.getCurrentPage(), 3, 'Landscape goNextPage must advance spread 1–2 -> 3–4');
+  assert.equal(pageNumEl.textContent, '3–4');
+
+  swipe(+140);
+  assert.equal(sp.getCurrentPage(), 5, 'Landscape RTL swipe right must advance spread 3–4 -> 5–6');
+  assert.equal(pageNumEl.textContent, '5–6');
+
+  swipe(-140);
+  assert.equal(sp.getCurrentPage(), 3, 'Landscape RTL swipe left must go back 5–6 -> 3–4');
+  assert.equal(pageNumEl.textContent, '3–4');
+
+  // Direct jump to even page 440 (Surah Ya-Sin) opens spread 439–440 without accidentally skipping to 441
+  sp.goPage(440, 'fade');
+  assert.equal(sp.getCurrentPage(), 439);
+  assert.equal(pageNumEl.textContent, '439–440');
+  assert.ok(pagePane.innerHTML.includes('mushaf-spread-right" data-page="439"') && pagePane.innerHTML.includes('mushaf-spread-left" data-page="440"'));
+
+  // Direct jump to Page 2 while on 1–2 stays on spread 1–2 (no accidental skip to 3–4)
+  sp.goPage(1, 'fade');
+  sp.goPage(2);
+  assert.equal(sp.getCurrentPage(), 1);
+  assert.equal(pageNumEl.textContent, '1–2');
+
+  // Final spread 603–604 clamps safely
+  sp.goPage(604, 'fade');
+  assert.equal(sp.getCurrentPage(), 603);
+  assert.equal(pageNumEl.textContent, '603–604');
+  assert.equal(btnNext.disabled, true);
+  sp.goNextPage();
+  assert.equal(sp.getCurrentPage(), 603, 'Cannot shift past final spread 603–604');
+  sp.goPrevPage();
+  assert.equal(sp.getCurrentPage(), 601, 'Prev from 603–604 returns to 601–602');
+  assert.equal(pageNumEl.textContent, '601–602');
 });

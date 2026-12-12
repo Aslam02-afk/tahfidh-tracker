@@ -5,6 +5,7 @@
 
 :root {
   --mushaf-bg: var(--color-bg-quran, #F7F0E7);
+  --mushaf-desk-bg: #EAE3D5;
   --mushaf-surface: rgba(255, 255, 255, 0.96);
   --mushaf-border: #DFD2BE;
   --mushaf-text: #132B47;
@@ -23,6 +24,7 @@
 
 html.dark {
   --mushaf-bg: var(--color-bg-quran, #0E1724);
+  --mushaf-desk-bg: #08101A;
   --mushaf-surface: rgba(22, 34, 52, 0.96);
   --mushaf-border: rgba(255, 255, 255, 0.10);
   --mushaf-text: #F2F0EA;
@@ -82,7 +84,7 @@ body[data-active-tab="quran"] .bottom-nav {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 6px max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px));
   padding-top: calc(6px + env(safe-area-inset-top, 0px));
   background: var(--grad-navy-primary);
   backdrop-filter: blur(14px);
@@ -360,7 +362,7 @@ html.dark .quran-more-dark-icon img {
   max-width: 640px;
   margin-inline: auto;
   z-index: 920;
-  padding: 8px 12px;
+  padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
   padding-bottom: max(12px, calc(10px + constant(safe-area-inset-bottom, 0px)));
   padding-bottom: max(12px, calc(10px + env(safe-area-inset-bottom, 0px)));
   transform: translate3d(0, calc(100% + env(safe-area-inset-bottom, 0px) + 16px), 0);
@@ -524,8 +526,17 @@ html.dark .quran-expand-btn {
   white-space: nowrap;
 }
 
+.quran-reciter-controls {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .quran-audio-select {
   flex: 1;
+  min-width: 0;
   background: var(--mushaf-bg);
   color: var(--mushaf-text);
   border: 1px solid var(--mushaf-border);
@@ -535,6 +546,52 @@ html.dark .quran-expand-btn {
   font-size: 0.82rem;
   font-weight: 600;
   outline: none;
+}
+
+.quran-dl-all-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 6px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(179, 139, 45, 0.45);
+  background: rgba(19, 43, 71, 0.08);
+  color: #132B47;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+
+.quran-dl-all-chip:hover {
+  background: rgba(19, 43, 71, 0.14);
+}
+
+html.dark .quran-dl-all-chip {
+  background: rgba(212, 175, 74, 0.16);
+  border-color: rgba(212, 175, 74, 0.42);
+  color: #F2F0EA;
+}
+
+.quran-dl-all-chip.is-downloaded {
+  background: rgba(30, 126, 78, 0.14);
+  border-color: rgba(30, 126, 78, 0.48);
+  color: #196941;
+}
+
+html.dark .quran-dl-all-chip.is-downloaded {
+  background: rgba(52, 168, 110, 0.18);
+  border-color: rgba(52, 168, 110, 0.48);
+  color: #5ED197;
+}
+
+.quran-dl-all-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .quran-speed-group {
@@ -561,13 +618,13 @@ html.dark .quran-expand-btn {
 
 /* RTL-correct page navigation row inside drawer */
 .quran-offline-bar-btn.is-offline-ready {
-  color: #16A34A;
-  background: rgba(22, 163, 74, 0.14);
+  color: #196941;
+  background: rgba(30, 126, 78, 0.14);
 }
 
 html.dark .quran-offline-bar-btn.is-offline-ready {
-  color: #86EFAC;
-  background: rgba(22, 163, 74, 0.22);
+  color: #5ED197;
+  background: rgba(52, 168, 110, 0.18);
 }
 
 .quran-offline-section {
@@ -591,17 +648,17 @@ html.dark .quran-offline-bar-btn.is-offline-ready {
   gap: 4px;
   font-size: 0.7rem;
   font-weight: 800;
-  color: #15803D;
-  background: rgba(22, 163, 74, 0.12);
-  border: 1px solid rgba(22, 163, 74, 0.28);
+  color: #196941;
+  background: rgba(30, 126, 78, 0.14);
+  border: 1px solid rgba(30, 126, 78, 0.42);
   padding: 2px 8px;
   border-radius: 999px;
 }
 
 html.dark .quran-offline-badge {
-  color: #86EFAC;
-  background: rgba(22, 163, 74, 0.2);
-  border-color: rgba(134, 239, 172, 0.3);
+  color: #5ED197;
+  background: rgba(52, 168, 110, 0.18);
+  border-color: rgba(52, 168, 110, 0.45);
 }
 
 .quran-offline-btn-row {
@@ -615,16 +672,40 @@ html.dark .quran-offline-badge {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 6px 8px;
+  padding: 7px 8px;
   border-radius: 10px;
-  border: 1px solid rgba(183, 144, 46, 0.36);
+  border: 1px solid rgba(179, 139, 45, 0.38);
   background: var(--mushaf-bg);
   color: var(--mushaf-text);
   font-family: inherit;
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 150ms ease, opacity 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+
+.quran-offline-btn-primary {
+  background: #132B47;
+  border-color: #132B47;
+  color: #F7F6F2;
+}
+
+html.dark .quran-offline-btn-primary {
+  background: rgba(212, 175, 74, 0.2);
+  border-color: rgba(212, 175, 74, 0.48);
+  color: #F2F0EA;
+}
+
+.quran-offline-btn-primary.is-downloaded {
+  background: rgba(30, 126, 78, 0.14);
+  border-color: rgba(30, 126, 78, 0.48);
+  color: #196941;
+}
+
+html.dark .quran-offline-btn-primary.is-downloaded {
+  background: rgba(52, 168, 110, 0.18);
+  border-color: rgba(52, 168, 110, 0.48);
+  color: #5ED197;
 }
 
 .quran-offline-btn:disabled {
@@ -636,9 +717,9 @@ html.dark .quran-offline-badge {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 6px 8px;
+  padding: 7px 9px;
   border-radius: 10px;
-  background: rgba(12, 45, 84, 0.06);
+  background: rgba(19, 43, 71, 0.06);
 }
 
 html.dark .quran-dl-progress-row {
@@ -655,9 +736,9 @@ html.dark .quran-dl-progress-row {
 }
 
 .quran-dl-cancel-btn {
-  border: 1px solid rgba(220, 38, 38, 0.35);
-  background: rgba(220, 38, 38, 0.1);
-  color: #DC2626;
+  border: 1px solid rgba(185, 48, 48, 0.42);
+  background: rgba(185, 48, 48, 0.12);
+  color: #9E2626;
   border-radius: 8px;
   padding: 2px 9px;
   font-family: inherit;
@@ -667,8 +748,8 @@ html.dark .quran-dl-progress-row {
 }
 
 html.dark .quran-dl-cancel-btn {
-  color: #FCA5A5;
-  border-color: rgba(248, 113, 113, 0.38);
+  color: #F08A8A;
+  border-color: rgba(217, 74, 74, 0.45);
 }
 
 .quran-dl-progress-track {
@@ -680,7 +761,7 @@ html.dark .quran-dl-cancel-btn {
 
 .quran-dl-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #0C2D54, #B7902E);
+  background: linear-gradient(90deg, #132B47, #B38B2D);
   border-radius: 999px;
   transition: width 160ms ease;
 }
@@ -700,7 +781,7 @@ html.dark .quran-dl-cancel-btn {
   gap: 4px;
   border: none;
   background: transparent;
-  color: #DC2626;
+  color: #9E2626;
   font-family: inherit;
   font-size: 0.72rem;
   font-weight: 800;
@@ -709,7 +790,7 @@ html.dark .quran-dl-cancel-btn {
 }
 
 html.dark .quran-offline-del-btn {
-  color: #FCA5A5;
+  color: #F08A8A;
 }
 
 .quran-audio-page-row {
@@ -2125,5 +2206,259 @@ html.dark .quran-bk-drawer-hint {
   .mushaf-page {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   5. RESPONSIVE TABLET MUSHAF — PORTRAIT BOOK & LANDSCAPE 2-PAGE RTL SPREAD
+   (Preserves mobile portrait < 600px unchanged)
+═══════════════════════════════════════════════════════════════ */
+
+/* Shared Tablet Touch Targets (>= 44px) & Safe-Area Modals */
+@media (min-width: 600px) {
+  .quran-ov-btn,
+  .quran-modal-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .quran-play-btn {
+    width: 46px;
+    height: 46px;
+  }
+
+  .quran-expand-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .quran-audio-select,
+  .quran-dl-all-chip,
+  .quran-offline-btn,
+  .quran-speed-btn,
+  .quran-pg-btn {
+    min-height: 44px;
+  }
+
+  .quran-top-overlay {
+    max-width: min(920px, 100%);
+  }
+
+  .quran-bottom-overlay {
+    max-width: min(680px, 94vw);
+  }
+
+  .surah-modal,
+  .bk-modal {
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .surah-modal-box,
+  .bk-modal-box {
+    max-width: 680px;
+  }
+
+  .quran-juz-grid {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+}
+
+/* ── Tablet Portrait (min-width: 600px & orientation: portrait, plus 600–899px fallback) ── */
+@media (min-width: 600px) and (orientation: portrait), (min-width: 600px) and (max-width: 899px) {
+  :root {
+    --mushaf-font-base: clamp(1.36rem, 2.75vw, 1.72rem);
+    --mushaf-slot-h: calc((100dvh - var(--quran-header-height) - var(--quran-audio-offset, 0px) - 78px) / 15);
+  }
+
+  #tab-quran,
+  .mushaf-scroll {
+    background: var(--mushaf-desk-bg);
+  }
+
+  .mushaf-scroll {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+
+  .mushaf-pane {
+    padding: 8px clamp(16px, 4vw, 32px);
+  }
+
+  .mushaf-page {
+    max-width: min(680px, 90vw);
+    margin: 0 auto;
+    border-radius: 14px;
+    padding: 6px 22px 4px;
+    border: 1px solid rgba(19, 43, 71, 0.12);
+    box-shadow: 0 12px 34px rgba(19, 43, 71, 0.12);
+  }
+
+  html.dark .mushaf-page {
+    border-color: rgba(212, 175, 74, 0.16);
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.48);
+  }
+
+  .surah-frame-wrap {
+    max-width: min(100%, 440px);
+  }
+
+  .surah-banner-title {
+    font-size: clamp(1.12rem, 2.25vw, 1.38rem);
+  }
+
+  .mushaf-header {
+    height: 32px;
+    min-height: 32px;
+  }
+
+  .mushaf-header-surah,
+  .mushaf-header-juz {
+    font-size: 0.86rem;
+  }
+
+  .mushaf-footer {
+    min-height: 32px;
+    font-size: 0.86rem;
+  }
+}
+
+/* ── Tablet Landscape: Authentic 2-Page Open Arabic RTL Mushaf Spread (Odd=Right, Even=Left) ── */
+@media (min-width: 900px) and (orientation: landscape) {
+  :root {
+    --mushaf-font-base: clamp(1.04rem, min(2.05vw, 2.95dvh), 1.46rem);
+    --mushaf-slot-h: calc((100dvh - var(--quran-header-height) - var(--quran-audio-offset, 0px) - 78px) / 15);
+  }
+
+  #tab-quran,
+  .mushaf-scroll {
+    background: var(--mushaf-desk-bg);
+  }
+
+  .quran-top-overlay {
+    max-width: 100%;
+    border-radius: 0;
+    padding-inline: max(18px, env(safe-area-inset-left, 0px)) max(18px, env(safe-area-inset-right, 0px));
+  }
+
+  .mushaf-scroll {
+    padding-inline: max(10px, env(safe-area-inset-left, 0px)) max(10px, env(safe-area-inset-right, 0px));
+  }
+
+  .mushaf-pane {
+    padding: 8px clamp(12px, 2vw, 24px);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mushaf-spread {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    direction: rtl;
+    width: 100%;
+    max-width: min(1240px, 98vw);
+    height: 100%;
+    margin: 0 auto;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--mushaf-bg);
+    border: 1px solid rgba(19, 43, 71, 0.14);
+    box-shadow: 0 14px 40px rgba(19, 43, 71, 0.16);
+    box-sizing: border-box;
+  }
+
+  html.dark .mushaf-spread {
+    border-color: rgba(212, 175, 74, 0.20);
+    box-shadow: 0 16px 46px rgba(0, 0, 0, 0.54);
+  }
+
+  .mushaf-spread-slot {
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .mushaf-spread-slot .mushaf-page {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 6px 20px 2px;
+  }
+
+  /* Extra inner margin toward center book binding */
+  .mushaf-spread-right .mushaf-page {
+    padding-inline-end: 26px;
+  }
+
+  .mushaf-spread-left .mushaf-page {
+    padding-inline-start: 26px;
+  }
+
+  /* Subtle center Mushaf spine/binding shadow */
+  .mushaf-spread-spine {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 28px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    z-index: 4;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(19, 43, 71, 0.06) 36%,
+      rgba(19, 43, 71, 0.18) 50%,
+      rgba(19, 43, 71, 0.06) 64%,
+      transparent 100%
+    );
+  }
+
+  html.dark .mushaf-spread-spine {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(0, 0, 0, 0.18) 36%,
+      rgba(0, 0, 0, 0.48) 50%,
+      rgba(0, 0, 0, 0.18) 64%,
+      transparent 100%
+    );
+  }
+
+  .surah-frame-wrap {
+    max-width: min(100%, 360px);
+  }
+
+  .surah-banner-title {
+    font-size: clamp(0.9rem, min(1.7vw, 2.3dvh), 1.18rem);
+  }
+
+  .mushaf-header {
+    height: 30px;
+    min-height: 30px;
+  }
+
+  .mushaf-header-surah,
+  .mushaf-header-juz,
+  .mushaf-footer {
+    font-size: 0.82rem;
+  }
+
+  .mushaf-footer {
+    min-height: 28px;
+    padding-bottom: 4px;
+  }
+
+  .quran-bottom-overlay {
+    max-width: min(720px, 92vw);
   }
 }

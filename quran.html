@@ -4,7 +4,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="google" content="notranslate" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0C2D54" />
   <title>القرآن الكريم – Tahfidh Tracker</title>
   <link rel="preload" href="kfgqpc_hafs_smart_font/HafsSmart_08.ttf" as="font" type="font/ttf" crossorigin />
@@ -132,14 +135,28 @@
       <div class="quran-bottom-overlay" id="quranBottomOverlay" aria-hidden="true">
         <!-- Expandable Full Audio Controls Drawer -->
         <div class="quran-audio-drawer" id="quranAudioDrawer" aria-hidden="true">
-          <div class="quran-audio-drawer-row">
+          <div class="quran-audio-drawer-row quran-reciter-row">
             <label class="quran-audio-label" for="quranReciterSelect" data-i18n="quranReciter">القارئ</label>
-            <select id="quranReciterSelect" class="quran-audio-select" onchange="setQuranReciter(this.value)">
-              <option value="Alafasy_128kbps">مشاري راشد العفاسي</option>
-              <option value="Husary_128kbps">محمود خليل الحصري</option>
-              <option value="Abdul_Basit_Murattal_192kbps">عبد الباسط عبد الصمد</option>
-              <option value="Ghamadi_40kbps">سعد الغامدي</option>
-            </select>
+            <div class="quran-reciter-controls">
+              <select id="quranReciterSelect" class="quran-audio-select" onchange="setQuranReciter(this.value)">
+                <option value="Alafasy_128kbps">مشاري راشد العفاسي</option>
+                <option value="Abdul_Basit_Murattal_192kbps">عبد الباسط عبد الصمد (مرتل)</option>
+                <option value="Abdul_Basit_Mujawwad_128kbps">عبد الباسط عبد الصمد (مجود)</option>
+                <option value="Husary_128kbps">محمود خليل الحصري</option>
+                <option value="Minshawy_Murattal_128kbps">محمد صديق المنشاوي</option>
+                <option value="Yasser_Ad-Dussary_128kbps">ياسر الدوسري</option>
+                <option value="Saood_ash-Shuraym_128kbps">سعود الشريم</option>
+                <option value="Abdurrahmaan_As-Sudais_192kbps">عبد الرحمن السديس</option>
+                <option value="Abu_Bakr_Ash-Shaatree_128kbps">أبو بكر الشاطري</option>
+                <option value="Hani_Rifai_192kbps">هاني الرفاعي</option>
+                <option value="khalefa_al_tunaiji_64kbps">خليفة الطنيجي</option>
+              </select>
+              <button type="button" class="quran-dl-all-chip" id="quranDlAllInlineBtn" onclick="downloadFullRecitationAudio()"
+                data-i18n-title="quranDownloadAll" data-i18n-aria="quranDownloadAll" title="تحميل المصحف كاملاً" aria-label="Download Full Recitation">
+                <span id="quranDlAllInlineIcon" data-tt-icon="download" data-tt-size="14"></span>
+                <span id="quranDlAllInlineText" data-i18n="quranDownloadAllShort">تحميل الكل</span>
+              </button>
+            </div>
           </div>
 
           <div class="quran-audio-drawer-row">
@@ -152,7 +169,7 @@
             </div>
           </div>
 
-          <!-- Offline Recitations Download Section -->
+          <!-- Offline Recitations Download Section (Full 114-Surah & Current Surah) -->
           <div class="quran-offline-section" id="quranOfflineSection">
             <div class="quran-offline-header">
               <span class="quran-audio-label" data-i18n="quranOfflineTitle">التلاوات بدون إنترنت</span>
@@ -163,9 +180,9 @@
             </div>
 
             <div class="quran-offline-btn-row">
-              <button type="button" class="quran-offline-btn" id="quranDlPageBtn" onclick="downloadCurrentPageAudio()">
-                <span data-tt-icon="download" data-tt-size="14"></span>
-                <span data-i18n="quranDownloadPage">تحميل الصفحة الحالية</span>
+              <button type="button" class="quran-offline-btn quran-offline-btn-primary" id="quranDlAllBtn" onclick="downloadFullRecitationAudio()">
+                <span id="quranDlAllIcon" data-tt-icon="download" data-tt-size="14"></span>
+                <span id="quranDlAllText" data-i18n="quranDownloadAll">تحميل المصحف كاملاً (114)</span>
               </button>
               <button type="button" class="quran-offline-btn" id="quranDlSurahBtn" onclick="downloadCurrentSurahAudio()">
                 <span data-tt-icon="download" data-tt-size="14"></span>
@@ -175,7 +192,7 @@
 
             <div class="quran-dl-progress-row" id="quranDlProgressRow" style="display:none;">
               <div class="quran-dl-progress-meta">
-                <span id="quranDlProgressLabel">0 / 0</span>
+                <span id="quranDlProgressLabel">0 / 114</span>
                 <button type="button" class="quran-dl-cancel-btn" id="quranDlCancelBtn" onclick="cancelAudioDownload()" data-i18n="cancel">إلغاء</button>
               </div>
               <div class="quran-dl-progress-track">
@@ -184,24 +201,24 @@
             </div>
 
             <div class="quran-offline-footer" id="quranOfflineFooter">
-              <span class="quran-offline-size" id="quranOfflineSizeText">0 MB</span>
-              <button type="button" class="quran-offline-del-btn" id="quranDeleteAudioBtn" onclick="deleteDownloadedAudio()" style="display:none;">
+              <span class="quran-offline-size" id="quranOfflineSizeText">0 / 114</span>
+              <button type="button" class="quran-offline-del-btn" id="quranDeleteAudioBtn" onclick="deleteReciterOfflineAudio()" style="display:none;">
                 <span data-tt-icon="trash" data-tt-size="13"></span>
-                <span data-i18n="quranDeleteAudio">حذف التلاوات المحمّلة</span>
+                <span data-i18n="quranDeleteReciterAudio">حذف التلاوة المحمّلة</span>
               </button>
             </div>
           </div>
 
           <!-- RTL-correct page navigation: Right (>) = Previous page, Left (<) = Next page -->
           <div class="quran-audio-page-row">
-            <button type="button" class="quran-pg-btn" id="btnPrev" onclick="goPage(currentPage - 1)">
+            <button type="button" class="quran-pg-btn" id="btnPrev" onclick="goPrevPage()">
               <img src="icons/chevron-right icon.svg" class="quran-pg-arrow-prev" alt="">
               <span data-i18n="quranPrevPage">السابقة</span>
             </button>
             <button type="button" class="quran-pg-indicator" onclick="openJumpModal('page')">
               <span id="pageNum">1</span> / 604
             </button>
-            <button type="button" class="quran-pg-btn" id="btnNext" onclick="goPage(currentPage + 1)">
+            <button type="button" class="quran-pg-btn" id="btnNext" onclick="goNextPage()">
               <span data-i18n="quranNextPage">التالية</span>
               <img src="icons/chevron-left icon.svg" class="quran-pg-arrow-next" alt="">
             </button>

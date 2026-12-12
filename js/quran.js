@@ -124,11 +124,19 @@ const JUZ_PAGES = [
   402,422,442,462,482,502,522,542,562,582
 ];
 
+// Verified Quran.com API v4 continuous full-Surah reciters (each with timestamps + voice-matched Basmalah)
 const RECITERS = {
-  'Alafasy_128kbps':              { ar: 'مشاري راشد العفاسي',  en: 'Mishary Alafasy',        quranComId: 7 },
-  'Husary_128kbps':               { ar: 'محمود خليل الحصري',   en: 'Mahmoud Al-Husary',      quranComId: 6 },
-  'Abdul_Basit_Murattal_192kbps': { ar: 'عبد الباسط عبد الصمد', en: 'Abdul Basit (Murattal)', quranComId: 2 },
-  'Ghamadi_40kbps':               { ar: 'سعد الغامدي',         en: 'Saad Al-Ghamdi',         quranComId: null }
+  'Alafasy_128kbps':              { ar: 'مشاري راشد العفاسي',            en: 'Mishary Rashid Alafasy',            quranComId: 7,   basmalahDir: 'Alafasy_128kbps' },
+  'Abdul_Basit_Murattal_192kbps': { ar: 'عبد الباسط عبد الصمد (مرتل)',    en: 'AbdulBaset AbdulSamad (Murattal)',  quranComId: 2,   basmalahDir: 'Abdul_Basit_Murattal_192kbps' },
+  'Abdul_Basit_Mujawwad_128kbps': { ar: 'عبد الباسط عبد الصمد (مجود)',    en: 'AbdulBaset AbdulSamad (Mujawwad)',  quranComId: 1,   basmalahDir: 'Abdul_Basit_Mujawwad_128kbps' },
+  'Husary_128kbps':               { ar: 'محمود خليل الحصري',             en: 'Mahmoud Khalil Al-Husary',          quranComId: 6,   basmalahDir: 'Husary_128kbps' },
+  'Minshawy_Murattal_128kbps':    { ar: 'محمد صديق المنشاوي',            en: 'Mohamed Siddiq Al-Minshawi',        quranComId: 9,   basmalahDir: 'Minshawy_Murattal_128kbps' },
+  'Yasser_Ad-Dussary_128kbps':    { ar: 'ياسر الدوسري',                  en: 'Yasser Al-Dosari',                  quranComId: 97,  basmalahDir: 'Yasser_Ad-Dussary_128kbps' },
+  'Saood_ash-Shuraym_128kbps':    { ar: 'سعود الشريم',                   en: 'Saud Al-Shuraim',                   quranComId: 10,  basmalahDir: 'Saood_ash-Shuraym_128kbps' },
+  'Abdurrahmaan_As-Sudais_192kbps': { ar: 'عبد الرحمن السديس',           en: 'Abdur-Rahman as-Sudais',            quranComId: 3,   basmalahDir: 'Abdurrahmaan_As-Sudais_192kbps' },
+  'Abu_Bakr_Ash-Shaatree_128kbps': { ar: 'أبو بكر الشاطري',              en: 'Abu Bakr al-Shatri',                quranComId: 4,   basmalahDir: 'Abu_Bakr_Ash-Shaatree_128kbps' },
+  'Hani_Rifai_192kbps':           { ar: 'هاني الرفاعي',                  en: 'Hani ar-Rifai',                     quranComId: 5,   basmalahDir: 'Hani_Rifai_192kbps' },
+  'khalefa_al_tunaiji_64kbps':    { ar: 'خليفة الطنيجي',                 en: 'Khalifah Al-Tunaiji',               quranComId: 161, basmalahDir: 'khalefa_al_tunaiji_64kbps' }
 };
 
 // Only Al-Fatiha (1, Basmalah IS ayah 1) and At-Tawbah (9) omit separate Basmalah header
@@ -167,11 +175,9 @@ let _searchAyahRendered  = 0;
 let _searchActiveNormQ   = '';
 const SEARCH_BATCH_SIZE  = 50;
 
-// Audio player state
+// Audio player state (strictly continuous full-Surah streaming)
 const quranAudio      = new Audio();
 let audioPlaying      = false;
-let audioQueue        = [];
-let audioQueueIdx     = 0;
 let currentReciter    = localStorage.getItem(RECITER_KEY) || 'Alafasy_128kbps';
 if (!RECITERS[currentReciter]) currentReciter = 'Alafasy_128kbps';
 let currentSpeed      = parseFloat(localStorage.getItem(SPEED_KEY) || '1') || 1;
@@ -216,8 +222,58 @@ function formatJuzDisplay(juz) {
   return _isEn() ? `Juz ${juz}` : `الجزء ${juz}`;
 }
 
-function formatPageJuzSubtitle(pageNum, juz) {
+function formatPageJuzSubtitle(pageNum, juz, endPageNum) {
+  if (endPageNum && Number(endPageNum) !== Number(pageNum)) {
+    return _isEn()
+      ? `Pages ${pageNum}–${endPageNum}, Juz ${juz}`
+      : `صفحة ${pageNum}–${endPageNum}، الجزء ${juz}`;
+  }
   return _isEn() ? `Page ${pageNum}, Juz ${juz}` : `صفحة ${pageNum}، الجزء ${juz}`;
+}
+
+// ── Responsive Tablet Landscape 2-Page Authentic Arabic RTL Spread Helpers ──
+let _lastSpreadMode = false;
+
+function isMushafSpreadMode() {
+  if (typeof window === 'undefined') return false;
+  if (typeof window.matchMedia === 'function') {
+    try {
+      if (window.matchMedia('(min-width: 900px) and (orientation: landscape)').matches) return true;
+    } catch (_) {}
+  }
+  const w = Number(window.innerWidth) || 0;
+  const h = Number(window.innerHeight) || 0;
+  return w >= 900 && w > h;
+}
+
+function getSpreadPages(pageNum) {
+  const p = Math.max(1, Math.min(604, Number(pageNum) || 1));
+  const rightPage = (p % 2 === 1) ? p : Math.max(1, p - 1);
+  const leftPage = Math.min(604, rightPage + 1);
+  return { rightPage, leftPage };
+}
+
+function getVisiblePages(pageNum) {
+  const p = Math.max(1, Math.min(604, Number(pageNum != null ? pageNum : currentPage) || 1));
+  if (!isMushafSpreadMode()) return [p];
+  const { rightPage, leftPage } = getSpreadPages(p);
+  return rightPage === leftPage ? [rightPage] : [rightPage, leftPage];
+}
+
+function isPageVisibleOnScreen(pageNum) {
+  const p = Number(pageNum);
+  if (!p) return false;
+  return getVisiblePages(currentPage).includes(p);
+}
+
+function buildSpreadHtml(rightPage, leftPage) {
+  return `
+    <div class="mushaf-spread" data-right-page="${rightPage}" data-left-page="${leftPage}" dir="rtl">
+      <div class="mushaf-spread-slot mushaf-spread-right" data-page="${rightPage}">${buildPageHtml(rightPage)}</div>
+      <div class="mushaf-spread-spine" aria-hidden="true"></div>
+      <div class="mushaf-spread-slot mushaf-spread-left" data-page="${leftPage}">${buildPageHtml(leftPage)}</div>
+    </div>
+  `;
 }
 
 // ── Font Size Controls (Enlarged default in both Day & Night modes) ───────
@@ -546,15 +602,33 @@ function _renderPane(paneEl, pageNum, force) {
   if (!pageNum || pageNum < 1 || pageNum > 604) {
     paneEl.innerHTML = '';
     paneEl.dataset.renderedPage = '';
+    paneEl.dataset.renderedKey  = '';
+    paneEl.dataset.spreadMode   = '0';
     return;
   }
-  const key = `${pageNum}|${_isEn() ? 'en' : 'ar'}|${getPageBookmarksSignature(pageNum)}`;
+  const langKey = _isEn() ? 'en' : 'ar';
+  const spreadMode = isMushafSpreadMode();
+  if (spreadMode) {
+    const { rightPage, leftPage } = getSpreadPages(pageNum);
+    const key = `spread|${rightPage}-${leftPage}|${langKey}|${getPageBookmarksSignature(rightPage)}|${getPageBookmarksSignature(leftPage)}`;
+    if (!force && paneEl.dataset.renderedKey === key && paneEl.firstElementChild) {
+      return;
+    }
+    paneEl.innerHTML = buildSpreadHtml(rightPage, leftPage);
+    paneEl.dataset.renderedPage = String(rightPage);
+    paneEl.dataset.renderedKey  = key;
+    paneEl.dataset.spreadMode   = '1';
+    return;
+  }
+
+  const key = `${pageNum}|${langKey}|${getPageBookmarksSignature(pageNum)}`;
   if (!force && paneEl.dataset.renderedKey === key && paneEl.firstElementChild) {
     return;
   }
   paneEl.innerHTML = buildPageHtml(pageNum);
   paneEl.dataset.renderedPage = String(pageNum);
   paneEl.dataset.renderedKey  = key;
+  paneEl.dataset.spreadMode   = '0';
 }
 
 function _resetTrackToCenter() {
@@ -566,6 +640,23 @@ function _resetTrackToCenter() {
   track.style.transform  = 'translate3d(-100%, 0, 0)';
 }
 
+function ensureAdjacentPanesRendered(pageNum, force) {
+  if (!quranData) return;
+  const nextPane = document.getElementById('mushafPaneNext');
+  const prevPane = document.getElementById('mushafPanePrev');
+  if (isMushafSpreadMode()) {
+    const { rightPage } = getSpreadPages(pageNum);
+    _renderPane(nextPane, rightPage + 2 <= 604 ? rightPage + 2 : 0, force);
+    _renderPane(prevPane, rightPage - 2 >= 1   ? rightPage - 2 : 0, force);
+  } else {
+    _renderPane(nextPane, pageNum < 604 ? pageNum + 1 : 0, force);
+    _renderPane(prevPane, pageNum > 1   ? pageNum - 1 : 0, force);
+  }
+  // Pre-fit adjacent panes off-screen so HafsSmart glyph shaping & line metrics finish BEFORE the swipe
+  if (nextPane && nextPane.firstElementChild) fitMushafLines(nextPane);
+  if (prevPane && prevPane.firstElementChild) fitMushafLines(prevPane);
+}
+
 function scheduleAdjacentPreRender(pageNum, force) {
   if (_idlePrefetchId !== null) {
     if (typeof cancelIdleCallback === 'function') cancelIdleCallback(_idlePrefetchId);
@@ -575,14 +666,7 @@ function scheduleAdjacentPreRender(pageNum, force) {
 
   const run = () => {
     _idlePrefetchId = null;
-    if (!quranData) return;
-    const nextPane = document.getElementById('mushafPaneNext');
-    const prevPane = document.getElementById('mushafPanePrev');
-    _renderPane(nextPane, pageNum < 604 ? pageNum + 1 : 0, force);
-    _renderPane(prevPane, pageNum > 1   ? pageNum - 1 : 0, force);
-    // Pre-fit adjacent panes off-screen so HafsSmart glyph shaping & line metrics finish BEFORE the swipe
-    if (nextPane && nextPane.firstElementChild) fitMushafLines(nextPane);
-    if (prevPane && prevPane.firstElementChild) fitMushafLines(prevPane);
+    ensureAdjacentPanesRendered(pageNum, force);
   };
 
   if (typeof requestIdleCallback === 'function') {
@@ -592,24 +676,31 @@ function scheduleAdjacentPreRender(pageNum, force) {
   }
 }
 
-// ── Render Mushaf Page (3-Pane Pre-Rendered RTL Architecture) ─────────────
+// ── Render Mushaf Page (3-Pane Pre-Rendered RTL Architecture + Tablet 2-Page Spread) ──
 function renderPage(pageNum, direction, opts) {
   if (!quranData) return;
   closeAyahPopover();
   const options = opts || {};
   const parsed = Number(pageNum);
   pageNum = Number.isFinite(parsed) ? Math.max(1, Math.min(604, parsed)) : currentPage;
-  currentPage = pageNum;
-  localStorage.setItem('quranPage', String(pageNum));
+  const spreadMode = isMushafSpreadMode();
+  _lastSpreadMode = spreadMode;
+  const spread = spreadMode ? getSpreadPages(pageNum) : null;
+  const canonicalPage = spread ? spread.rightPage : pageNum;
+  currentPage = canonicalPage;
+  localStorage.setItem('quranPage', String(canonicalPage));
+
+  const tabEl = document.getElementById('tab-quran');
+  if (tabEl) tabEl.classList.toggle('is-spread-mode', spreadMode);
 
   const pageNumEl = document.getElementById('pageNum');
   const btnPrev   = document.getElementById('btnPrev');
   const btnNext   = document.getElementById('btnNext');
-  if (pageNumEl) pageNumEl.textContent = pageNum;
-  if (btnPrev)   btnPrev.disabled = pageNum <= 1;
-  if (btnNext)   btnNext.disabled = pageNum >= 604;
+  if (pageNumEl) pageNumEl.textContent = spread ? `${spread.rightPage}–${spread.leftPage}` : String(canonicalPage);
+  if (btnPrev)   btnPrev.disabled = spread ? spread.rightPage <= 1 : canonicalPage <= 1;
+  if (btnNext)   btnNext.disabled = spread ? spread.rightPage >= 603 : canonicalPage >= 604;
 
-  const verses    = pagesByNumber.get(pageNum);
+  const verses    = pagesByNumber.get(canonicalPage);
   const viewport  = document.getElementById('mushafViewport');
   const container = document.getElementById('mushafPage');
   const nextPane  = document.getElementById('mushafPaneNext');
@@ -622,33 +713,37 @@ function renderPage(pageNum, direction, opts) {
   container.style.display = '';
 
   if (verses && verses.length) {
-    const juz = verses[0][FIELDS.juzField] || getJuz(pageNum);
+    const juz = verses[0][FIELDS.juzField] || getJuz(canonicalPage);
     const firstSurahNum = verses[0][FIELDS.surahField];
     const surahLabel    = formatSurahDisplay(firstSurahNum, verses[0]);
 
     const ovSurah = document.getElementById('ovSurahName');
     const ovMeta  = document.getElementById('ovPageMeta');
     if (ovSurah) ovSurah.textContent = surahLabel;
-    if (ovMeta)  ovMeta.textContent  = formatPageJuzSubtitle(pageNum, juz);
+    if (ovMeta)  ovMeta.textContent  = formatPageJuzSubtitle(canonicalPage, juz, spread ? spread.leftPage : null);
   }
 
   // Zero-reparse DOM node swap when completing a 3-pane swipe or animated turn
-  if (options.fromTrackSwap === 'next' && nextPane && nextPane.firstElementChild && nextPane.dataset.renderedPage === String(pageNum)) {
+  const expectedSwapSpread = spreadMode ? '1' : '0';
+  if (options.fromTrackSwap === 'next' && nextPane && nextPane.firstElementChild && nextPane.dataset.renderedPage === String(canonicalPage) && nextPane.dataset.spreadMode === expectedSwapSpread) {
     const incomingNode = nextPane.firstElementChild;
     const incomingKey  = nextPane.dataset.renderedKey || '';
     const outgoingNode = container.firstElementChild;
     const outgoingPage = container.dataset.renderedPage || '';
     const outgoingKey  = container.dataset.renderedKey  || '';
+    const outgoingSpread = container.dataset.spreadMode || '0';
 
     container.replaceChildren(incomingNode);
-    container.dataset.renderedPage = String(pageNum);
+    container.dataset.renderedPage = String(canonicalPage);
     container.dataset.renderedKey  = incomingKey;
+    container.dataset.spreadMode   = expectedSwapSpread;
 
     if (prevPane) {
       if (outgoingNode) {
         prevPane.replaceChildren(outgoingNode);
         prevPane.dataset.renderedPage = outgoingPage;
         prevPane.dataset.renderedKey  = outgoingKey;
+        prevPane.dataset.spreadMode   = outgoingSpread;
       } else {
         prevPane.innerHTML = '';
         prevPane.dataset.renderedPage = '';
@@ -658,22 +753,25 @@ function renderPage(pageNum, direction, opts) {
     nextPane.dataset.renderedPage = '';
     nextPane.dataset.renderedKey  = '';
     _resetTrackToCenter();
-  } else if (options.fromTrackSwap === 'prev' && prevPane && prevPane.firstElementChild && prevPane.dataset.renderedPage === String(pageNum)) {
+  } else if (options.fromTrackSwap === 'prev' && prevPane && prevPane.firstElementChild && prevPane.dataset.renderedPage === String(canonicalPage) && prevPane.dataset.spreadMode === expectedSwapSpread) {
     const incomingNode = prevPane.firstElementChild;
     const incomingKey  = prevPane.dataset.renderedKey || '';
     const outgoingNode = container.firstElementChild;
     const outgoingPage = container.dataset.renderedPage || '';
     const outgoingKey  = container.dataset.renderedKey  || '';
+    const outgoingSpread = container.dataset.spreadMode || '0';
 
     container.replaceChildren(incomingNode);
-    container.dataset.renderedPage = String(pageNum);
+    container.dataset.renderedPage = String(canonicalPage);
     container.dataset.renderedKey  = incomingKey;
+    container.dataset.spreadMode   = expectedSwapSpread;
 
     if (nextPane) {
       if (outgoingNode) {
         nextPane.replaceChildren(outgoingNode);
         nextPane.dataset.renderedPage = outgoingPage;
         nextPane.dataset.renderedKey  = outgoingKey;
+        nextPane.dataset.spreadMode   = outgoingSpread;
       } else {
         nextPane.innerHTML = '';
         nextPane.dataset.renderedPage = '';
@@ -685,28 +783,27 @@ function renderPage(pageNum, direction, opts) {
     _resetTrackToCenter();
   } else {
     _resetTrackToCenter();
-    _renderPane(container, pageNum, Boolean(options.force));
+    _renderPane(container, canonicalPage, Boolean(options.force));
 
     if (direction === 'fade') {
-      const pageEl = container.querySelector('.mushaf-page');
-      if (pageEl) {
-        pageEl.classList.add('page-turn-fade');
-        const clearTurn = () => pageEl.classList.remove('page-turn-fade');
-        pageEl.addEventListener('animationend', clearTurn, { once: true });
+      const animTarget = container.querySelector('.mushaf-spread') || container.querySelector('.mushaf-page');
+      if (animTarget) {
+        animTarget.classList.add('page-turn-fade');
+        const clearTurn = () => animTarget.classList.remove('page-turn-fade');
+        animTarget.addEventListener('animationend', clearTurn, { once: true });
         setTimeout(clearTurn, 220);
       }
     }
   }
 
-  saveLastRead(pageNum);
+  saveLastRead(canonicalPage);
   updateBookmarkBtn();
   syncAudioUI();
 
   // Reset scroll position to top on page turn
   const scrollEl = document.getElementById('mushafScroll');
   if (scrollEl) scrollEl.scrollTop = 0;
-  const activeLines = container.querySelector('.mushaf-lines');
-  if (activeLines) activeLines.scrollTop = 0;
+  container.querySelectorAll('.mushaf-lines').forEach(el => { el.scrollTop = 0; });
   if (window.pageYOffset > 0) {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -714,7 +811,7 @@ function renderPage(pageNum, direction, opts) {
   requestAnimationFrame(() => {
     fitMushafLines(container);
     updateScrollFadeState();
-    scheduleAdjacentPreRender(pageNum, Boolean(options.force));
+    scheduleAdjacentPreRender(canonicalPage, Boolean(options.force));
   });
 
   // Re-run once HafsSmart / KFGQPC Hafs font is guaranteed loaded so metrics use exact Hafs glyphs
@@ -787,91 +884,104 @@ function fitMushafLines(targetContainer) {
   if (!container) return;
   if (document.body.dataset.activeTab && document.body.dataset.activeTab !== 'quran') return;
 
-  const pageEl = container.querySelector('.mushaf-page');
-  const linesWrap = container.querySelector('.mushaf-lines');
-  if (!linesWrap) return;
-
-  const measuredW = container.clientWidth || 0;
-  if (measuredW < 40) return;
-
-  // 1. Standardize every page onto an identical 15-slot vertical grid (slotHeight = availableBodyHeight / 15)
-  const availH = linesWrap.clientHeight || 0;
-  if (availH > 120) {
-    const slotHeight = Math.max(24, Math.floor((availH / 15) * 100) / 100);
-    linesWrap.style.setProperty('--mushaf-slot-h', slotHeight.toFixed(2) + 'px');
-  }
+  const pageEls = container.querySelectorAll('.mushaf-page');
+  if (!pageEls || !pageEls.length) return;
 
   // Only allow vertical scroll inside .mushaf-lines when the user explicitly zoomed in (A+)
   const fontStepNum = parseInt(localStorage.getItem(FONT_STEP_KEY) || '0', 10) || 0;
-  const pageNumAttr = pageEl ? pageEl.dataset.page : '';
-  const widthBucket  = Math.round(measuredW / 4) * 4;
-  const heightBucket = Math.round(availH / 8) * 8;
-  const cacheKey = (pageNumAttr && widthBucket > 40) ? `${pageNumAttr}|${fontStepNum}|${widthBucket}|${heightBucket}` : '';
 
-  const blocks = container.querySelectorAll('.mushaf-line');
-  const cachedEntries = cacheKey ? fitMetricsCache.get(cacheKey) : null;
-  if (cachedEntries && cachedEntries.length === blocks.length) {
-    blocks.forEach((el, idx) => {
-      // Strictly enforce ONE identical uniform font size & 1-slot line-height across all blocks and all pages
+  pageEls.forEach(pageEl => {
+    const linesWrap = pageEl.querySelector('.mushaf-lines');
+    if (!linesWrap) return;
+
+    const measuredW = pageEl.clientWidth || container.clientWidth || 0;
+    if (measuredW < 40) return;
+
+    // 1. Standardize every page onto an identical 15-slot vertical grid (slotHeight = availableBodyHeight / 15)
+    const availH = linesWrap.clientHeight || 0;
+    if (availH > 120) {
+      const slotHeight = Math.max(24, Math.floor((availH / 15) * 100) / 100);
+      linesWrap.style.setProperty('--mushaf-slot-h', slotHeight.toFixed(2) + 'px');
+    }
+
+    const pageNumAttr = pageEl.dataset.page || '';
+    const widthBucket  = Math.round(measuredW / 4) * 4;
+    const heightBucket = Math.round(availH / 8) * 8;
+    const cacheKey = (pageNumAttr && widthBucket > 40) ? `${pageNumAttr}|${fontStepNum}|${widthBucket}|${heightBucket}` : '';
+
+    const blocks = pageEl.querySelectorAll('.mushaf-line');
+    const cachedEntries = cacheKey ? fitMetricsCache.get(cacheKey) : null;
+    if (cachedEntries && cachedEntries.length === blocks.length) {
+      blocks.forEach((el, idx) => {
+        // Strictly enforce ONE identical uniform font size & 1-slot line-height across all blocks and all pages
+        el.style.fontSize = '';
+        el.style.wordSpacing = '';
+        el.style.lineHeight = '';
+        if (!el.classList.contains('center')) {
+          el.classList.toggle('full-justify', Boolean(cachedEntries[idx] && cachedEntries[idx].fullJustify));
+        }
+      });
+      linesWrap.classList.toggle('allow-scroll', fontStepNum > 0 || linesWrap.scrollHeight > linesWrap.clientHeight + 6);
+      return;
+    }
+
+    // 2. Enforce strictly uniform font size (never rescale per block/Surah/page) and set clean last-line justification only
+    const computedEntries = [];
+    blocks.forEach(el => {
       el.style.fontSize = '';
       el.style.wordSpacing = '';
       el.style.lineHeight = '';
-      if (!el.classList.contains('center')) {
-        el.classList.toggle('full-justify', Boolean(cachedEntries[idx] && cachedEntries[idx].fullJustify));
+
+      const isCenter = el.classList.contains('center');
+      if (isCenter) {
+        computedEntries.push({ fullJustify: false });
+        return;
       }
+
+      const isSurahEnd = el.dataset.surahEnd === '1';
+      const initial = _measureBlockLines(el);
+      if (!initial) {
+        computedEntries.push({ fullJustify: !isSurahEnd });
+        return;
+      }
+
+      const fullJ = isSurahEnd
+        ? (initial.lineCount >= 2 && initial.lastLineFill >= 0.84)
+        : (initial.lineCount >= 2 && initial.lastLineFill >= 0.70);
+      el.classList.toggle('full-justify', fullJ);
+      computedEntries.push({ fullJustify: fullJ });
     });
+
     linesWrap.classList.toggle('allow-scroll', fontStepNum > 0 || linesWrap.scrollHeight > linesWrap.clientHeight + 6);
-    return;
-  }
 
-  // 2. Enforce strictly uniform font size (never rescale per block/Surah/page) and set clean last-line justification only
-  const computedEntries = [];
-  blocks.forEach(el => {
-    el.style.fontSize = '';
-    el.style.wordSpacing = '';
-    el.style.lineHeight = '';
-
-    const isCenter = el.classList.contains('center');
-    if (isCenter) {
-      computedEntries.push({ fullJustify: false });
-      return;
+    if (cacheKey && computedEntries.length === blocks.length) {
+      if (fitMetricsCache.size > 160) {
+        const oldest = fitMetricsCache.keys().next().value;
+        if (oldest !== undefined) fitMetricsCache.delete(oldest);
+      }
+      fitMetricsCache.set(cacheKey, computedEntries);
     }
-
-    const isSurahEnd = el.dataset.surahEnd === '1';
-    const initial = _measureBlockLines(el);
-    if (!initial) {
-      computedEntries.push({ fullJustify: !isSurahEnd });
-      return;
-    }
-
-    const fullJ = isSurahEnd
-      ? (initial.lineCount >= 2 && initial.lastLineFill >= 0.84)
-      : (initial.lineCount >= 2 && initial.lastLineFill >= 0.70);
-    el.classList.toggle('full-justify', fullJ);
-    computedEntries.push({ fullJustify: fullJ });
   });
-
-  linesWrap.classList.toggle('allow-scroll', fontStepNum > 0 || linesWrap.scrollHeight > linesWrap.clientHeight + 6);
-
-  if (cacheKey && computedEntries.length === blocks.length) {
-    if (fitMetricsCache.size > 120) {
-      const oldest = fitMetricsCache.keys().next().value;
-      if (oldest !== undefined) fitMetricsCache.delete(oldest);
-    }
-    fitMetricsCache.set(cacheKey, computedEntries);
-  }
 }
 
 let _mushafResizeTimer = null;
-window.addEventListener('resize', () => {
+function _handleMushafViewportChange() {
   clearTimeout(_mushafResizeTimer);
   _mushafResizeTimer = setTimeout(() => {
     fitMetricsCache.clear();
+    const nowSpread = isMushafSpreadMode();
+    if (quranData && nowSpread !== _lastSpreadMode) {
+      _lastSpreadMode = nowSpread;
+      renderPage(currentPage, 'fade', { force: true });
+      return;
+    }
     fitMushafLines(document.getElementById('mushafPage'));
     scheduleAdjacentPreRender(currentPage, false);
     updateScrollFadeState();
   }, 120);
-}, { passive: true });
+}
+window.addEventListener('resize', _handleMushafViewportChange, { passive: true });
+window.addEventListener('orientationchange', _handleMushafViewportChange, { passive: true });
 
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => {
@@ -914,11 +1024,18 @@ function updateScrollFadeState() {
   fadeEl.classList.toggle('visible', moreBelow);
 }
 
-// ── GPU 3-Pane Animated Turn & Page Navigation ────────────────────────────
+// ── GPU 3-Pane Animated Turn & Page Navigation (1-Page Portrait / 2-Page RTL Spread) ──
 function animateTrackTurn(dir) {
   if (!quranData) return;
   closeAyahPopover();
-  const targetPage = dir === 'next' ? currentPage + 1 : currentPage - 1;
+  const spreadMode = isMushafSpreadMode();
+  let targetPage;
+  if (spreadMode) {
+    const { rightPage } = getSpreadPages(currentPage);
+    targetPage = dir === 'next' ? rightPage + 2 : rightPage - 2;
+  } else {
+    targetPage = dir === 'next' ? currentPage + 1 : currentPage - 1;
+  }
   if (targetPage < 1 || targetPage > 604) {
     snapTrackBackToCenter();
     return;
@@ -932,10 +1049,11 @@ function animateTrackTurn(dir) {
     return;
   }
 
-  if (dir === 'next' && nextPane && nextPane.dataset.renderedPage !== String(targetPage)) {
+  const expectedSpread = spreadMode ? '1' : '0';
+  if (dir === 'next' && nextPane && (nextPane.dataset.renderedPage !== String(targetPage) || nextPane.dataset.spreadMode !== expectedSpread)) {
     _renderPane(nextPane, targetPage, false);
     if (nextPane.firstElementChild) fitMushafLines(nextPane);
-  } else if (dir === 'prev' && prevPane && prevPane.dataset.renderedPage !== String(targetPage)) {
+  } else if (dir === 'prev' && prevPane && (prevPane.dataset.renderedPage !== String(targetPage) || prevPane.dataset.spreadMode !== expectedSpread)) {
     _renderPane(prevPane, targetPage, false);
     if (prevPane.firstElementChild) fitMushafLines(prevPane);
   }
@@ -948,6 +1066,8 @@ function animateTrackTurn(dir) {
 
   track.style.transition = '';
   track.classList.add('is-moving', 'snapping');
+  // Flush starting transform + transition state so button/keyboard page turns always animate cleanly
+  void track.offsetWidth;
   requestAnimationFrame(() => {
     track.style.transform = targetTransform;
   });
@@ -982,12 +1102,50 @@ function snapTrackBackToCenter() {
   }, 260);
 }
 
+function goNextPage() {
+  if (!quranData || _trackAnimating) return;
+  if (audioPlaying || audioPaused) stopQuranAudio();
+  if (isMushafSpreadMode()) {
+    const { rightPage } = getSpreadPages(currentPage);
+    if (rightPage + 2 <= 604) animateTrackTurn('next');
+    return;
+  }
+  if (currentPage < 604) animateTrackTurn('next');
+}
+
+function goPrevPage() {
+  if (!quranData || _trackAnimating) return;
+  if (audioPlaying || audioPaused) stopQuranAudio();
+  if (isMushafSpreadMode()) {
+    const { rightPage } = getSpreadPages(currentPage);
+    if (rightPage - 2 >= 1) animateTrackTurn('prev');
+    return;
+  }
+  if (currentPage > 1) animateTrackTurn('prev');
+}
+
 function goPage(n, direction) {
   const target = Number(n);
   if (!Number.isFinite(target) || target < 1 || target > 604) return;
   if (_trackAnimating) return;
+  const spreadMode = isMushafSpreadMode();
   const dir = direction || (target > currentPage ? 'next' : target < currentPage ? 'prev' : null);
   if (audioPlaying || audioPaused) stopQuranAudio();
+
+  if (spreadMode) {
+    const { rightPage } = getSpreadPages(currentPage);
+    if (direction === 'next' && (target === currentPage + 1 || target === rightPage + 2)) {
+      if (rightPage + 2 <= 604) animateTrackTurn('next');
+      return;
+    }
+    if (direction === 'prev' && (target === currentPage - 1 || target === rightPage - 2)) {
+      if (rightPage - 2 >= 1) animateTrackTurn('prev');
+      return;
+    }
+    renderPage(target, dir);
+    return;
+  }
+
   if (target === currentPage + 1 && dir === 'next') {
     animateTrackTurn('next');
     return;
@@ -1601,8 +1759,10 @@ function doGoto() {
   }
 }
 
-// ── Audio Player & Offline Recitations Cache (EveryAyah) ──────────────────
+// ── Audio Player & Offline Full-Surah Recitations Cache (Strictly Continuous) ──
 const AUDIO_CACHE_NAME = 'tahfidh-quran-audio-v1';
+const FULL_DOWNLOAD_CONCURRENCY = 3;
+const RECITER_MANIFEST_LS_PREFIX = 'quran_reciter_manifest_v1_';
 const preloadAudio = typeof Audio === 'function' ? new Audio() : null;
 if (preloadAudio) preloadAudio.preload = 'auto';
 let activeAudioObjectUrl = null;
@@ -1619,6 +1779,8 @@ let audioDownloadCtrl = {
   active: false,
   cancelled: false,
   abortController: null,
+  reciterId: '',
+  mode: '', // 'full' | 'surah'
   done: 0,
   total: 0
 };
@@ -1667,55 +1829,6 @@ function getPageForAyah(surahNum, ayahNum) {
   return meta ? Number(meta[2]) : 1;
 }
 
-function getNextRecitationStep(curItem) {
-  if (!curItem) return null;
-  const s = Number(curItem.surah);
-  const a = Number(curItem.ayah);
-  if (!s || !a) return null;
-
-  // After interstitial Basmalah pre-roll, immediately recite Ayah 1 of Surah S
-  if (curItem.isBasmalah) {
-    return { surah: s, ayah: 1, audioSurah: s, audioAyah: 1, isBasmalah: false };
-  }
-
-  const maxAyah = getSurahAyahCount(s);
-  if (maxAyah > 0 && a < maxAyah) {
-    return { surah: s, ayah: a + 1, audioSurah: s, audioAyah: a + 1, isBasmalah: false };
-  }
-
-  // End of Surah 1..113 -> advance to Surah S+1 Ayah 1 (with Basmalah whenever S+1 !== 9)
-  if (s < 114) {
-    const nextSurah = s + 1;
-    if (shouldPrependBasmalah(nextSurah, 1)) {
-      return { surah: nextSurah, ayah: 1, audioSurah: 1, audioAyah: 1, isBasmalah: true };
-    }
-    return { surah: nextSurah, ayah: 1, audioSurah: nextSurah, audioAyah: 1, isBasmalah: false };
-  }
-
-  // End of Mushaf (114:6 Surah An-Nas) -> wrap seamlessly back to Al-Fatihah 1:1
-  return { surah: 1, ayah: 1, audioSurah: 1, audioAyah: 1, isBasmalah: false };
-}
-
-function getPrevRecitationStep(curItem) {
-  if (!curItem) return null;
-  const s = Number(curItem.surah);
-  const a = Number(curItem.ayah);
-  if (!s || !a) return null;
-
-  if (a > 1) {
-    return { surah: s, ayah: a - 1, audioSurah: s, audioAyah: a - 1, isBasmalah: false };
-  }
-  const prevSurah = s > 1 ? s - 1 : 114;
-  const prevMax = getSurahAyahCount(prevSurah) || 1;
-  return { surah: prevSurah, ayah: prevMax, audioSurah: prevSurah, audioAyah: prevMax, isBasmalah: false };
-}
-
-function getAyahAudioUrl(reciter, surah, ayah) {
-  const sStr = String(surah).padStart(3, '0');
-  const aStr = String(ayah).padStart(3, '0');
-  return `https://everyayah.com/data/${reciter}/${sStr}${aStr}.mp3`;
-}
-
 function shouldPrependBasmalah(surah, ayah) {
   const s = Number(surah);
   const a = Number(ayah);
@@ -1723,52 +1836,15 @@ function shouldPrependBasmalah(surah, ayah) {
 }
 
 function getBasmalahAudioUrl(reciter) {
-  return getAyahAudioUrl(reciter || currentReciter, 1, 1);
+  const rId = reciter || currentReciter;
+  const info = RECITERS[rId];
+  const dir = (info && info.basmalahDir) ? info.basmalahDir : rId;
+  return `https://everyayah.com/data/${dir}/001001.mp3`;
 }
 
-function buildAudioQueueForVerses(verses) {
-  const queue = [];
-  if (!Array.isArray(verses)) return queue;
-  for (let i = 0; i < verses.length; i++) {
-    const v = verses[i];
-    if (!v) continue;
-    const s = Number(v.surah != null ? v.surah : (FIELDS ? v[FIELDS.surahField] : v.sura_no));
-    const a = Number(v.ayah != null ? v.ayah : (FIELDS ? v[FIELDS.ayahField] : v.aya_no));
-    if (!s || !a) continue;
-    if (shouldPrependBasmalah(s, a)) {
-      queue.push({
-        surah: s,
-        ayah: 1,
-        audioSurah: 1,
-        audioAyah: 1,
-        isBasmalah: true
-      });
-    }
-    queue.push({
-      surah: s,
-      ayah: a,
-      audioSurah: s,
-      audioAyah: a,
-      isBasmalah: false
-    });
-  }
-  return queue;
-}
-
-function findAudioStartIndex(queue, targetSurah, targetAyah) {
-  if (!Array.isArray(queue) || !queue.length) return -1;
-  const s = Number(targetSurah);
-  const a = Number(targetAyah);
-  if (shouldPrependBasmalah(s, a)) {
-    const basmalahIdx = queue.findIndex(item => Number(item.surah) === s && Number(item.ayah) === 1 && item.isBasmalah);
-    if (basmalahIdx >= 0) return basmalahIdx;
-  }
-  return queue.findIndex(item => Number(item.surah) === s && Number(item.ayah) === a && !item.isBasmalah);
-}
-
-async function prefetchReciterBasmalah(reciterId) {
+async function prefetchReciterBasmalah(reciterId, signal) {
   const rId = reciterId || currentReciter;
-  if (!rId || typeof caches === 'undefined' || typeof fetch !== 'function') return false;
+  if (!rId || !RECITERS[rId] || typeof caches === 'undefined' || typeof fetch !== 'function') return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   const url = getBasmalahAudioUrl(rId);
   try {
@@ -1777,9 +1853,10 @@ async function prefetchReciterBasmalah(reciterId) {
     if (existing) return true;
     let res = null;
     try {
-      res = await fetch(url, { mode: 'cors' });
+      res = await fetch(url, { mode: 'cors', signal });
     } catch (_) {
-      res = await fetch(url, { mode: 'no-cors' });
+      if (signal && signal.aborted) return false;
+      res = await fetch(url, { mode: 'no-cors', signal });
     }
     if (res && (res.ok || res.type === 'opaque')) {
       await cache.put(url, res.clone());
@@ -1811,19 +1888,29 @@ function updateReciterSelectLabels() {
   const sel = document.getElementById('quranReciterSelect');
   if (!sel) return;
   const en = _isEn();
-  Array.from(sel.options).forEach(opt => {
-    const info = RECITERS[opt.value];
-    if (info) opt.textContent = en ? info.en : info.ar;
-  });
+  const reciterIds = Object.keys(RECITERS);
+  if (sel.options && sel.options.length !== reciterIds.length && typeof document.createElement === 'function') {
+    sel.innerHTML = '';
+    reciterIds.forEach(id => {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = en ? RECITERS[id].en : RECITERS[id].ar;
+      sel.appendChild(opt);
+    });
+  } else if (sel.options) {
+    Array.from(sel.options).forEach(opt => {
+      const info = RECITERS[opt.value];
+      if (info) opt.textContent = en ? info.en : info.ar;
+    });
+  }
   sel.value = currentReciter;
 }
 
-// ── Full-Surah Continuous Streaming + Ayah Timestamp Sync (Quran.com API v4) ──
+// ── Strictly Continuous Full-Surah Streaming + Ayah Timestamp Sync (Quran.com API v4) ──
 const QURAN_COM_API_BASE = 'https://api.quran.com/api/v4/chapter_recitations';
 const CHAPTER_TS_LS_PREFIX = 'quran_ch_ts_v1_';
 const BUILTIN_BASMALAH_MIN_MS = 1500;
 const chapterMetaCache = new Map();
-let audioMode = 'chapter'; // 'chapter' (full-Surah stream) | 'ayah' (EveryAyah fallback)
 let audioSyncRafId = null;
 let chapterAudioState = {
   surah: 0,
@@ -1948,7 +2035,7 @@ function getChapterStartOffsetSec(timestamps, surahNum, ayahNum) {
   return Math.max(0, found.timestamp_from / 1000);
 }
 
-function getSurahOpeningPlan(surahNum, startAyahNum, timestamps, hasChapterStream) {
+function getSurahOpeningPlan(surahNum, startAyahNum, timestamps) {
   const s = Number(surahNum) || 1;
   const a = Math.max(1, Number(startAyahNum) || 1);
   const ts = Array.isArray(timestamps) ? timestamps : [];
@@ -1986,7 +2073,7 @@ function getSurahOpeningPlan(surahNum, startAyahNum, timestamps, hasChapterStrea
   }
 
   // Case A: Full-Surah MP3 already contains built-in opening Basmalah (>= 1500ms before Ayah 1)
-  if (hasChapterStream && firstFromMs >= BUILTIN_BASMALAH_MIN_MS) {
+  if (firstFromMs >= BUILTIN_BASMALAH_MIN_MS) {
     return {
       mode: 'builtin-basmalah',
       playBasmalahPreroll: false,
@@ -1995,7 +2082,7 @@ function getSurahOpeningPlan(surahNum, startAyahNum, timestamps, hasChapterStrea
     };
   }
 
-  // Case B: Full-Surah MP3 omits Basmalah (< 1500ms) or ayah-by-ayah fallback ->
+  // Case B: Full-Surah MP3 omits Basmalah (< 1500ms) ->
   // Play active Qari's own Basmalah pre-roll first while staying on Surah S's page
   return {
     mode: 'preroll-basmalah',
@@ -2003,6 +2090,31 @@ function getSurahOpeningPlan(surahNum, startAyahNum, timestamps, hasChapterStrea
     hasBuiltInBasmalah: false,
     surahStartSec: firstFromMs / 1000
   };
+}
+
+function _readReciterManifest(quranComId) {
+  try {
+    const raw = localStorage.getItem(`${RECITER_MANIFEST_LS_PREFIX}${Number(quranComId)}`);
+    if (!raw) return { surahs: {} };
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && parsed.surahs && typeof parsed.surahs === 'object') {
+      return parsed;
+    }
+  } catch (_) {}
+  return { surahs: {} };
+}
+
+function _writeReciterManifest(quranComId, manifest) {
+  try {
+    localStorage.setItem(`${RECITER_MANIFEST_LS_PREFIX}${Number(quranComId)}`, JSON.stringify(manifest || { surahs: {} }));
+  } catch (_) {}
+}
+
+function _recordSurahInManifest(quranComId, surahNum, audioUrl) {
+  if (!quranComId || !surahNum || !audioUrl) return;
+  const manifest = _readReciterManifest(quranComId);
+  manifest.surahs[String(Number(surahNum))] = String(audioUrl);
+  _writeReciterManifest(quranComId, manifest);
 }
 
 function _readChapterMetaFromLocalStorage(quranComId, surahNum) {
@@ -2109,18 +2221,6 @@ async function fetchChapterRecitation(reciterId, surahNum, opts) {
   }
 }
 
-async function hasCachedAyahAudioForSurah(reciterId, surahNum) {
-  if (typeof caches === 'undefined') return false;
-  try {
-    const cache = await caches.open(AUDIO_CACHE_NAME);
-    const firstUrl = getAyahAudioUrl(reciterId, surahNum, 1);
-    const match = await cache.match(firstUrl);
-    return Boolean(match);
-  } catch (_) {
-    return false;
-  }
-}
-
 function stopChapterSyncLoop() {
   if (audioSyncRafId !== null) {
     if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(audioSyncRafId);
@@ -2133,7 +2233,7 @@ function startChapterSyncLoop() {
   if (typeof requestAnimationFrame !== 'function') return;
   const tick = () => {
     audioSyncRafId = null;
-    if (!audioPlaying || audioMode !== 'chapter') return;
+    if (!audioPlaying || chapterAudioState.playingBasmalahPreroll) return;
     syncChapterTimestampTick();
     if (document.visibilityState === 'visible') {
       audioSyncRafId = requestAnimationFrame(tick);
@@ -2176,7 +2276,7 @@ async function preloadNextChapter(reciterId, nextSurahNum) {
 }
 
 function syncChapterTimestampTick() {
-  if (!audioPlaying || audioMode !== 'chapter' || !chapterAudioState.timestamps.length) return;
+  if (!audioPlaying || chapterAudioState.playingBasmalahPreroll || !chapterAudioState.timestamps.length) return;
   const currentMs = Math.max(0, (Number(quranAudio.currentTime) || 0) * 1000);
   const resolved = resolveTimestampToAyah(chapterAudioState.timestamps, currentMs, chapterAudioState.surah);
   if (resolved) {
@@ -2189,7 +2289,7 @@ function syncChapterTimestampTick() {
       chapterAudioState.activeIsBasmalah = Boolean(resolved.isBasmalah);
 
       const targetPage = getPageForAyah(resolved.surah, resolved.ayah);
-      if (targetPage >= 1 && targetPage <= 604 && targetPage !== currentPage && pagesByNumber && pagesByNumber.has(targetPage)) {
+      if (targetPage >= 1 && targetPage <= 604 && !isPageVisibleOnScreen(targetPage) && pagesByNumber && pagesByNumber.has(targetPage)) {
         renderPage(targetPage, targetPage > currentPage ? 'next' : 'prev');
       }
 
@@ -2248,23 +2348,19 @@ async function startChapterPlayback(surahNum, startAyahNum, opts) {
   audioPaused = false;
   audioPlaying = true;
 
-  // Flip Mushaf to the target Surah/Ayah page immediately
+  // Flip Mushaf to the target Surah/Ayah page immediately if not already visible on screen
   const targetPage = getPageForAyah(s, a);
-  if (targetPage >= 1 && targetPage <= 604 && targetPage !== currentPage && pagesByNumber && pagesByNumber.has(targetPage)) {
-    renderPage(targetPage, targetPage === 1 && currentPage === 604 ? 'fade' : (targetPage > currentPage ? 'next' : 'prev'));
+  if (targetPage >= 1 && targetPage <= 604 && !isPageVisibleOnScreen(targetPage) && pagesByNumber && pagesByNumber.has(targetPage)) {
+    renderPage(targetPage, targetPage === 1 && currentPage >= 603 ? 'fade' : (targetPage > currentPage ? 'next' : 'prev'));
   }
 
-  // If offline and full-Surah MP3 isn't cached, fall back to cached ayah-by-ayah clips if available
-  const quranComId = getQuranComReciterId(currentReciter);
-  if (!quranComId) {
-    return startAyahByAyahPlayback(s, a);
-  }
-
+  // Strictly continuous full-Surah playback only (never falls back to ayah-by-ayah playback)
   const chapterMeta = await fetchChapterRecitation(currentReciter, s);
   if (mySeq !== audioPlaySeq || !audioPlaying) return;
 
   if (!chapterMeta || !chapterMeta.audio_url || !chapterMeta.timestamps.length) {
-    return startAyahByAyahPlayback(s, a);
+    handleAudioPlaybackFailure();
+    return;
   }
 
   // Resolve full-Surah MP3 from offline cache first (reusing preloaded Blob URL when ready)
@@ -2298,19 +2394,12 @@ async function startChapterPlayback(surahNum, startAyahNum, opts) {
 
   if (mySeq !== audioPlaySeq || !audioPlaying) return;
 
-  // If offline and full-Surah MP3 is missing, automatically fall back to ayah-by-ayah if cached
   if (!foundInCache && typeof navigator !== 'undefined' && navigator.onLine === false) {
-    const hasAyahCache = await hasCachedAyahAudioForSurah(currentReciter, s);
-    if (mySeq !== audioPlaySeq || !audioPlaying) return;
-    if (hasAyahCache) {
-      return startAyahByAyahPlayback(s, a);
-    }
     handleAudioPlaybackFailure();
     return;
   }
 
-  audioMode = 'chapter';
-  const openingPlan = getSurahOpeningPlan(s, a, chapterMeta.timestamps, true);
+  const openingPlan = getSurahOpeningPlan(s, a, chapterMeta.timestamps);
 
   // Case B: Full-Surah MP3 omits opening Basmalah -> play active Qari's Basmalah clip first on Surah S's page
   if (openingPlan.playBasmalahPreroll && !(opts && opts.skipBasmalahPreroll)) {
@@ -2357,7 +2446,7 @@ async function startChapterPlayback(surahNum, startAyahNum, opts) {
       syncMediaSession({ surah: s, ayah: 1, isBasmalah: true });
       requestQuranWakeLock();
 
-      // Buffer Surah S's full MP3 in preloadAudio right now so Ayah 1 starts with zero gap after Basmalah
+      // Buffer Surah S's full MP3 in preloadAudio right now so Ayah 1 starts seamlessly after Basmalah
       preloadNextChapter(currentReciter, s);
       if (!basmalahCached) {
         prefetchReciterBasmalah(currentReciter);
@@ -2425,31 +2514,15 @@ async function startChapterPlayback(surahNum, startAyahNum, opts) {
   }
 }
 
-function startAyahByAyahPlayback(surahNum, ayahNum) {
-  audioMode = 'ayah';
-  stopChapterSyncLoop();
-  const targetPage = getPageForAyah(surahNum, ayahNum);
-  if (targetPage >= 1 && targetPage <= 604 && targetPage !== currentPage && pagesByNumber && pagesByNumber.has(targetPage)) {
-    renderPage(targetPage, targetPage > currentPage ? 'next' : 'prev');
-  }
-  buildPageAudioQueue();
-  if (!audioQueue.length) return;
-  let startIdx = findAudioStartIndex(audioQueue, surahNum, ayahNum);
-  if (startIdx < 0) startIdx = 0;
-  audioPaused = false;
-  audioPlaying = true;
-  playQueueIndex(startIdx);
-}
-
 function _getActiveRecitationItem() {
-  if (audioMode === 'chapter' && chapterAudioState.surah > 0) {
+  if (chapterAudioState.surah > 0) {
     return {
       surah: chapterAudioState.surah,
       ayah: chapterAudioState.activeAyah || 1,
       isBasmalah: Boolean(chapterAudioState.activeIsBasmalah)
     };
   }
-  return audioQueue[audioQueueIdx] || null;
+  return null;
 }
 
 function syncAudioUI() {
@@ -2508,48 +2581,6 @@ function highlightPlayingAyah(surah, ayah, isBasmalah) {
   if (el) el.classList.add('playing');
 }
 
-async function preloadNextAudioTrack(curItem) {
-  if (!curItem || !preloadAudio) return;
-  const nextItem = getNextRecitationStep(curItem);
-  if (!nextItem) return;
-
-  const nextAudioS = nextItem.audioSurah != null ? nextItem.audioSurah : nextItem.surah;
-  const nextAudioA = nextItem.audioAyah != null ? nextItem.audioAyah : nextItem.ayah;
-  const nextUrl = getAyahAudioUrl(currentReciter, nextAudioS, nextAudioA);
-
-  // Also ensure active Qari Basmalah is cached when approaching the end of any Surah
-  if (!curItem.isBasmalah && Number(curItem.ayah) >= getSurahAyahCount(curItem.surah)) {
-    prefetchReciterBasmalah(currentReciter);
-  }
-
-  if (nextUrl === preloadedUrl) return;
-  revokePreloadedAudioUrl();
-  preloadedUrl = nextUrl;
-
-  let srcToBuffer = nextUrl;
-  if (typeof caches !== 'undefined') {
-    try {
-      const cache = await caches.open(AUDIO_CACHE_NAME);
-      const cachedRes = await cache.match(nextUrl);
-      if (preloadedUrl !== nextUrl) return;
-      if (cachedRes && cachedRes.type !== 'opaque') {
-        const blob = await cachedRes.blob();
-        if (preloadedUrl !== nextUrl) return;
-        preloadedObjectUrl = URL.createObjectURL(blob);
-        srcToBuffer = preloadedObjectUrl;
-      }
-    } catch (_) {}
-  }
-
-  if (preloadedUrl !== nextUrl) return;
-  if (srcToBuffer === nextUrl && typeof navigator !== 'undefined' && navigator.onLine === false) return;
-
-  try {
-    preloadAudio.src = srcToBuffer;
-    if (typeof preloadAudio.load === 'function') preloadAudio.load();
-  } catch (_) {}
-}
-
 function initMediaSessionHandlers() {
   if (mediaSessionHandlersBound) return;
   if (typeof navigator === 'undefined' || !navigator.mediaSession || typeof navigator.mediaSession.setActionHandler !== 'function') {
@@ -2595,26 +2626,14 @@ function retryOrFailActiveTrack(seq) {
   if (!audioPlaying || seq !== audioPlaySeq) return;
   clearAudioTimers();
   const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
-  if (audioTrackRetryCount < 1 && isOnline) {
+  if (audioTrackRetryCount < 1 && isOnline && chapterAudioState.surah > 0) {
     audioTrackRetryCount++;
     audioRetryTimer = setTimeout(() => {
       audioRetryTimer = null;
-      if (audioPlaying && seq === audioPlaySeq) {
-        if (audioMode === 'chapter' && chapterAudioState.surah > 0) {
-          startChapterPlayback(chapterAudioState.surah, chapterAudioState.activeAyah || 1, { isRetry: true });
-        } else {
-          playQueueIndex(audioQueueIdx, { isRetry: true });
-        }
+      if (audioPlaying && seq === audioPlaySeq && chapterAudioState.surah > 0) {
+        startChapterPlayback(chapterAudioState.surah, chapterAudioState.activeAyah || 1, { isRetry: true });
       }
     }, 350);
-    return;
-  }
-  // If full-Surah stream failed permanently, fall back cleanly to ayah-by-ayah before surfacing error
-  if (audioMode === 'chapter' && chapterAudioState.surah > 0 && isOnline) {
-    const s = chapterAudioState.surah;
-    const a = chapterAudioState.activeAyah || 1;
-    audioTrackRetryCount = 0;
-    startAyahByAyahPlayback(s, a);
     return;
   }
   handleAudioPlaybackFailure();
@@ -2623,201 +2642,73 @@ function retryOrFailActiveTrack(seq) {
 function advanceToNextAudioTrack() {
   if (!quranData) return;
   if (!audioPlaying && !audioPaused) return;
+  if (chapterAudioState.surah <= 0) return;
+
   audioPlaying = true;
   audioPaused = false;
-
-  if (audioMode === 'chapter' && chapterAudioState.surah > 0) {
-    const s = chapterAudioState.surah;
-    if (chapterAudioState.playingBasmalahPreroll) {
-      chapterAudioState.playingBasmalahPreroll = false;
-      startChapterPlayback(s, 1, { skipBasmalahPreroll: true });
-      return;
-    }
-    const curAyah = chapterAudioState.activeAyah || 1;
-    const maxAyah = getSurahAyahCount(s);
-    if (curAyah < maxAyah && chapterAudioState.timestamps.length) {
-      const nextAyah = curAyah + 1;
-      const offsetSec = getChapterStartOffsetSec(chapterAudioState.timestamps, s, nextAyah);
-      _seekAudioToSeconds(offsetSec);
-      chapterAudioState.activeAyah = nextAyah;
-      chapterAudioState.activeIsBasmalah = false;
-      const targetPage = getPageForAyah(s, nextAyah);
-      if (targetPage >= 1 && targetPage <= 604 && targetPage !== currentPage && pagesByNumber && pagesByNumber.has(targetPage)) {
-        renderPage(targetPage, targetPage > currentPage ? 'next' : 'prev');
-      }
-      highlightPlayingAyah(s, nextAyah, false);
-      syncAudioUI();
-      syncMediaSession({ surah: s, ayah: nextAyah, isBasmalah: false });
-      quranAudio.play().catch(() => {});
-      startChapterSyncLoop();
-      return;
-    }
-    // End of Surah S -> seamlessly play Surah S+1 (wrapping 114 -> 1) from 0s
-    startChapterPlayback(getNextChapterNumber(s), 1);
+  const s = chapterAudioState.surah;
+  if (chapterAudioState.playingBasmalahPreroll) {
+    chapterAudioState.playingBasmalahPreroll = false;
+    startChapterPlayback(s, 1, { skipBasmalahPreroll: true });
     return;
   }
-
-  if (audioQueueIdx + 1 < audioQueue.length) {
-    playQueueIndex(audioQueueIdx + 1);
+  const curAyah = chapterAudioState.activeAyah || 1;
+  const maxAyah = getSurahAyahCount(s);
+  if (curAyah < maxAyah && chapterAudioState.timestamps.length) {
+    const nextAyah = curAyah + 1;
+    const offsetSec = getChapterStartOffsetSec(chapterAudioState.timestamps, s, nextAyah);
+    _seekAudioToSeconds(offsetSec);
+    chapterAudioState.activeAyah = nextAyah;
+    chapterAudioState.activeIsBasmalah = false;
+    const targetPage = getPageForAyah(s, nextAyah);
+    if (targetPage >= 1 && targetPage <= 604 && !isPageVisibleOnScreen(targetPage) && pagesByNumber && pagesByNumber.has(targetPage)) {
+      renderPage(targetPage, targetPage > currentPage ? 'next' : 'prev');
+    }
+    highlightPlayingAyah(s, nextAyah, false);
+    syncAudioUI();
+    syncMediaSession({ surah: s, ayah: nextAyah, isBasmalah: false });
+    quranAudio.play().catch(() => {});
+    startChapterSyncLoop();
     return;
   }
-  // Seamless continuous page turn — wraps Page 604 (114:6) back to Page 1 (1:1)
-  const nextPage = currentPage < 604 ? currentPage + 1 : 1;
-  renderPage(nextPage, nextPage === 1 ? 'fade' : 'next');
-  buildPageAudioQueue();
-  if (audioQueue.length) {
-    playQueueIndex(0);
-  }
+  // End of Surah S -> seamlessly play Surah S+1 (wrapping 114 -> 1)
+  startChapterPlayback(getNextChapterNumber(s), 1);
 }
 
 function stepToPrevAudioTrack() {
   if (!quranData) return;
   if (!audioPlaying && !audioPaused) return;
+  if (chapterAudioState.surah <= 0) return;
+
   audioPlaying = true;
   audioPaused = false;
-
-  if (audioMode === 'chapter' && chapterAudioState.surah > 0) {
-    const s = chapterAudioState.surah;
-    if (chapterAudioState.playingBasmalahPreroll) {
-      chapterAudioState.playingBasmalahPreroll = false;
-      const prevSurah = getPrevChapterNumber(s);
-      startChapterPlayback(prevSurah, getSurahAyahCount(prevSurah) || 1);
-      return;
-    }
-    const curAyah = chapterAudioState.activeAyah || 1;
-    if (curAyah > 1 && chapterAudioState.timestamps.length) {
-      const prevAyah = curAyah - 1;
-      const offsetSec = getChapterStartOffsetSec(chapterAudioState.timestamps, s, prevAyah);
-      _seekAudioToSeconds(offsetSec);
-      chapterAudioState.activeAyah = prevAyah;
-      chapterAudioState.activeIsBasmalah = false;
-      const targetPage = getPageForAyah(s, prevAyah);
-      if (targetPage >= 1 && targetPage <= 604 && targetPage !== currentPage && pagesByNumber && pagesByNumber.has(targetPage)) {
-        renderPage(targetPage, targetPage > currentPage ? 'next' : 'prev');
-      }
-      highlightPlayingAyah(s, prevAyah, false);
-      syncAudioUI();
-      syncMediaSession({ surah: s, ayah: prevAyah, isBasmalah: false });
-      quranAudio.play().catch(() => {});
-      startChapterSyncLoop();
-      return;
-    }
+  const s = chapterAudioState.surah;
+  if (chapterAudioState.playingBasmalahPreroll) {
+    chapterAudioState.playingBasmalahPreroll = false;
     const prevSurah = getPrevChapterNumber(s);
     startChapterPlayback(prevSurah, getSurahAyahCount(prevSurah) || 1);
     return;
   }
-
-  if (audioQueueIdx > 0) {
-    playQueueIndex(audioQueueIdx - 1);
-    return;
-  }
-  const prevPage = currentPage > 1 ? currentPage - 1 : 604;
-  renderPage(prevPage, prevPage === 604 ? 'fade' : 'prev');
-  buildPageAudioQueue();
-  if (audioQueue.length) {
-    playQueueIndex(audioQueue.length - 1);
-  }
-}
-
-async function playQueueIndex(idx, opts) {
-  const isRetry = Boolean(opts && opts.isRetry);
-  if (!audioPlaying) return;
-
-  if (idx >= audioQueue.length) {
-    advanceToNextAudioTrack();
-    return;
-  }
-  if (idx < 0) {
-    stepToPrevAudioTrack();
-    return;
-  }
-
-  clearAudioTimers();
-  if (!isRetry) audioTrackRetryCount = 0;
-
-  const mySeq = ++audioPlaySeq;
-  audioErrorHandled = false;
-  audioPaused = false;
-  audioQueueIdx = idx;
-  const item = audioQueue[idx];
-
-  // Auto-turn Mushaf if this Ayah belongs to a different page
-  const itemPage = getPageForAyah(item.surah, item.ayah);
-  if (!item.isBasmalah && itemPage >= 1 && itemPage <= 604 && itemPage !== currentPage && pagesByNumber && pagesByNumber.has(itemPage)) {
-    renderPage(itemPage, itemPage > currentPage ? 'next' : 'prev');
-    buildPageAudioQueue();
-    const mappedIdx = findAudioStartIndex(audioQueue, item.surah, item.ayah);
-    if (mappedIdx >= 0) {
-      audioQueueIdx = mappedIdx;
+  const curAyah = chapterAudioState.activeAyah || 1;
+  if (curAyah > 1 && chapterAudioState.timestamps.length) {
+    const prevAyah = curAyah - 1;
+    const offsetSec = getChapterStartOffsetSec(chapterAudioState.timestamps, s, prevAyah);
+    _seekAudioToSeconds(offsetSec);
+    chapterAudioState.activeAyah = prevAyah;
+    chapterAudioState.activeIsBasmalah = false;
+    const targetPage = getPageForAyah(s, prevAyah);
+    if (targetPage >= 1 && targetPage <= 604 && !isPageVisibleOnScreen(targetPage) && pagesByNumber && pagesByNumber.has(targetPage)) {
+      renderPage(targetPage, targetPage > currentPage ? 'next' : 'prev');
     }
-  }
-
-  const audioS = item.audioSurah != null ? item.audioSurah : item.surah;
-  const audioA = item.audioAyah != null ? item.audioAyah : item.ayah;
-  const url = getAyahAudioUrl(currentReciter, audioS, audioA);
-
-  // Stay locked on current Surah page even when playing interstitial 001001.mp3 Basmalah
-  highlightPlayingAyah(item.surah, item.ayah, Boolean(item.isBasmalah));
-  syncAudioUI();
-  syncMediaSession(item);
-  requestQuranWakeLock();
-
-  let srcToPlay = url;
-  let foundInCache = false;
-  if (preloadedUrl === url && preloadedObjectUrl) {
-    // Reuse already-decoded offline Blob URL for gapless transition
-    revokeActiveAudioUrl();
-    activeAudioObjectUrl = preloadedObjectUrl;
-    preloadedObjectUrl = null;
-    preloadedUrl = '';
-    srcToPlay = activeAudioObjectUrl;
-    foundInCache = true;
-  } else if (typeof caches !== 'undefined') {
-    try {
-      const cache = await caches.open(AUDIO_CACHE_NAME);
-      const cachedRes = await cache.match(url);
-      if (mySeq !== audioPlaySeq || !audioPlaying) return;
-      if (cachedRes) {
-        foundInCache = true;
-        if (cachedRes.type !== 'opaque') {
-          const blob = await cachedRes.blob();
-          if (mySeq !== audioPlaySeq || !audioPlaying) return;
-          revokeActiveAudioUrl();
-          activeAudioObjectUrl = URL.createObjectURL(blob);
-          srcToPlay = activeAudioObjectUrl;
-        }
-      }
-    } catch (_) {}
-  }
-
-  if (mySeq !== audioPlaySeq || !audioPlaying) return;
-
-  if (!foundInCache && typeof navigator !== 'undefined' && navigator.onLine === false) {
-    handleAudioPlaybackFailure();
+    highlightPlayingAyah(s, prevAyah, false);
+    syncAudioUI();
+    syncMediaSession({ surah: s, ayah: prevAyah, isBasmalah: false });
+    quranAudio.play().catch(() => {});
+    startChapterSyncLoop();
     return;
   }
-
-  if (srcToPlay === url) {
-    revokeActiveAudioUrl();
-  }
-  quranAudio.src = srcToPlay;
-  quranAudio.playbackRate = currentSpeed;
-
-  // Gaplessly buffer the next Ayah (or Basmalah pre-roll at end of Surah) while this track plays
-  preloadNextAudioTrack(item);
-
-  try {
-    await quranAudio.play();
-  } catch (_) {
-    if (mySeq === audioPlaySeq && audioPlaying) {
-      retryOrFailActiveTrack(mySeq);
-    }
-  }
-}
-
-function buildPageAudioQueue() {
-  const verses = (pagesByNumber && pagesByNumber.get(currentPage)) || (quranData && quranData[currentPage]) || [];
-  audioQueue = buildAudioQueueForVerses(verses);
+  const prevSurah = getPrevChapterNumber(s);
+  startChapterPlayback(prevSurah, getSurahAyahCount(prevSurah) || 1);
 }
 
 function pauseQuranAudio() {
@@ -2846,22 +2737,18 @@ function resumeOrStartQuranAudio() {
     requestQuranWakeLock();
     const mySeq = audioPlaySeq;
     quranAudio.play().then(() => {
-      if (audioPlaying && audioMode === 'chapter') {
+      if (audioPlaying && !chapterAudioState.playingBasmalahPreroll) {
         startChapterSyncLoop();
       }
     }).catch(() => {
-      if (audioPlaying && mySeq === audioPlaySeq) {
-        if (audioMode === 'chapter' && chapterAudioState.surah > 0) {
-          startChapterPlayback(chapterAudioState.surah, chapterAudioState.activeAyah || 1, { isRetry: true });
-        } else {
-          playQueueIndex(audioQueueIdx, { isRetry: true });
-        }
+      if (audioPlaying && mySeq === audioPlaySeq && chapterAudioState.surah > 0) {
+        startChapterPlayback(chapterAudioState.surah, chapterAudioState.activeAyah || 1, { isRetry: true });
       }
     });
     return;
   }
 
-  // Start cleanly from the first Ayah on the active Mushaf page using full-Surah streaming (with auto fallback)
+  // Start cleanly from the first Ayah on the active Mushaf page using continuous full-Surah streaming
   const pageVerses = (pagesByNumber && pagesByNumber.get(currentPage)) || (quranData && quranData[currentPage]) || [];
   if (!pageVerses.length) return;
   const firstSurah = Number(pageVerses[0][FIELDS.surahField]);
@@ -2929,8 +2816,6 @@ function setQuranReciter(reciterId) {
     const cur = _getActiveRecitationItem();
     if (cur && cur.surah) {
       startChapterPlayback(cur.surah, cur.ayah || 1);
-    } else {
-      playQueueIndex(audioQueueIdx);
     }
   }
 }
@@ -2942,7 +2827,7 @@ function setQuranSpeed(speed) {
   syncAudioUI();
 }
 
-// ── Offline Recitations Download Manager ──────────────────────────────────
+// ── Offline Full-Surah Recitations Download Manager (114 Surahs + Per-Qari Cache) ──
 function openQuranOfflineControls() {
   if (!audioDrawerOpen) {
     setQuranAudioDrawer(true);
@@ -2950,52 +2835,98 @@ function openQuranOfflineControls() {
   refreshOfflineAudioStatus();
 }
 
-function _withBasmalahDownloadItem(items) {
-  const list = Array.isArray(items) ? items.slice() : [];
-  const needsBasmalah = list.some(it => shouldPrependBasmalah(it.surah, it.ayah));
-  const hasBasmalah = list.some(it => Number(it.surah) === 1 && Number(it.ayah) === 1);
-  if (needsBasmalah && !hasBasmalah) {
-    list.unshift({ surah: 1, ayah: 1 });
+async function getReciterOfflineSummary(reciterId) {
+  const rId = reciterId || currentReciter;
+  const quranComId = getQuranComReciterId(rId);
+  const cachedSurahs = new Set();
+  const cachedUrls = new Set();
+  if (!quranComId || typeof caches === 'undefined') {
+    return {
+      reciterId: rId,
+      quranComId,
+      cachedSurahs,
+      cachedUrls,
+      cachedCount: 0,
+      totalSurahs: 114,
+      isFullReady: false,
+      basmalahCached: false
+    };
   }
-  return list;
-}
 
-function getCurrentPageAudioItems() {
-  const verses = (pagesByNumber && pagesByNumber.get(currentPage)) || (quranData && quranData[currentPage]) || [];
-  return _withBasmalahDownloadItem(verses.map(v => ({
-    surah: v[FIELDS.surahField],
-    ayah:  v[FIELDS.ayahField]
-  })));
-}
+  const cache = await caches.open(AUDIO_CACHE_NAME);
+  const keys = await cache.keys();
+  const allCachedUrlSet = new Set(keys.map(req => req.url));
+  const manifest = _readReciterManifest(quranComId);
+  const apiPrefix = `${QURAN_COM_API_BASE}/${quranComId}/`;
 
-function getCurrentSurahAudioItems() {
-  const pageVerses = (pagesByNumber && pagesByNumber.get(currentPage)) || (quranData && quranData[currentPage]) || [];
-  const surahNo = pageVerses.length ? Number(pageVerses[0][FIELDS.surahField]) : 1;
-  if (surahsByNumber && surahsByNumber.has(surahNo)) {
-    const entry = surahsByNumber.get(surahNo);
-    return _withBasmalahDownloadItem((entry.verses || []).map(v => ({
-      surah: v[FIELDS.surahField],
-      ayah:  v[FIELDS.ayahField]
-    })));
+  // Inspect manifest entries first
+  for (let s = 1; s <= 114; s++) {
+    const sKey = String(s);
+    const mp3Url = manifest.surahs[sKey];
+    if (mp3Url && allCachedUrlSet.has(mp3Url)) {
+      cachedSurahs.add(s);
+      cachedUrls.add(mp3Url);
+    }
+    const apiUrl = getChapterRecitationApiUrl(quranComId, s);
+    if (allCachedUrlSet.has(apiUrl)) {
+      cachedUrls.add(apiUrl);
+    }
   }
-  const meta = SURAH_META.find(m => m[0] === surahNo);
-  const count = meta ? meta[3] : 0;
-  const items = [];
-  for (let a = 1; a <= count; a++) items.push({ surah: surahNo, ayah: a });
-  return _withBasmalahDownloadItem(items);
+
+  // Also check any cached API JSON entries not yet recorded in the manifest
+  for (let i = 0; i < keys.length; i++) {
+    const u = keys[i].url;
+    if (!u.startsWith(apiPrefix)) continue;
+    cachedUrls.add(u);
+    const m = u.slice(apiPrefix.length).match(/^(\d+)/);
+    const s = m ? Number(m[1]) : 0;
+    if (!s || s < 1 || s > 114 || cachedSurahs.has(s)) continue;
+    try {
+      const cachedRes = await cache.match(u);
+      if (!cachedRes) continue;
+      const json = await cachedRes.json();
+      const af = json && (json.audio_file || json);
+      if (af && af.audio_url && allCachedUrlSet.has(String(af.audio_url))) {
+        cachedSurahs.add(s);
+        cachedUrls.add(String(af.audio_url));
+        manifest.surahs[String(s)] = String(af.audio_url);
+      }
+    } catch (_) {}
+  }
+
+  const basmalahUrl = getBasmalahAudioUrl(rId);
+  const basmalahCached = allCachedUrlSet.has(basmalahUrl);
+  if (basmalahCached) cachedUrls.add(basmalahUrl);
+
+  return {
+    reciterId: rId,
+    quranComId,
+    cachedSurahs,
+    cachedUrls,
+    cachedCount: cachedSurahs.size,
+    totalSurahs: 114,
+    isFullReady: cachedSurahs.size >= 114,
+    basmalahCached
+  };
 }
 
 function syncDownloadProgressUI() {
   const row = document.getElementById('quranDlProgressRow');
   const label = document.getElementById('quranDlProgressLabel');
   const fill = document.getElementById('quranDlProgressFill');
-  const pageBtn = document.getElementById('quranDlPageBtn');
+  const allBtn = document.getElementById('quranDlAllBtn');
+  const inlineBtn = document.getElementById('quranDlAllInlineBtn');
   const surahBtn = document.getElementById('quranDlSurahBtn');
   const delBtn = document.getElementById('quranDeleteAudioBtn');
+  const reciterSel = document.getElementById('quranReciterSelect');
 
   if (row) row.style.display = audioDownloadCtrl.active ? 'flex' : 'none';
   if (label && audioDownloadCtrl.active) {
-    label.textContent = `${audioDownloadCtrl.done} / ${audioDownloadCtrl.total}`;
+    const en = _isEn();
+    const prefix = audioDownloadCtrl.mode === 'full'
+      ? (en ? 'Downloading Quran' : 'جاري تحميل المصحف')
+      : (en ? 'Downloading Surah' : 'جاري تحميل السورة');
+    label.textContent = `${prefix}: ${audioDownloadCtrl.done} / ${audioDownloadCtrl.total}`;
   }
   if (fill) {
     const pct = audioDownloadCtrl.total > 0
@@ -3003,8 +2934,10 @@ function syncDownloadProgressUI() {
       : 0;
     fill.style.width = `${pct}%`;
   }
-  if (pageBtn) pageBtn.disabled = audioDownloadCtrl.active;
+  if (allBtn) allBtn.disabled = audioDownloadCtrl.active;
+  if (inlineBtn) inlineBtn.disabled = audioDownloadCtrl.active;
   if (surahBtn) surahBtn.disabled = audioDownloadCtrl.active;
+  if (reciterSel) reciterSel.disabled = audioDownloadCtrl.active;
   if (delBtn && audioDownloadCtrl.active) delBtn.disabled = true;
 }
 
@@ -3015,162 +2948,210 @@ async function refreshOfflineAudioStatus() {
   const badgeTxt = document.getElementById('quranOfflineBadgeText');
   const sizeEl = document.getElementById('quranOfflineSizeText');
   const delBtn = document.getElementById('quranDeleteAudioBtn');
+  const allBtn = document.getElementById('quranDlAllBtn');
+  const allIcon = document.getElementById('quranDlAllIcon');
+  const allText = document.getElementById('quranDlAllText');
+  const inlineBtn = document.getElementById('quranDlAllInlineBtn');
+  const inlineIcon = document.getElementById('quranDlAllInlineIcon');
+  const inlineText = document.getElementById('quranDlAllInlineText');
 
   if (typeof caches === 'undefined') return;
   try {
-    const cache = await caches.open(AUDIO_CACHE_NAME);
-    const keys = await cache.keys();
-    const cachedUrlSet = new Set(keys.map(req => req.url));
-
-    const pageItems = getCurrentPageAudioItems();
-    const surahItems = getCurrentSurahAudioItems();
+    const summary = await getReciterOfflineSummary(currentReciter);
     const pageVerses = (pagesByNumber && pagesByNumber.get(currentPage)) || (quranData && quranData[currentPage]) || [];
     const activeSurahNo = pageVerses.length ? Number(pageVerses[0][FIELDS.surahField]) : 1;
-    let chapterCached = false;
-    const quranComId = getQuranComReciterId(currentReciter);
-    if (quranComId && activeSurahNo) {
-      const cachedMeta = await fetchChapterRecitation(currentReciter, activeSurahNo, { cacheOnly: true });
-      if (cachedMeta && cachedMeta.audio_url && cachedUrlSet.has(cachedMeta.audio_url)) {
-        chapterCached = true;
-      }
-    }
-    const pageReady = chapterCached || (pageItems.length > 0 && pageItems.every(it => cachedUrlSet.has(getAyahAudioUrl(currentReciter, it.surah, it.ayah))));
-    const surahReady = chapterCached || (surahItems.length > 0 && surahItems.every(it => cachedUrlSet.has(getAyahAudioUrl(currentReciter, it.surah, it.ayah))));
+    const surahReady = summary.cachedSurahs.has(activeSurahNo);
+    const fullReady = summary.isFullReady;
+    const en = _isEn();
 
     if (barBtn) {
-      barBtn.classList.toggle('is-offline-ready', pageReady);
+      barBtn.classList.toggle('is-offline-ready', fullReady || surahReady);
     }
     if (barIcon && typeof ttIcon === 'function') {
-      barIcon.innerHTML = ttIcon(pageReady ? 'check-circle' : 'download', { size: 18 });
+      barIcon.innerHTML = ttIcon((fullReady || surahReady) ? 'check-circle' : 'download', { size: 18 });
     }
     if (badge) {
-      badge.style.display = (pageReady || surahReady) ? 'inline-flex' : 'none';
+      badge.style.display = (fullReady || surahReady) ? 'inline-flex' : 'none';
       if (badgeTxt) {
-        const en = _isEn();
-        badgeTxt.textContent = surahReady
-          ? (en ? 'Surah offline-ready' : 'السورة جاهزة بدون نت')
-          : (en ? 'Page offline-ready' : 'الصفحة جاهزة بدون نت');
+        badgeTxt.textContent = fullReady
+          ? (en ? 'Downloaded (114/114)' : 'محمّل بالكامل (114/114)')
+          : (en ? 'Surah offline-ready' : 'السورة جاهزة بدون نت');
       }
     }
 
-    // Calculate approximate total downloaded audio size in MB
-    let totalBytes = 0;
-    for (let i = 0; i < keys.length; i++) {
-      try {
-        const res = await cache.match(keys[i]);
-        if (!res) continue;
-        const cl = Number(res.headers && res.headers.get('content-length'));
-        if (cl > 0) {
-          totalBytes += cl;
-        } else if (res.type !== 'opaque') {
-          const b = await res.clone().blob();
-          totalBytes += b.size || 0;
-        } else {
-          // Estimate ~45 KB per opaque Ayah clip when Content-Length is unavailable
-          totalBytes += 46080;
-        }
-      } catch (_) {}
+    if (allBtn) {
+      allBtn.classList.toggle('is-downloaded', fullReady);
+    }
+    if (allIcon && typeof ttIcon === 'function') {
+      allIcon.innerHTML = ttIcon(fullReady ? 'check-circle' : 'download', { size: 14 });
+    }
+    if (allText) {
+      allText.textContent = fullReady
+        ? (en ? 'Downloaded (114/114)' : 'محمّل بالكامل (114/114)')
+        : (summary.cachedCount > 0
+            ? (en ? `Resume All (${summary.cachedCount}/114)` : `استكمال الكل (${summary.cachedCount}/114)`)
+            : (en ? 'Download Full Quran (114)' : 'تحميل المصحف كاملاً (114)'));
     }
 
-    const mb = (totalBytes / (1024 * 1024)).toFixed(1);
+    if (inlineBtn) {
+      inlineBtn.classList.toggle('is-downloaded', fullReady);
+    }
+    if (inlineIcon && typeof ttIcon === 'function') {
+      inlineIcon.innerHTML = ttIcon(fullReady ? 'check-circle' : 'download', { size: 14 });
+    }
+    if (inlineText) {
+      inlineText.textContent = fullReady
+        ? (en ? 'Downloaded' : 'محمّل')
+        : (summary.cachedCount > 0
+            ? `${summary.cachedCount}/114`
+            : (en ? 'Download All' : 'تحميل الكل'));
+    }
+
     if (sizeEl) {
-      sizeEl.textContent = _isEn()
-        ? `Downloaded: ${mb} MB (${keys.length} clips)`
-        : `المحمّل: ${mb} MB (${keys.length} مقطع)`;
+      sizeEl.textContent = en
+        ? `Offline: ${summary.cachedCount} / 114 Surahs`
+        : `المحمّل لهذا القارئ: ${summary.cachedCount} / 114 سورة`;
     }
     if (delBtn) {
-      delBtn.style.display = keys.length > 0 ? 'inline-flex' : 'none';
+      delBtn.style.display = (summary.cachedCount > 0 || summary.cachedUrls.size > 0) ? 'inline-flex' : 'none';
       delBtn.disabled = audioDownloadCtrl.active;
     }
   } catch (_) {}
 }
 
-async function downloadAudioItems(items, scopeName) {
+async function _downloadSingleChapterToCache(reciterId, surahNo, cache, signal) {
+  const quranComId = getQuranComReciterId(reciterId);
+  if (!quranComId) return { ok: false, skipped: false };
+
+  const meta = await fetchChapterRecitation(reciterId, surahNo, { signal });
+  if (signal && signal.aborted) return { ok: false, aborted: true };
+  if (!meta || !meta.audio_url) return { ok: false, skipped: false };
+
+  const existing = await cache.match(meta.audio_url);
+  if (existing) {
+    _recordSurahInManifest(quranComId, surahNo, meta.audio_url);
+    return { ok: true, skipped: true };
+  }
+
+  let res = null;
+  try {
+    res = await fetch(meta.audio_url, { mode: 'cors', signal });
+  } catch (_) {
+    if (signal && signal.aborted) return { ok: false, aborted: true };
+    res = await fetch(meta.audio_url, { mode: 'no-cors', signal });
+  }
+  if (!res || (!res.ok && res.type !== 'opaque')) {
+    return { ok: false, skipped: false };
+  }
+  await cache.put(meta.audio_url, res.clone());
+  _recordSurahInManifest(quranComId, surahNo, meta.audio_url);
+  return { ok: true, skipped: false };
+}
+
+async function downloadFullRecitationAudio(reciterIdOverride) {
   const en = _isEn();
-  if (audioDownloadCtrl.active) return;
-  if (!items || !items.length) return;
+  if (audioDownloadCtrl.active) return { started: false };
+  const targetReciter = (reciterIdOverride && RECITERS[reciterIdOverride]) ? reciterIdOverride : currentReciter;
+  if (!RECITERS[targetReciter]) return { started: false };
+
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     _showAudioToast(
       en ? 'An internet connection is required to download recitations' : 'يتطلب تحميل التلاوات اتصالاً بالإنترنت',
       'warn'
     );
-    return;
+    return { started: false, offline: true };
   }
   if (typeof caches === 'undefined') {
     _showAudioToast(en ? 'Offline storage is unavailable in this browser' : 'التخزين بدون إنترنت غير مدعوم في هذا المتصفح', 'error');
-    return;
+    return { started: false };
   }
 
-  const queueItems = _withBasmalahDownloadItem(items);
+  // Request persistent storage so mobile OS does not evict full-Quran offline audio
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === 'function') {
+      await navigator.storage.persist();
+    }
+  } catch (_) {}
+
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const signal = controller ? controller.signal : undefined;
   audioDownloadCtrl = {
     active: true,
     cancelled: false,
     abortController: controller,
+    reciterId: targetReciter,
+    mode: 'full',
     done: 0,
-    total: queueItems.length
+    total: 114
   };
   syncDownloadProgressUI();
 
   let failed = 0;
+  let skipped = 0;
+  let downloaded = 0;
+
   try {
     const cache = await caches.open(AUDIO_CACHE_NAME);
-    for (let i = 0; i < queueItems.length; i++) {
-      if (audioDownloadCtrl.cancelled) break;
-      const url = getAyahAudioUrl(currentReciter, queueItems[i].surah, queueItems[i].ayah);
-      const existing = await cache.match(url);
-      if (existing) {
-        audioDownloadCtrl.done++;
-        syncDownloadProgressUI();
-        continue;
-      }
+    // Ensure Qari's voice-matched Basmalah is cached first
+    await prefetchReciterBasmalah(targetReciter, signal);
 
-      try {
-        let res = null;
+    let nextSurah = 1;
+    const workerCount = Math.max(1, Math.min(FULL_DOWNLOAD_CONCURRENCY, 114));
+    const runWorker = async () => {
+      while (!audioDownloadCtrl.cancelled) {
+        const s = nextSurah++;
+        if (s > 114) break;
         try {
-          res = await fetch(url, { mode: 'cors', signal: controller ? controller.signal : undefined });
-        } catch (corsErr) {
+          const result = await _downloadSingleChapterToCache(targetReciter, s, cache, signal);
+          if (audioDownloadCtrl.cancelled || result.aborted) break;
+          if (result.ok) {
+            if (result.skipped) skipped++;
+            else downloaded++;
+          } else {
+            failed++;
+          }
+        } catch (_) {
           if (audioDownloadCtrl.cancelled) break;
-          res = await fetch(url, { mode: 'no-cors', signal: controller ? controller.signal : undefined });
-        }
-        if (res && (res.ok || res.type === 'opaque')) {
-          await cache.put(url, res.clone());
-        } else {
           failed++;
         }
-      } catch (err) {
-        if (audioDownloadCtrl.cancelled) break;
-        failed++;
+        audioDownloadCtrl.done++;
+        syncDownloadProgressUI();
       }
-      audioDownloadCtrl.done++;
-      syncDownloadProgressUI();
+    };
+
+    const workers = [];
+    for (let w = 0; w < workerCount; w++) {
+      workers.push(runWorker());
     }
+    await Promise.all(workers);
   } finally {
     const wasCancelled = audioDownloadCtrl.cancelled;
+    const completedCount = audioDownloadCtrl.done;
     audioDownloadCtrl.active = false;
     audioDownloadCtrl.abortController = null;
     syncDownloadProgressUI();
     await refreshOfflineAudioStatus();
 
+    const qariName = en ? RECITERS[targetReciter].en : RECITERS[targetReciter].ar;
     if (wasCancelled) {
-      _showAudioToast(en ? 'Download cancelled' : 'تم إلغاء التحميل', 'info');
+      _showAudioToast(
+        en ? `Download paused (${completedCount}/114 saved — tap again to resume)` : `تم إيقاف التحميل مؤقتاً (حُفظ ${completedCount}/114 — اضغط للاستكمال)`,
+        'info'
+      );
     } else if (failed === 0) {
       _showAudioToast(
-        en ? `${scopeName} downloaded for offline playback` : `تم تحميل ${scopeName} للتشغيل بدون إنترنت`,
+        en ? `Full Quran downloaded for ${qariName}` : `تم تحميل المصحف كاملاً بصوت ${qariName}`,
         'ok'
       );
     } else {
       _showAudioToast(
-        en ? 'Some audio clips could not be downloaded. Check your connection and retry.' : 'تعذّر تحميل بعض المقاطع. تحقق من الاتصال وحاول مجدداً.',
+        en ? `${114 - failed}/114 Surahs downloaded — tap Download All to resume remaining` : `تم تحميل ${114 - failed}/114 سورة — اضغط لاستكمال الباقي`,
         'warn'
       );
     }
   }
-}
 
-function downloadCurrentPageAudio() {
-  const items = getCurrentPageAudioItems();
-  downloadAudioItems(items, _isEn() ? `Page ${currentPage}` : `صفحة ${currentPage}`);
+  return { started: true, downloaded, skipped, failed };
 }
 
 async function downloadChapterSurahAudio(surahNo, scopeName) {
@@ -3189,48 +3170,31 @@ async function downloadChapterSurahAudio(surahNo, scopeName) {
   }
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const signal = controller ? controller.signal : undefined;
   audioDownloadCtrl = {
     active: true,
     cancelled: false,
     abortController: controller,
+    reciterId: currentReciter,
+    mode: 'surah',
     done: 0,
-    total: 2
+    total: 1
   };
   syncDownloadProgressUI();
 
   let ok = false;
   try {
-    // Step 1: Fetch & store Surah timestamps JSON in tahfidh-quran-audio-v1
-    const meta = await fetchChapterRecitation(currentReciter, surahNo, { signal: controller ? controller.signal : undefined });
-    if (audioDownloadCtrl.cancelled) return;
-    if (!meta || !meta.audio_url) {
-      throw new Error('Missing chapter audio metadata');
-    }
-    audioDownloadCtrl.done = 1;
-    syncDownloadProgressUI();
-
-    // Step 2: Download & store full-Surah MP3 + active Qari Basmalah clip in tahfidh-quran-audio-v1
     const cache = await caches.open(AUDIO_CACHE_NAME);
-    const existing = await cache.match(meta.audio_url);
-    if (!existing) {
-      let res = null;
-      try {
-        res = await fetch(meta.audio_url, { mode: 'cors', signal: controller ? controller.signal : undefined });
-      } catch (_) {
-        if (audioDownloadCtrl.cancelled) return;
-        res = await fetch(meta.audio_url, { mode: 'no-cors', signal: controller ? controller.signal : undefined });
-      }
-      if (!res || (!res.ok && res.type !== 'opaque')) {
-        throw new Error('Could not download full-Surah MP3');
-      }
-      await cache.put(meta.audio_url, res.clone());
-    }
+    const result = await _downloadSingleChapterToCache(currentReciter, surahNo, cache, signal);
+    if (audioDownloadCtrl.cancelled || result.aborted) return;
     if (Number(surahNo) >= 2 && Number(surahNo) !== 9) {
-      await prefetchReciterBasmalah(currentReciter);
+      await prefetchReciterBasmalah(currentReciter, signal);
     }
-    audioDownloadCtrl.done = 2;
-    syncDownloadProgressUI();
-    ok = true;
+    if (result.ok) {
+      audioDownloadCtrl.done = 1;
+      syncDownloadProgressUI();
+      ok = true;
+    }
   } catch (_) {
     ok = false;
   } finally {
@@ -3261,12 +3225,7 @@ function downloadCurrentSurahAudio() {
   const surahNo = pageVerses.length ? Number(pageVerses[0][FIELDS.surahField]) : 1;
   const meta = SURAH_META.find(m => m[0] === surahNo);
   const label = _isEn() ? (meta ? meta[5] : 'Surah') : (meta ? ('سورة ' + meta[1]) : 'السورة');
-  if (getQuranComReciterId(currentReciter)) {
-    downloadChapterSurahAudio(surahNo, label);
-    return;
-  }
-  const items = getCurrentSurahAudioItems();
-  downloadAudioItems(items, label);
+  downloadChapterSurahAudio(surahNo, label);
 }
 
 function cancelAudioDownload() {
@@ -3277,47 +3236,74 @@ function cancelAudioDownload() {
   }
 }
 
-async function deleteDownloadedAudio() {
-  if (audioDownloadCtrl.active || typeof caches === 'undefined') return;
+async function deleteReciterOfflineAudio(reciterIdOverride, opts) {
+  if (audioDownloadCtrl.active || typeof caches === 'undefined') return false;
+  const targetReciter = (reciterIdOverride && RECITERS[reciterIdOverride]) ? reciterIdOverride : currentReciter;
+  const info = RECITERS[targetReciter];
+  if (!info) return false;
   const en = _isEn();
-  const ok = typeof showConfirm === 'function'
-    ? await showConfirm(
-        en ? 'Delete all downloaded offline Quran recitations from this device?' : 'هل تريد حذف جميع تلاوات القرآن المحمّلة بدون إنترنت من هذا الجهاز؟',
-        {
-          title: en ? 'Delete Downloaded Audio' : 'حذف التلاوات المحمّلة',
-          confirmText: en ? 'Delete' : 'حذف',
-          cancelText: en ? 'Cancel' : 'إلغاء',
-          danger: true
-        }
-      )
-    : true;
-  if (!ok) return;
+  const qariName = en ? info.en : info.ar;
+  const skipConfirm = Boolean(opts && opts.skipConfirm);
+
+  const ok = skipConfirm
+    ? true
+    : (typeof showConfirm === 'function'
+      ? await showConfirm(
+          en ? `Delete downloaded offline audio for ${qariName} from this device?` : `هل تريد حذف التلاوة المحمّلة بدون إنترنت للقارئ ${qariName} من هذا الجهاز؟`,
+          {
+            title: en ? 'Delete Offline Audio' : 'حذف تلاوة القارئ',
+            confirmText: en ? 'Delete' : 'حذف',
+            cancelText: en ? 'Cancel' : 'إلغاء',
+            danger: true
+          }
+        )
+      : true);
+  if (!ok) return false;
+
   try {
-    await caches.delete(AUDIO_CACHE_NAME);
+    const summary = await getReciterOfflineSummary(targetReciter);
+    const cache = await caches.open(AUDIO_CACHE_NAME);
+    const urlsToDelete = Array.from(summary.cachedUrls);
+    for (let i = 0; i < urlsToDelete.length; i++) {
+      try { await cache.delete(urlsToDelete[i]); } catch (_) {}
+    }
+
+    const quranComId = info.quranComId;
+    for (let s = 1; s <= 114; s++) {
+      chapterMetaCache.delete(`${quranComId}:${s}`);
+      try { localStorage.removeItem(`${CHAPTER_TS_LS_PREFIX}${quranComId}_${s}`); } catch (_) {}
+    }
+    try { localStorage.removeItem(`${RECITER_MANIFEST_LS_PREFIX}${quranComId}`); } catch (_) {}
+
     await refreshOfflineAudioStatus();
-    _showAudioToast(en ? 'Downloaded recitations deleted' : 'تم حذف التلاوات المحمّلة', 'ok');
+    if (!skipConfirm) {
+      _showAudioToast(
+        en ? `Offline audio deleted for ${qariName}` : `تم حذف التلاوة المحمّلة للقارئ ${qariName}`,
+        'ok'
+      );
+    }
+    return true;
   } catch (_) {
-    _showAudioToast(en ? 'Could not delete audio cache' : 'تعذّر حذف التلاوات المحمّلة', 'error');
+    if (!skipConfirm) {
+      _showAudioToast(en ? 'Could not delete audio cache' : 'تعذّر حذف التلاوات المحمّلة', 'error');
+    }
+    return false;
   }
 }
 
 quranAudio.addEventListener('ended', function() {
-  if (!audioPlaying) return;
-  if (audioMode === 'chapter' && chapterAudioState.surah > 0) {
-    if (chapterAudioState.playingBasmalahPreroll) {
-      const targetSurah = chapterAudioState.surah;
-      chapterAudioState.playingBasmalahPreroll = false;
-      startChapterPlayback(targetSurah, 1, { skipBasmalahPreroll: true });
-      return;
-    }
-    startChapterPlayback(getNextChapterNumber(chapterAudioState.surah), 1);
+  if (!audioPlaying || chapterAudioState.surah <= 0) return;
+  if (chapterAudioState.playingBasmalahPreroll) {
+    const targetSurah = chapterAudioState.surah;
+    chapterAudioState.playingBasmalahPreroll = false;
+    startChapterPlayback(targetSurah, 1, { skipBasmalahPreroll: true });
     return;
   }
-  advanceToNextAudioTrack();
+  startChapterPlayback(getNextChapterNumber(chapterAudioState.surah), 1);
 });
 
 quranAudio.addEventListener('timeupdate', function() {
-  if (audioPlaying && audioMode === 'chapter' && !chapterAudioState.playingBasmalahPreroll) {
+  if (audioPlaying && !chapterAudioState.playingBasmalahPreroll) {
     syncChapterTimestampTick();
   }
 });
@@ -3608,8 +3594,11 @@ function togglePopoverAyahBookmark() {
     const track = document.getElementById('mushafTrack');
     if (!track) return;
     let dx = pendingDragX;
-    // Soft rubber-band resistance at first (page 1) and last (page 604) boundaries
-    if ((dx > 0 && currentPage >= 604) || (dx < 0 && currentPage <= 1)) {
+    // Soft rubber-band resistance at first and last page/spread boundaries
+    const spreadMode = isMushafSpreadMode();
+    const atEnd   = spreadMode ? getSpreadPages(currentPage).rightPage >= 603 : currentPage >= 604;
+    const atStart = spreadMode ? getSpreadPages(currentPage).rightPage <= 1   : currentPage <= 1;
+    if ((dx > 0 && atEnd) || (dx < 0 && atStart)) {
       dx = dx * 0.22;
     } else {
       dx = Math.max(-viewportW, Math.min(viewportW, dx));
@@ -3662,6 +3651,8 @@ function togglePopoverAyahBookmark() {
       if (absX > absY * 1.25) {
         gestureLock = 'h';
         if (overlaysVisible) setQuranOverlays(false);
+        // Guarantee adjacent panes are populated immediately before the user sees them (zero blank flash on rapid swipes)
+        ensureAdjacentPanesRendered(currentPage, false);
       } else {
         gestureLock = 'v';
         if (overlaysVisible) setQuranOverlays(false);
@@ -3702,8 +3693,11 @@ function togglePopoverAyahBookmark() {
 
     if (gestureLock === 'h') {
       const turnThreshold = Math.min(SWIPE_MIN_X, viewportW * 0.22);
-      const wantNext = (dx >= turnThreshold || (dx > 24 && velocityX > 0.35)) && currentPage < 604;
-      const wantPrev = (dx <= -turnThreshold || (dx < -24 && velocityX < -0.35)) && currentPage > 1;
+      const spreadMode = isMushafSpreadMode();
+      const canNext = spreadMode ? getSpreadPages(currentPage).rightPage < 603 : currentPage < 604;
+      const canPrev = spreadMode ? getSpreadPages(currentPage).rightPage > 1   : currentPage > 1;
+      const wantNext = (dx >= turnThreshold || (dx > 24 && velocityX > 0.35)) && canNext;
+      const wantPrev = (dx <= -turnThreshold || (dx < -24 && velocityX < -0.35)) && canPrev;
       if (wantNext) {
         if (audioPlaying || audioPaused) stopQuranAudio();
         animateTrackTurn('next');
@@ -3815,8 +3809,8 @@ function togglePopoverAyahBookmark() {
 // ── Keyboard Navigation (RTL: ArrowRight = next page, ArrowLeft = prev page)
 document.addEventListener('keydown', e => {
   if (_isOverlayOrInputActive(e.target)) return;
-  if (e.key === 'ArrowRight') goPage(currentPage + 1, 'next');
-  if (e.key === 'ArrowLeft')  goPage(currentPage - 1, 'prev');
+  if (e.key === 'ArrowRight') goNextPage();
+  if (e.key === 'ArrowLeft')  goPrevPage();
   if (e.key === 'Escape') {
     if (activePopoverAyah) closeAyahPopover();
     else if (overlaysVisible) setQuranOverlays(false);
@@ -3898,15 +3892,9 @@ async function releaseQuranWakeLock() {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && (isQuranScreenActive() || audioPlaying)) {
     requestQuranWakeLock();
-    if (audioPlaying) {
-      if (audioMode === 'chapter') {
-        syncChapterTimestampTick();
-        startChapterSyncLoop();
-      } else if (audioQueue[audioQueueIdx]) {
-        const cur = audioQueue[audioQueueIdx];
-        highlightPlayingAyah(cur.surah, cur.ayah, Boolean(cur.isBasmalah));
-        syncAudioUI();
-      }
+    if (audioPlaying && !chapterAudioState.playingBasmalahPreroll) {
+      syncChapterTimestampTick();
+      startChapterSyncLoop();
     }
   } else if (document.visibilityState === 'hidden') {
     stopChapterSyncLoop();
@@ -4040,7 +4028,7 @@ function toggleBookmark() {
 function updateBookmarkBtn() {
   const btn = document.getElementById('bkBtn');
   if (!btn) return;
-  btn.classList.toggle('active', isBookmarked(currentPage));
+  btn.classList.toggle('active', getVisiblePages(currentPage).some(p => isBookmarked(p)));
 }
 
 function openBkModal() {
@@ -4156,10 +4144,22 @@ function _showQuranToast(msg) {
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────
+window.TahfidhQuranSpread = {
+  isMushafSpreadMode,
+  getSpreadPages,
+  getVisiblePages,
+  isPageVisibleOnScreen,
+  buildSpreadHtml,
+  goNextPage,
+  goPrevPage,
+  goPage,
+  getCurrentPage: () => currentPage
+};
+
 window.TahfidhQuranAudio = {
   RECITERS,
+  FULL_DOWNLOAD_CONCURRENCY,
   shouldPrependBasmalah,
-  getAyahAudioUrl,
   getBasmalahAudioUrl,
   getQuranComReciterId,
   getChapterRecitationApiUrl,
@@ -4170,13 +4170,12 @@ window.TahfidhQuranAudio = {
   getChapterStartOffsetSec,
   getSurahOpeningPlan,
   fetchChapterRecitation,
-  buildAudioQueueForVerses,
-  findAudioStartIndex,
   getSurahAyahCount,
-  getNextRecitationStep,
-  getPrevRecitationStep,
   prefetchReciterBasmalah,
-  withBasmalahDownloadItem: _withBasmalahDownloadItem,
+  getReciterOfflineSummary,
+  downloadFullRecitationAudio,
+  deleteReciterOfflineAudio,
+  cancelAudioDownload,
   syncMediaSession,
   initMediaSessionHandlers
 };
