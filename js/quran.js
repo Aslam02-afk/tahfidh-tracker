@@ -515,11 +515,8 @@ function buildPageHtml(pageNum) {
     }
 
     const isAyahBk = bookmarkedAyahSet.has(`${surahNum}:${ayahNum}`);
-    const bkRibbon = isAyahBk
-      ? `<span class="ayah-bk-ribbon" aria-hidden="true">${typeof ttIcon === 'function' ? ttIcon('bookmark-filled', { size: 12 }) : ''}</span>`
-      : '';
 
-    lineBuffer += `<span class="ayah-unit ayah-span${isAyahBk ? ' is-bookmarked' : ''}" data-surah="${surahNum}" data-ayah="${ayahNum}" data-page="${pageNum}">${formattedText}${bkRibbon}</span> `;
+    lineBuffer += `<span class="ayah-unit ayah-span${isAyahBk ? ' is-bookmarked' : ''}" data-surah="${surahNum}" data-ayah="${ayahNum}" data-page="${pageNum}">${formattedText}</span> `;
   }
 
   flushBlock(false);
@@ -594,6 +591,7 @@ function scheduleAdjacentPreRender(pageNum, force) {
 // ── Render Mushaf Page (3-Pane Pre-Rendered RTL Architecture) ─────────────
 function renderPage(pageNum, direction, opts) {
   if (!quranData) return;
+  closeAyahPopover();
   const options = opts || {};
   const parsed = Number(pageNum);
   pageNum = Number.isFinite(parsed) ? Math.max(1, Math.min(604, parsed)) : currentPage;
@@ -1003,6 +1001,7 @@ function updateScrollFadeState() {
 // ── GPU 3-Pane Animated Turn & Page Navigation ────────────────────────────
 function animateTrackTurn(dir) {
   if (!quranData) return;
+  closeAyahPopover();
   const targetPage = dir === 'next' ? currentPage + 1 : currentPage - 1;
   if (targetPage < 1 || targetPage > 604) {
     snapTrackBackToCenter();
@@ -1863,6 +1862,26 @@ function toggleQuranAudio() {
   playQueueIndex(0);
 }
 
+function playFromAyah(surah, ayah) {
+  if (!quranData) return;
+  const targetSurah = Number(surah);
+  const targetAyah  = Number(ayah);
+  if (!targetSurah || !targetAyah) return;
+
+  closeAyahPopover();
+  buildPageAudioQueue();
+  if (!audioQueue.length) return;
+
+  let startIdx = audioQueue.findIndex(
+    item => Number(item.surah) === targetSurah && Number(item.ayah) === targetAyah
+  );
+  if (startIdx < 0) startIdx = 0;
+
+  setQuranOverlays(true);
+  audioPlaying = true;
+  playQueueIndex(startIdx);
+}
+
 function stopQuranAudio() {
   audioPlaySeq++;
   audioPlaying = false;
@@ -2166,14 +2185,180 @@ function _isOverlayOrInputActive(target) {
 
 function _isInsideQuranControls(el) {
   return Boolean(
-    el && el.closest && el.closest('.quran-top-overlay, .quran-bottom-overlay, .quran-more-menu, .surah-modal, .bk-modal')
+    el && el.closest && el.closest('.quran-top-overlay, .quran-bottom-overlay, .quran-more-menu, .surah-modal, .bk-modal, .ayah-action-popover')
   );
+}
+
+// ── Floating 2-Action Ayah Popover (Bookmark Toggle + Recite From Ayah) ──
+let activePopoverAyah = null;
+
+function isAyahBookmarked(surah, ayah) {
+  const s = Number(surah);
+  const a = Number(ayah);
+  if (!s || !a) return false;
+  return loadBookmarks().some(b => Number(b.surah) === s && Number(b.ayah) === a);
+}
+
+function syncAyahPopoverBookmarkIcon() {
+  const btn  = document.getElementById('ayahPopBookmarkBtn');
+  const icon = document.getElementById('ayahPopBookmarkIcon');
+  if (!btn || !icon || !activePopoverAyah) return;
+  const bookmarked = isAyahBookmarked(activePopoverAyah.surah, activePopoverAyah.ayah);
+  btn.classList.toggle('is-bookmarked', bookmarked);
+  btn.setAttribute('aria-pressed', bookmarked ? 'true' : 'false');
+  const svgName = bookmarked ? 'bookmark-filled' : 'bookmark';
+  if (typeof ttIcon === 'function') {
+    icon.innerHTML = ttIcon(svgName, { size: 20 });
+  }
+}
+
+function closeAyahPopover() {
+  const pop = document.getElementById('ayahActionPopover');
+  if (pop) {
+    pop.classList.remove('show', 'below');
+    pop.setAttribute('aria-hidden', 'true');
+  }
+  document.querySelectorAll('#mushafPage .ayah-unit.is-selected').forEach(el => {
+    el.classList.remove('is-selected');
+  });
+  activePopoverAyah = null;
+}
+
+function openAyahPopover(ayahEl) {
+  if (!ayahEl) return;
+  const pop = document.getElementById('ayahActionPopover');
+  if (!pop) return;
+
+  const surah = parseInt(ayahEl.dataset.surah, 10);
+  const ayah  = parseInt(ayahEl.dataset.ayah, 10);
+  const page  = parseInt(ayahEl.dataset.page || currentPage, 10) || currentPage;
+  if (!surah || !ayah) return;
+
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try { navigator.vibrate(25); } catch (_) {}
+  }
+
+  document.querySelectorAll('#mushafPage .ayah-unit.is-selected').forEach(el => {
+    el.classList.remove('is-selected');
+  });
+  ayahEl.classList.add('is-selected');
+
+  activePopoverAyah = { surah, ayah, page, el: ayahEl };
+  syncAyahPopoverBookmarkIcon();
+
+  // Measure target anchor rect (first line of Ayah for clean above-Ayah centering)
+  const rects = Array.from(ayahEl.getClientRects()).filter(r => r.width > 1 && r.height > 4);
+  const firstRect = rects.length ? rects[0] : ayahEl.getBoundingClientRect();
+  const lastRect  = rects.length ? rects[rects.length - 1] : firstRect;
+
+  const popW = pop.offsetWidth || 104;
+  const popH = pop.offsetHeight || 48;
+  const vw   = window.innerWidth || 360;
+  const topBar = document.getElementById('quranTopOverlay');
+  const minTop = (topBar ? topBar.getBoundingClientRect().bottom : 54) + 8;
+
+  const anchorCenterX = firstRect.left + firstRect.width / 2;
+  const clampedLeft   = Math.max(popW / 2 + 12, Math.min(vw - popW / 2 - 12, anchorCenterX));
+  const arrowOffsetPx = Math.max(18, Math.min(popW - 18, anchorCenterX - (clampedLeft - popW / 2)));
+
+  let top = firstRect.top - popH - 12;
+  let placeBelow = false;
+  if (top < minTop) {
+    top = Math.min((window.innerHeight || 740) - popH - 16, lastRect.bottom + 12);
+    placeBelow = true;
+  }
+
+  pop.style.left = `${Math.round(clampedLeft)}px`;
+  pop.style.top  = `${Math.round(top)}px`;
+  pop.style.setProperty('--arrow-x', `${Math.round(arrowOffsetPx)}px`);
+  pop.classList.toggle('below', placeBelow);
+  pop.classList.add('show');
+  pop.setAttribute('aria-hidden', 'false');
+}
+
+function togglePopoverAyahBookmark() {
+  if (!activePopoverAyah) return;
+  const { surah, ayah, page, el } = activePopoverAyah;
+  const alreadySaved = isAyahBookmarked(surah, ayah);
+
+  if (alreadySaved) {
+    if (typeof deleteQuranBookmark === 'function') {
+      deleteQuranBookmark(surah, ayah, page);
+    } else {
+      const next = loadBookmarks().filter(b => !(Number(b.surah) === surah && Number(b.ayah) === ayah));
+      saveBookmarks(next);
+    }
+    if (el) el.classList.remove('is-bookmarked');
+  } else {
+    const meta = getSurahMeta(surah);
+    const pageVerses = (pagesByNumber && pagesByNumber.get(page)) || (quranData && quranData[page]) || [];
+    const verseObj = pageVerses.find(v => Number(v[FIELDS.surahField]) === surah && Number(v[FIELDS.ayahField]) === ayah);
+    const surahNameAr = (verseObj && verseObj[FIELDS.surahArField]) || (meta ? meta[1] : '');
+    const surahNameEn = (verseObj && verseObj[FIELDS.surahEnField]) || (meta ? meta[5] : '');
+    const previewText = _cleanAyahPreviewText(verseObj ? verseObj[FIELDS.textField] : (el ? el.textContent : ''));
+
+    const entry = {
+      surah,
+      ayah,
+      page,
+      surahNameAr,
+      surahNameEn,
+      previewText,
+      createdAt: new Date().toISOString()
+    };
+
+    if (typeof upsertQuranBookmark === 'function') {
+      upsertQuranBookmark(entry);
+    } else {
+      const bks = loadBookmarks().filter(b => !(Number(b.surah) === surah && Number(b.ayah) === ayah));
+      bks.unshift(entry);
+      saveBookmarks(bks);
+    }
+    if (el) el.classList.add('is-bookmarked');
+  }
+
+  // Silent visual state update — switch icon to filled Gold (#D4AF4A) or white outline with ZERO toast
+  _invalidatePageBookmarkCache(page);
+  syncAyahPopoverBookmarkIcon();
+  updateBookmarkBtn();
+  renderBkList();
 }
 
 (function bindQuranGestures() {
   const scrollArea = document.getElementById('mushafScroll');
   if (!scrollArea || scrollArea._gesturesBound) return;
   scrollArea._gesturesBound = true;
+
+  // Bind the 2 floating Ayah popover action buttons
+  const popEl   = document.getElementById('ayahActionPopover');
+  const popBk   = document.getElementById('ayahPopBookmarkBtn');
+  const popPlay = document.getElementById('ayahPopPlayBtn');
+  if (popEl) {
+    ['click', 'mousedown', 'touchstart', 'touchend'].forEach(evt => {
+      popEl.addEventListener(evt, e => e.stopPropagation(), evt.startsWith('touch') ? { passive: true } : false);
+    });
+  }
+  if (popBk) {
+    popBk.addEventListener('click', e => {
+      e.stopPropagation();
+      togglePopoverAyahBookmark();
+    });
+  }
+  if (popPlay) {
+    popPlay.addEventListener('click', e => {
+      e.stopPropagation();
+      if (activePopoverAyah) {
+        playFromAyah(activePopoverAyah.surah, activePopoverAyah.ayah);
+      }
+    });
+  }
+
+  // Close floating Ayah popover when tapping controls outside the reading surface
+  document.addEventListener('pointerdown', e => {
+    if (!activePopoverAyah) return;
+    if (e.target && e.target.closest && e.target.closest('#ayahActionPopover, #mushafScroll')) return;
+    closeAyahPopover();
+  }, { passive: true });
 
   // Prevent taps inside floating controls from bubbling to document/mushaf tap handlers
   ['quranTopOverlay', 'quranBottomOverlay', 'quranMoreMenu'].forEach(id => {
@@ -2228,7 +2413,7 @@ function _isInsideQuranControls(el) {
       trackingTouch = false;
       gestureLock = null;
       lastTouchEndAt = Date.now();
-      bookmarkAyahElement(el);
+      openAyahPopover(el);
     }, LONG_TAP_MS);
   }
 
@@ -2294,6 +2479,7 @@ function _isInsideQuranControls(el) {
 
     // Lock gesture axis once movement crosses tap threshold (vertical scroll stays native)
     if (!gestureLock && movedOverTap) {
+      if (activePopoverAyah) closeAyahPopover();
       if (absX > absY * 1.25) {
         gestureLock = 'h';
         if (overlaysVisible) setQuranOverlays(false);
@@ -2351,7 +2537,9 @@ function _isInsideQuranControls(el) {
 
     // Deliberate true tap (<10px movement on X & Y and no scroll)
     if (!movedOverTap && Math.abs(dx) < TAP_SLOP && Math.abs(dy) < TAP_SLOP && scrollDelta < 4) {
-      if (moreMenuOpen) {
+      if (activePopoverAyah) {
+        closeAyahPopover();
+      } else if (moreMenuOpen) {
         closeQuranMoreMenu();
       } else {
         toggleQuranOverlays();
@@ -2408,21 +2596,24 @@ function _isInsideQuranControls(el) {
     const dx = Math.abs(e.clientX - mouseDownX);
     const dy = Math.abs(e.clientY - mouseDownY);
     if (dx >= TAP_SLOP || dy >= TAP_SLOP) return;
-    if (moreMenuOpen) {
+    if (activePopoverAyah) {
+      closeAyahPopover();
+    } else if (moreMenuOpen) {
       closeQuranMoreMenu();
     } else {
       toggleQuranOverlays();
     }
   });
 
-  // Auto-hide overlays when scrolling & keep bottom scroll fade synced
+  // Auto-hide overlays & Ayah popover when scrolling & keep bottom scroll fade synced
   let lastOverlayScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
   let scrollFadeRaf = false;
   window.addEventListener('scroll', () => {
     if (!_isQuranTabActive()) return;
     const curY = window.pageYOffset || document.documentElement.scrollTop || 0;
-    if (overlaysVisible && Math.abs(curY - lastOverlayScrollY) > 12) {
-      setQuranOverlays(false);
+    if (Math.abs(curY - lastOverlayScrollY) > 12) {
+      if (overlaysVisible) setQuranOverlays(false);
+      if (activePopoverAyah) closeAyahPopover();
     }
     lastOverlayScrollY = curY;
 
@@ -2445,7 +2636,10 @@ document.addEventListener('keydown', e => {
   if (_isOverlayOrInputActive(e.target)) return;
   if (e.key === 'ArrowRight') goPage(currentPage + 1, 'next');
   if (e.key === 'ArrowLeft')  goPage(currentPage - 1, 'prev');
-  if (e.key === 'Escape' && overlaysVisible) setQuranOverlays(false);
+  if (e.key === 'Escape') {
+    if (activePopoverAyah) closeAyahPopover();
+    else if (overlaysVisible) setQuranOverlays(false);
+  }
 });
 
 // ── Screen Wake Lock API (Keep Screen Awake in Quran Mode) ────────────────
@@ -2546,6 +2740,7 @@ window.onQuranTabActive = function() {
 };
 
 window.onQuranTabInactive = function() {
+  closeAyahPopover();
   releaseQuranWakeLock();
 };
 
@@ -2605,72 +2800,7 @@ function _cleanAyahPreviewText(rawText) {
 }
 
 function bookmarkAyahElement(ayahEl) {
-  if (!ayahEl) return;
-  const surah = parseInt(ayahEl.dataset.surah, 10);
-  const ayah  = parseInt(ayahEl.dataset.ayah, 10);
-  const page  = parseInt(ayahEl.dataset.page || currentPage, 10) || currentPage;
-  if (!surah || !ayah) return;
-
-  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-    try { navigator.vibrate(30); } catch (_) {}
-  }
-
-  const meta = getSurahMeta(surah);
-  const pageVerses = (pagesByNumber && pagesByNumber.get(page)) || (quranData && quranData[page]) || [];
-  const verseObj = pageVerses.find(v => Number(v[FIELDS.surahField]) === surah && Number(v[FIELDS.ayahField]) === ayah);
-  const surahNameAr = (verseObj && verseObj[FIELDS.surahArField]) || (meta ? meta[1] : '');
-  const surahNameEn = (verseObj && verseObj[FIELDS.surahEnField]) || (meta ? meta[5] : '');
-  const previewText = _cleanAyahPreviewText(verseObj ? verseObj[FIELDS.textField] : ayahEl.textContent);
-
-  const entry = {
-    surah,
-    ayah,
-    page,
-    surahNameAr,
-    surahNameEn,
-    previewText,
-    createdAt: new Date().toISOString()
-  };
-
-  let prevSnapshot = loadBookmarks().map(b => Object.assign({}, b));
-  if (typeof upsertQuranBookmark === 'function') {
-    const res = upsertQuranBookmark(entry);
-    if (!res || !res.ok) return;
-    if (Array.isArray(res.prevSnapshot)) prevSnapshot = res.prevSnapshot;
-  } else {
-    const bks = loadBookmarks().filter(b => !(Number(b.surah) === surah && Number(b.ayah) === ayah));
-    bks.unshift(entry);
-    saveBookmarks(bks);
-  }
-
-  _invalidatePageBookmarkCache(page);
-  updateBookmarkBtn();
-  renderBkList();
-  renderPage(currentPage, null, { force: true });
-  pulseAyahElement(surah, ayah, 'bookmark-pulse');
-
-  const en = _isEn();
-  const msg = en
-    ? `Bookmark saved: Surah ${surahNameEn || surah} — Ayah ${ayah} (Page ${page})`
-    : `تم حفظ العلامة: سورة ${surahNameAr || surah} — آية ${ayah} (صفحة ${page})`;
-
-  if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
-    window.showToast(msg, 'ok', 4500, {
-      replaceKey: 'quran-bookmark',
-      icon: 'bookmark-filled',
-      actionLabel: en ? 'Undo' : 'تراجع',
-      onAction: function () {
-        saveBookmarks(prevSnapshot);
-        _invalidatePageBookmarkCache(page);
-        updateBookmarkBtn();
-        renderBkList();
-        renderPage(currentPage, null, { force: true });
-        window.showToast(en ? 'Bookmark undone' : 'تم التراجع عن العلامة', 'info', 2200, { replaceKey: 'quran-bookmark' });
-      }
-    });
-  } else {
-    _showQuranToast(msg);
-  }
+  openAyahPopover(ayahEl);
 }
 
 function toggleBookmark() {

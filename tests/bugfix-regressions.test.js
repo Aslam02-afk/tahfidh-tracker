@@ -225,3 +225,36 @@ test('Mushaf pages enforce exact 100% viewport containment, responsive scaling, 
   const styleCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   assert.ok(styleCss.includes('.live-mushaf-text') && styleCss.includes('overflow-x: hidden'), 'css/style.css must prevent horizontal clipping in live-exam Mushaf viewer');
 });
+
+test('Long-press Ayah floating popover has strictly 2 actions (silent gold bookmark + recite from Ayah) and clean sage shading without text icons', () => {
+  const icons = require(path.join(ROOT, 'js/icons.js'));
+  assert.ok(icons.ICON_PATHS.bookmark && icons.ICON_PATHS['bookmark-filled'], 'icons.js must define bookmark and bookmark-filled SVGs');
+  assert.ok(icons.ICON_PATHS.play, 'icons.js must define crisp play SVG icon');
+
+  const quranHtml = fs.readFileSync(path.join(ROOT, 'quran.html'), 'utf8');
+  const popMatch = quranHtml.match(/<div class="ayah-action-popover"[\s\S]*?<\/div>/);
+  assert.ok(popMatch, 'quran.html must render #ayahActionPopover');
+  const btnMatches = popMatch[0].match(/<button\b/g) || [];
+  assert.equal(btnMatches.length, 2, 'Floating Ayah popover must contain strictly 2 action buttons');
+  assert.ok(popMatch[0].includes('id="ayahPopBookmarkBtn"'), 'Popover must include Bookmark toggle button');
+  assert.ok(popMatch[0].includes('id="ayahPopPlayBtn"'), 'Popover must include Recite Ayah play button');
+  assert.ok(popMatch[0].includes('id="ayahPopArrow"'), 'Popover must include pointer arrow');
+
+  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
+  assert.ok(!quranJs.includes('ayah-bk-ribbon'), 'quran.js must NOT render any bookmark icon/badge on Mushaf Ayah text');
+  assert.ok(quranJs.includes('openAyahPopover(el)'), 'Long-press on Ayah must open floating popover');
+  assert.ok(quranJs.includes('function togglePopoverAyahBookmark()'), 'quran.js must implement silent popover bookmark toggle');
+  assert.ok(quranJs.includes('function playFromAyah(surah, ayah)'), 'quran.js must implement playFromAyah sequential recitation');
+  const toggleFn = quranJs.slice(
+    quranJs.indexOf('function togglePopoverAyahBookmark()'),
+    quranJs.indexOf('(function bindQuranGestures()')
+  );
+  assert.ok(!toggleFn.includes('showToast') && !toggleFn.includes('_showQuranToast'), 'Popover bookmark toggle must NOT trigger any toast or Saved alert');
+
+  const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
+  assert.ok(!quranCss.includes('.ayah-bk-ribbon'), 'css/quran.css must not keep .ayah-bk-ribbon styles');
+  assert.ok(quranCss.includes('rgba(30, 126, 78, 0.16)'), 'Light mode bookmarked Ayah must use sage/teal shading');
+  assert.ok(quranCss.includes('rgba(94, 209, 151, 0.16)'), 'Dark mode bookmarked Ayah must use sage/teal shading');
+  assert.ok(quranCss.includes('.ayah-pop-btn.is-bookmarked') && quranCss.includes('color: #D4AF4A'), 'Bookmarked popover icon must switch to filled Gold #D4AF4A');
+  assert.ok(quranCss.includes('-webkit-touch-callout: none') && quranCss.includes('user-select: none'), 'Mushaf Ayah spans must suppress native selection callout');
+});
