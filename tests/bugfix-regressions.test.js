@@ -15,7 +15,8 @@ function loadDbAndI18n() {
   };
   const ctx = {
     URL, Intl, Date, Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Promise,
-    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console, localStorage,
+    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console,
+    escapeHtml: (s) => String(s == null ? '' : s), localStorage,
     setTimeout: () => 1, clearTimeout: () => {}
   };
   ctx.window = ctx;
@@ -271,4 +272,143 @@ test('Mushaf pages stretch to 100% viewport height with full-height line distrib
   const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
   assert.ok(quranJs.includes('desiredLinePx = textAvailH / Math.max(1, totalLines)'), 'js/quran.js fitMushafLines must distribute visual lines evenly across full viewport height');
   assert.ok(quranJs.includes("tabEl.classList.toggle('audio-overlay-open', overlaysVisible)"), 'js/quran.js must toggle audio-overlay-open class for clean bottom docking');
+});
+
+test('Qari audio player queues Basmalah (001001.mp3) before new Surahs (2:1, 36:1), skips 9:1 At-Tawbah, 1:1 Al-Fatihah, and mid-Surah (2:5), and caches offline', async () => {
+  const store = new Map();
+  const cachedUrls = new Map();
+  const mockCache = {
+    async match(url) { return cachedUrls.get(url) || null; },
+    async put(url, res) { cachedUrls.set(url, res); },
+    async keys() { return Array.from(cachedUrls.keys()).map(u => ({ url: u })); }
+  };
+  const noopEl = () => ({
+    style: { removeProperty() {}, setProperty() {} },
+    dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {},
+    removeEventListener() {},
+    setAttribute() {},
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    options: []
+  });
+  const ctx = {
+    URL, Intl, Date, Math, JSON, Object, Array, Number, String, Boolean, Set, Map, Promise,
+    Error, TypeError, RegExp, parseInt, parseFloat, isNaN, encodeURIComponent, console,
+    escapeHtml: (s) => String(s == null ? '' : s),
+    localStorage: {
+      getItem(k) { return store.has(k) ? store.get(k) : null; },
+      setItem(k, v) { store.set(k, String(v)); },
+      removeItem(k) { store.delete(k); }
+    },
+    navigator: { onLine: true },
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    Audio: function MockAudio() {
+      this.playbackRate = 1;
+      this.addEventListener = () => {};
+      this.pause = () => {};
+      this.removeAttribute = () => {};
+      this.play = () => Promise.resolve();
+    },
+    caches: {
+      async open(name) {
+        assert.equal(name, 'tahfidh-quran-audio-v1');
+        return mockCache;
+      }
+    },
+    fetch: async (url) => {
+      if (String(url).endsWith('.mp3')) {
+        return { ok: true, type: 'cors', clone() { return this; } };
+      }
+      return { ok: false, status: 404 };
+    },
+    document: {
+      body: { dataset: { activeTab: 'quran' } },
+      documentElement: { dir: 'rtl', scrollHeight: 0, scrollTop: 0 },
+      visibilityState: 'hidden',
+      getElementById: () => noopEl(),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8'), ctx);
+  const qa = ctx.window.TahfidhQuranAudio;
+  assert.ok(qa, 'js/quran.js must expose window.TahfidhQuranAudio helpers');
+
+  // 1. shouldPrependBasmalah rules
+  assert.equal(qa.shouldPrependBasmalah(2, 1), true, 'Al-Baqarah 2:1 requires Basmalah pre-roll');
+  assert.equal(qa.shouldPrependBasmalah(36, 1), true, 'Ya-Sin 36:1 requires Basmalah pre-roll');
+  assert.equal(qa.shouldPrependBasmalah(9, 1), false, 'At-Tawbah 9:1 must skip Basmalah');
+  assert.equal(qa.shouldPrependBasmalah(1, 1), false, 'Al-Fatihah 1:1 must not double-play Basmalah');
+  assert.equal(qa.shouldPrependBasmalah(2, 5), false, 'Mid-Surah 2:5 must skip Basmalah');
+
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+
+  // 2. Starting at Al-Baqarah 2:1 queues Basmalah (001001.mp3) first while keeping surah=2 (never navigates to Page 1)
+  const baqarahQueue = qa.buildAudioQueueForVerses([
+    { surah: 2, ayah: 1 },
+    { surah: 2, ayah: 2 },
+    { surah: 2, ayah: 5 }
+  ]);
+  assert.equal(baqarahQueue.length, 4);
+  assert.deepEqual(plain(baqarahQueue[0]), { surah: 2, ayah: 1, audioSurah: 1, audioAyah: 1, isBasmalah: true });
+  assert.deepEqual(plain(baqarahQueue[1]), { surah: 2, ayah: 1, audioSurah: 2, audioAyah: 1, isBasmalah: false });
+  assert.equal(qa.findAudioStartIndex(baqarahQueue, 2, 1), 0, 'Playing from 2:1 must start on Basmalah pre-roll');
+  assert.equal(qa.findAudioStartIndex(baqarahQueue, 2, 5), 3, 'Playing mid-Surah from 2:5 must start directly on 2:5 without Basmalah');
+
+  // 3. Continuous transition from Fatir 35:45 -> Ya-Sin 36:1 inserts Basmalah between them
+  const yasinPageQueue = qa.buildAudioQueueForVerses([
+    { surah: 35, ayah: 45 },
+    { surah: 36, ayah: 1 },
+    { surah: 36, ayah: 2 }
+  ]);
+  assert.deepEqual(
+    plain(yasinPageQueue.map(it => `${it.isBasmalah ? 'B:' : ''}${it.audioSurah}:${it.audioAyah}@s${it.surah}`)),
+    ['35:45@s35', 'B:1:1@s36', '36:1@s36', '36:2@s36']
+  );
+  assert.equal(qa.findAudioStartIndex(yasinPageQueue, 36, 1), 1, 'Starting from 36:1 must start on Basmalah pre-roll');
+
+  // 4. Surah At-Tawbah 9:1 skips Basmalah completely
+  const tawbahQueue = qa.buildAudioQueueForVerses([
+    { surah: 8, ayah: 75 },
+    { surah: 9, ayah: 1 },
+    { surah: 9, ayah: 2 }
+  ]);
+  assert.deepEqual(
+    plain(tawbahQueue.map(it => `${it.isBasmalah ? 'B:' : ''}${it.audioSurah}:${it.audioAyah}`)),
+    ['8:75', '9:1', '9:2']
+  );
+  assert.equal(qa.findAudioStartIndex(tawbahQueue, 9, 1), 1, 'Starting from 9:1 must play 009001.mp3 directly');
+
+  // 5. Surah Al-Fatihah 1:1 does not duplicate Basmalah
+  const fatihahQueue = qa.buildAudioQueueForVerses([{ surah: 1, ayah: 1 }, { surah: 1, ayah: 2 }]);
+  assert.equal(fatihahQueue.length, 2);
+  assert.equal(fatihahQueue[0].isBasmalah, false);
+
+  // 6. Offline download & reciter Basmalah prefetch cache 001001.mp3 into tahfidh-quran-audio-v1
+  const dlYasin = qa.withBasmalahDownloadItem([{ surah: 36, ayah: 1 }, { surah: 36, ayah: 2 }]);
+  assert.deepEqual(plain(dlYasin[0]), { surah: 1, ayah: 1 }, 'Offline download for Surah 36 must include 001001.mp3 Basmalah');
+  const dlTawbah = qa.withBasmalahDownloadItem([{ surah: 9, ayah: 1 }, { surah: 9, ayah: 2 }]);
+  assert.deepEqual(plain(dlTawbah[0]), { surah: 9, ayah: 1 }, 'Offline download for Surah 9 must not prepend Basmalah');
+
+  const ok = await qa.prefetchReciterBasmalah('Husary_128kbps');
+  assert.equal(ok, true);
+  assert.ok(cachedUrls.has('https://everyayah.com/data/Husary_128kbps/001001.mp3'), 'prefetchReciterBasmalah must store active Qari 001001.mp3 in offline audio cache');
+
+  // Verify Basmalah header DOM tagging and CSS playing highlight
+  const quranJs = fs.readFileSync(path.join(ROOT, 'js/quran.js'), 'utf8');
+  const quranCss = fs.readFileSync(path.join(ROOT, 'css/quran.css'), 'utf8');
+  assert.ok(quranJs.includes('data-surah="${surahNum}"'), 'Basmalah header must carry data-surah for pre-roll highlight');
+  assert.ok(quranCss.includes('.basmalah.playing'), 'css/quran.css must style .basmalah.playing during pre-roll');
 });

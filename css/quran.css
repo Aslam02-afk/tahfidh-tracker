@@ -1063,6 +1063,17 @@ html.dark .basmalah {
   color: var(--mushaf-text);
 }
 
+.basmalah.playing {
+  background: rgba(179, 139, 45, 0.20);
+  border-radius: 10px;
+  padding-inline: 10px;
+  transition: background-color 180ms ease;
+}
+
+html.dark .basmalah.playing {
+  background: rgba(212, 175, 74, 0.24);
+}
+
 /* ── Dense 15-Line Madani Mushaf Text ── */
 .mushaf-lines,
 .mushaf-line,
