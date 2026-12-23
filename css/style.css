@@ -4244,3 +4244,110 @@ html.dark .tan-daily-title {
   width: 100%;
   margin-top: 16px;
 }
+
+.tan-date-range-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 420px) {
+  .tan-date-range-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tan-range-summary {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(19, 43, 71, 0.05);
+  border: 1px solid rgba(212, 175, 74, 0.45);
+  font-size: 0.78rem;
+  color: var(--color-primary);
+  line-height: 1.5;
+}
+
+html.dark .tan-range-summary {
+  background: rgba(19, 43, 71, 0.35);
+  color: #F7F0E7;
+}
+
+.tan-error-box {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(185, 28, 28, 0.1);
+  border: 1px solid rgba(185, 28, 28, 0.35);
+  color: #B91C1C;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+html.dark .tan-error-box {
+  background: rgba(239, 68, 68, 0.18);
+  color: #FCA5A5;
+}
+
+.class-absence-bar {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+}
+
+.class-absence-trigger-btn {
+  width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 0.84rem;
+  border: 1.5px solid rgba(212, 175, 74, 0.55);
+  color: var(--color-primary);
+}
+
+html.dark .class-absence-trigger-btn {
+  color: #F7F0E7;
+}
+
+.class-recent-absence-list {
+  margin-top: 8px;
+}
+
+.class-recent-absence-head {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.class-recent-absence-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid rgba(212, 175, 74, 0.35);
+  margin-bottom: 6px;
+}
+
+.class-recent-day-pill {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(212, 175, 74, 0.18);
+  color: var(--color-primary);
+  margin-inline-start: 4px;
+}
+
+html.dark .class-recent-day-pill {
+  background: rgba(212, 175, 74, 0.26);
+  color: #F7F0E7;
+}

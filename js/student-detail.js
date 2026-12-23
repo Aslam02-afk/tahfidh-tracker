@@ -413,15 +413,15 @@
     }
 
     // ========================
-    // EXAMS TAB (Dedicated Exam Record)
+    // EXAMS TAB (Dedicated Exam Record — Full File Export vs Per-Exam Single Share)
     // ========================
     let examsHtml = `
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:0.9rem;">
-        <button type="button" class="btn btn-primary" style="flex:1; min-width:140px; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="add-exam">
+        <button type="button" class="btn btn-primary" style="flex:1; min-width:140px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="add-exam">
           ${iconSvg('trophy', { size: 16 })}<span>${escapeHtml(isAr ? 'تسجيل اختبار جديد' : 'Add New Exam')}</span>
         </button>
-        <button type="button" class="btn btn-secondary" style="flex:1; min-width:140px; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="export-exams-only">
-          ${iconSvg('share', { size: 16 })}<span>${escapeHtml(isAr ? 'تصدير سجل الاختبارات' : 'Export Exam Record')}</span>
+        <button type="button" class="btn btn-secondary" style="flex:1; min-width:180px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="export-exams-only">
+          ${iconSvg('file-text', { size: 16 })}<span>${escapeHtml(t('sendAllExamsResultsFile'))}</span>
         </button>
       </div>`;
 
@@ -460,11 +460,14 @@
               ${breakdown}
             </div>
             ${examNoteTxt ? `<div style="margin-top:8px; padding:8px 10px; border-radius:10px; background:var(--surface-subtle); font-size:0.82rem; color:var(--text-muted); display:flex; align-items:flex-start; gap:6px;">${iconSvg('note', { size: 14, style: 'margin-top:3px;' })}<span>${escapeHtml(examNoteTxt)}</span></div>` : ''}
-            <div style="display:flex; gap:8px; margin-top:10px;">
-              <button type="button" class="btn btn-secondary" style="flex:1; padding:0.4rem 0.6rem; font-size:0.8rem; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="edit-exam" data-exam-id="${safeExId}">
+            <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" style="flex:1.4; min-width:150px; min-height:44px; padding:0.45rem 0.75rem; font-size:0.8rem; background:#132B47; border-color:#132B47; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="share-single-exam" data-exam-id="${safeExId}">
+                ${iconSvg('send', { size: 15 })}<span>${escapeHtml(t('sendThisExamResult'))}</span>
+              </button>
+              <button type="button" class="btn btn-secondary" style="flex:0.8; min-width:86px; min-height:44px; padding:0.45rem 0.6rem; font-size:0.8rem; display:inline-flex; align-items:center; justify-content:center; gap:6px;" data-action="edit-exam" data-exam-id="${safeExId}">
                 ${iconSvg('edit', { size: 14 })}<span>${escapeHtml(isAr ? 'تعديل' : 'Edit')}</span>
               </button>
-              <button type="button" class="btn btn-danger-soft" style="padding:0.4rem 0.75rem; font-size:0.8rem; display:inline-flex; align-items:center; justify-content:center;" data-action="delete-exam" data-exam-id="${safeExId}" aria-label="${escapeHtml(isAr ? 'حذف الاختبار' : 'Delete exam')}">
+              <button type="button" class="btn btn-danger-soft" style="min-width:44px; min-height:44px; padding:0.45rem 0.75rem; font-size:0.8rem; display:inline-flex; align-items:center; justify-content:center;" data-action="delete-exam" data-exam-id="${safeExId}" aria-label="${escapeHtml(isAr ? 'حذف الاختبار' : 'Delete exam')}">
                 ${iconSvg('trash', { size: 15 })}
               </button>
             </div>
@@ -623,6 +626,11 @@
           showToast(isAr ? 'تم حذف الاختبار' : 'Exam deleted', 'ok');
           renderDetail();
           showTab('exams');
+        }
+      } else if (action === 'share-single-exam') {
+        const targetExamId = btn.dataset.examId || '';
+        if (window.TahfidhReportExport && typeof window.TahfidhReportExport.openSingleExamShareModal === 'function') {
+          window.TahfidhReportExport.openSingleExamShareModal(studentId, classId, targetExamId);
         }
       } else if (action === 'open-export-modal') {
         if (window.TahfidhReportExport) {

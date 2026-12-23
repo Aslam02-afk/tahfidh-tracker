@@ -1060,7 +1060,7 @@
         ? '<div class="tan-daily-note">' + escapeHtml(taNotice.note) + '</div>'
         : '';
       var formalLine = (window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
-        ? window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(dateStr, isArTa)
+        ? window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(taNotice || dateStr, isArTa)
         : t('teacherAbsenceDailyDesc');
 
       if (offCard) {

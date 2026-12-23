@@ -470,19 +470,36 @@
   }
 
   async function runPostExamShare(format, btnEl) {
-    if (!state.savedExam || !window.TahfidhReportExport) return;
     const isAr = isArLang();
+    const errBox = qs('postExamErrorMsg');
+    if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+
+    if (!state.savedExam || !state.savedExam.id) {
+      const msg = isAr
+        ? 'تعذّر تحديد معرف هذا الاختبار. يرجى حفظ الاختبار أولاً (لن يتم إرسال اختبارات أخرى).'
+        : 'Missing exam ID for this exam. Please save the exam first (other exams will not be sent).';
+      if (errBox) { errBox.textContent = msg; errBox.style.display = 'flex'; }
+      showToast(msg, 'error');
+      return;
+    }
+    if (!window.TahfidhReportExport) return;
     if (btnEl) { btnEl.disabled = true; btnEl.classList.add('is-loading'); }
     try {
       const res = await window.TahfidhReportExport.exportSingleExam(studentId, classId, state.savedExam.id, format, isAr);
-      if (res && res.ok && res.mode !== 'cancelled') {
-        if (format === 'whatsapp') showToast(isAr ? 'تم فتح واتساب بنتيجة الاختبار' : 'Opened WhatsApp with exam result', 'ok');
-        else if (format === 'copy') showToast(isAr ? 'تم نسخ رسالة النتيجة' : 'Exam message copied', 'ok');
-        else if (format === 'picture') showToast(isAr ? 'تم تصدير صورة النتيجة' : 'Exam picture exported', 'ok');
-        else if (format === 'pdf') showToast(isAr ? 'تم تصدير ملف PDF للاختبار' : 'Exam PDF exported', 'ok');
+      if (res && !res.ok) {
+        const msg = res.message || (isAr ? 'لم يتم العثور على نتيجة هذا الاختبار.' : 'Could not find this exam result.');
+        if (errBox) { errBox.textContent = msg; errBox.style.display = 'flex'; }
+        showToast(msg, 'error');
+      } else if (res && res.ok && res.mode !== 'cancelled') {
+        if (format === 'whatsapp') showToast(isAr ? 'تم فتح واتساب بنتيجة هذا الاختبار' : 'Opened WhatsApp with this exam result', 'ok');
+        else if (format === 'copy') showToast(isAr ? 'تم نسخ نتيجة هذا الاختبار' : 'This exam result copied', 'ok');
+        else if (format === 'picture') showToast(isAr ? 'تم تصدير صورة نتيجة هذا الاختبار' : 'Single exam picture exported', 'ok');
+        else if (format === 'pdf') showToast(isAr ? 'تم تصدير ملف PDF لهذا الاختبار' : 'Single exam PDF exported', 'ok');
       }
     } catch (err) {
-      showToast((isAr ? 'تعذّر التصدير: ' : 'Export failed: ') + (err && err.message ? err.message : err), 'error');
+      const msg = (isAr ? 'تعذّر التصدير: ' : 'Export failed: ') + (err && err.message ? err.message : err);
+      if (errBox) { errBox.textContent = msg; errBox.style.display = 'flex'; }
+      showToast(msg, 'error');
     } finally {
       if (btnEl) { btnEl.disabled = false; btnEl.classList.remove('is-loading'); }
     }

@@ -60,19 +60,35 @@
           attendanceRate: 0
         };
 
-    const taDatesSet = new Set(
-      records
-        .filter(r => r.attendance === 'teacher_absent' || r.status === 'teacher_absent')
-        .map(r => r.date)
-    );
+    const taNoticesList = [];
+    const taSeenKeys = new Set();
     if (halaqah && typeof getTeacherAbsencesInPeriod === 'function' && scope !== 'exams') {
       const startBound = fromDate || (records.length ? records[records.length - 1].date : '');
       const endBound   = toDate   || (records.length ? records[0].date : '');
       if (startBound && endBound) {
-        getTeacherAbsencesInPeriod(halaqah, startBound, endBound).forEach(n => taDatesSet.add(n.date));
+        getTeacherAbsencesInPeriod(halaqah, startBound, endBound).forEach(n => {
+          const k = n.id || ((n.fromDate || n.date) + ':' + (n.toDate || n.date));
+          if (!taSeenKeys.has(k)) {
+            taSeenKeys.add(k);
+            taNoticesList.push(n);
+          }
+        });
       }
     }
-    const teacherAbsenceDates = Array.from(taDatesSet).sort();
+    records.forEach(r => {
+      if (r.attendance === 'teacher_absent' || r.status === 'teacher_absent') {
+        const meta = r.teacherAbsenceMeta || {};
+        const nId = r.teacherAbsenceNoticeId || meta.noticeId || '';
+        const fd = meta.fromDate || r.date;
+        const td = meta.toDate || r.date;
+        const k = nId || (fd + ':' + td);
+        if (!taSeenKeys.has(k)) {
+          taSeenKeys.add(k);
+          taNoticesList.push({ id: nId, date: fd, fromDate: fd, toDate: td, note: meta.note || '' });
+        }
+      }
+    });
+    const teacherAbsenceDates = taNoticesList.map(n => n.fromDate || n.date).sort();
 
     const avgExamPct = exams.length
       ? Math.round((exams.reduce((sum, e) => sum + (Number(e.percentage) || 0), 0) / exams.length) * 10) / 10
@@ -85,9 +101,11 @@
       student: student,
       halaqah: halaqah,
       exams: exams,
+      isSingleExam: Boolean(opts.examId),
       lessons: scope === 'exams' ? [] : lessons,
       records: records,
       teacherAbsenceDates: teacherAbsenceDates,
+      teacherAbsenceNotices: taNoticesList,
       stats: {
         totalRecords: attSummary.heldSessions,
         heldSessions: attSummary.heldSessions,
@@ -236,13 +254,16 @@
         });
         lines.push('');
       }
-      if (Array.isArray(report.teacherAbsenceDates) && report.teacherAbsenceDates.length) {
-        report.teacherAbsenceDates.forEach(d => {
+      const taNoticeEntries = Array.isArray(report.teacherAbsenceNotices) && report.teacherAbsenceNotices.length
+        ? report.teacherAbsenceNotices
+        : (Array.isArray(report.teacherAbsenceDates) ? report.teacherAbsenceDates.map(d => ({ date: d, fromDate: d, toDate: d })) : []);
+      if (taNoticeEntries.length) {
+        taNoticeEntries.forEach(entry => {
           const noteLine = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
-            ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(d, isAr)
+            ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(entry, isAr)
             : (isAr
-                ? ('إشعار اعتذار المعلم — ' + fmtDateShort(d, true) + ': لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.')
-                : ("Teacher's Absence Notice — " + fmtDateShort(d, false) + ': Session not held. Students are excused and not marked absent.'));
+                ? ('إشعار اعتذار المعلم — ' + fmtDateShort(entry.fromDate || entry.date, true) + ': لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.')
+                : ("Teacher's Absence Notice — " + fmtDateShort(entry.fromDate || entry.date, false) + ': Session not held. Students are excused and not marked absent.'));
           lines.push(noteLine);
         });
         const legendLine = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend === 'function')
@@ -404,13 +425,16 @@
           });
         });
       }
-      if (Array.isArray(report.teacherAbsenceDates) && report.teacherAbsenceDates.length) {
-        report.teacherAbsenceDates.forEach(d => {
+      const taCanvasEntries = Array.isArray(report.teacherAbsenceNotices) && report.teacherAbsenceNotices.length
+        ? report.teacherAbsenceNotices
+        : (Array.isArray(report.teacherAbsenceDates) ? report.teacherAbsenceDates.map(d => ({ date: d, fromDate: d, toDate: d })) : []);
+      if (taCanvasEntries.length) {
+        taCanvasEntries.forEach(entry => {
           const noteLine = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
-            ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(d, isAr)
+            ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(entry, isAr)
             : (isAr
-                ? ('إشعار اعتذار المعلم — ' + fmtDateShort(d, true) + ': لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.')
-                : ("Teacher's Absence Notice — " + fmtDateShort(d, false) + ': Session not held. Students are excused and not marked absent.'));
+                ? ('إشعار اعتذار المعلم — ' + fmtDateShort(entry.fromDate || entry.date, true) + ': لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.')
+                : ("Teacher's Absence Notice — " + fmtDateShort(entry.fromDate || entry.date, false) + ': Session not held. Students are excused and not marked absent.'));
           blocks.push({
             kind: 'ta_footer',
             text: noteLine
@@ -847,8 +871,10 @@
         return;
       }
 
-      const safeName = (report.student.name || 'student').replace(/[^\w\u0600-\u06FF-]+/g, '_');
-      const fileBase = 'tahfidh_' + safeName + '_' + state.scope + '_' + localDateStr();
+      const safeSlug = slugifyFilenamePart(report.student.name || 'student');
+      const fileBase = state.scope === 'exams'
+        ? ('all-exams-results-' + safeSlug + '-' + localDateStr())
+        : ('tahfidh_' + safeSlug + '_' + state.scope + '_' + localDateStr());
 
       btn.disabled = true;
       btn.classList.add('is-loading');
@@ -889,54 +915,403 @@
     syncModalUI();
   }
 
+  // ── Strict Single-Exam Export Engine (NEVER merges or falls back to other exams) ──
+  function slugifyFilenamePart(val) {
+    return String(val == null ? '' : val)
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 36) || 'student';
+  }
+
+  function buildSingleExamFilename(student, exam, ext) {
+    const slug = slugifyFilenamePart(student && student.name);
+    const datePart = (exam && /^\d{4}-\d{2}-\d{2}$/.test(String(exam.date || '')))
+      ? String(exam.date)
+      : (typeof localDateStr === 'function' ? localDateStr() : new Date().toISOString().slice(0, 10));
+    const shortId = String((exam && exam.id) || 'exam')
+      .replace(/[^A-Za-z0-9]/g, '')
+      .slice(-6)
+      .toLowerCase() || 'single';
+    const cleanExt = String(ext || 'png').replace(/^\./, '').toLowerCase();
+    return 'exam-result-' + slug + '-' + datePart + '-' + shortId + '.' + cleanExt;
+  }
+
+  function buildSingleExamReportData(studentId, classId, examId) {
+    const cleanExamId = String(examId == null ? '' : examId).trim();
+    if (!cleanExamId) return null;
+
+    const data = dbLoad();
+    const student = data.students.find(s => s.id === studentId) || null;
+    if (!student) return null;
+    const halaqah = data.halaqah.find(h => h.id === (classId || student.classId)) || null;
+    const allStudentExams = typeof getStudentExams === 'function' ? getStudentExams(studentId) : [];
+    const exam = allStudentExams.find(e => e && String(e.id) === cleanExamId) || null;
+    if (!exam) return null;
+
+    const prof = typeof getMadrasaProfile === 'function' ? getMadrasaProfile() : { name: '' };
+    const madrasaName = String((halaqah && halaqah.madrasaName) || prof.name || '').trim();
+    const pct = Number(exam.percentage);
+    const passed = Number.isFinite(pct) ? pct >= 60 : true;
+
+    return {
+      isSingleExam: true,
+      examId: cleanExamId,
+      madrasaName: madrasaName,
+      className: (halaqah && halaqah.name) || '',
+      teacherName: (halaqah && halaqah.teacher) || '',
+      student: student,
+      halaqah: halaqah,
+      exam: exam,
+      exams: [exam],
+      passed: passed
+    };
+  }
+
+  function formatExamMistakeDetails(exam, isAr) {
+    if (!exam) return [];
+    const out = [];
+    const isTopic = exam.examMode === 'topic' || exam.scopeMode === 'topic' || exam.mode === 'topic';
+    if (isTopic) {
+      out.push(isAr ? 'نوع الاختبار: اختبار موضوعي' : 'Exam Type: Topic Exam');
+      return out;
+    }
+    if (exam.mode === 'manual') {
+      out.push(isAr ? 'طريقة التقييم: إدخال نسبة مباشرة' : 'Scoring: Direct Percentage');
+      return out;
+    }
+    if (exam.hifdhScore != null || exam.tajweedScore != null || exam.fluencyScore != null) {
+      out.push(isAr
+        ? ('الحفظ: ' + (exam.hifdhScore ?? '—') + '/70 | التجويد: ' + (exam.tajweedScore ?? '—') + '/20 | الطلاقة: ' + (exam.fluencyScore ?? '—') + '/10')
+        : ('Hifdh: ' + (exam.hifdhScore ?? '—') + '/70 | Tajweed: ' + (exam.tajweedScore ?? '—') + '/20 | Fluency: ' + (exam.fluencyScore ?? '—') + '/10'));
+    }
+    const m = exam.mistakes && typeof exam.mistakes === 'object' ? exam.mistakes : null;
+    if (m) {
+      const labels = [
+        { k: 'stuck',     ar: 'توقف / تردد',  en: 'Stuck / Prompt' },
+        { k: 'word',      ar: 'خطأ في كلمة',  en: 'Word Error' },
+        { k: 'tashkeel',  ar: 'خطأ تشكيل',    en: 'Tashkeel Error' },
+        { k: 'tajweed',   ar: 'خطأ تجويد',    en: 'Tajweed Error' },
+        { k: 'fluency',   ar: 'ملاحظة طلاقة', en: 'Fluency Note' }
+      ];
+      const parts = [];
+      labels.forEach(item => {
+        const cnt = Number(m[item.k]) || 0;
+        if (cnt > 0) parts.push((isAr ? item.ar : item.en) + ': ' + cnt);
+      });
+      if (parts.length) {
+        out.push((isAr ? 'تفصيل الأخطاء: ' : 'Mistake Breakdown: ') + parts.join(' | '));
+      }
+    }
+    return out;
+  }
+
+  function formatSingleExamMessage(singleReport, isAr) {
+    if (!singleReport || !singleReport.exam) return '';
+    const ex = singleReport.exam;
+    const isTopic = ex.examMode === 'topic' || ex.scopeMode === 'topic' || ex.mode === 'topic';
+    const scopeTxt = getExamScopeText(ex, isAr, null, singleReport.student, singleReport.halaqah);
+    const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
+    const statusTxt = singleReport.passed
+      ? (isAr ? 'ناجح' : 'Pass')
+      : (isAr ? 'راسب' : 'Fail');
+    const hijri = fmtHijriSafe(ex.date, isAr);
+    const dateLine = fmtDateShort(ex.date, isAr) + (hijri ? ' (' + hijri + ')' : '');
+
+    const lines = [];
+    if (singleReport.madrasaName) lines.push(singleReport.madrasaName);
+    lines.push(isAr ? 'نتيجة اختبار الطالب' : 'STUDENT EXAM RESULT');
+    lines.push(isAr ? '────────────────────' : '------------------------------');
+    lines.push((isAr ? 'الطالب: ' : 'Student: ') + singleReport.student.name);
+    if (singleReport.className) {
+      lines.push((isAr ? 'الحلقة: ' : 'Class / Halaqah: ') + singleReport.className);
+    }
+    if (singleReport.teacherName) {
+      lines.push((isAr ? 'المعلم: ' : 'Teacher: ') + singleReport.teacherName);
+    }
+    lines.push((isAr ? 'نوع الاختبار: ' : 'Exam Type: ') + (isTopic ? (isAr ? 'اختبار موضوعي' : 'Topic Exam') : (isAr ? 'اختبار قرآن' : 'Quran Exam')));
+    lines.push((isAr ? 'المقرر / النطاق: ' : 'Exam Scope: ') + scopeTxt);
+    lines.push((isAr ? 'تاريخ الاختبار: ' : 'Exam Date: ') + dateLine);
+    lines.push((isAr ? 'الدرجة والتقدير: ' : 'Score & Grade: ') + ex.percentage + '%' + (gTxt ? ' (' + gTxt + ')' : '') + ' — ' + statusTxt);
+
+    const breakdownLines = formatExamMistakeDetails(ex, isAr);
+    breakdownLines.forEach(b => lines.push(b));
+
+    const noteTxt = String(ex.note || ex.notes || '').trim();
+    if (noteTxt) {
+      lines.push((isAr ? 'ملاحظات المعلم: ' : 'Remarks: ') + noteTxt);
+    }
+    lines.push('');
+    lines.push('— Tahfidh Tracker | برنامج الهدى');
+    return lines.join('\n');
+  }
+
+  function renderSingleExamCanvas(singleReport, isAr) {
+    const ex = singleReport.exam;
+    const W = 1080;
+    const H = 1350;
+    const dir = isAr ? 'rtl' : 'ltr';
+    const alignStart = isAr ? 'right' : 'left';
+    const fontFamily = isAr ? '"Amiri", Georgia, serif' : '"Segoe UI", Tahoma, Arial, "Amiri", sans-serif';
+    const boxX = 80;
+    const boxW = W - 160;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.direction = dir;
+
+    // Formal light ivory paper
+    ctx.fillStyle = '#FAF8F3';
+    ctx.fillRect(0, 0, W, H);
+
+    // Double gold border
+    ctx.strokeStyle = '#D4AF4A';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(30, 30, W - 60, H - 60);
+    ctx.strokeStyle = 'rgba(19, 43, 71, 0.2)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(44, 44, W - 88, H - 88);
+
+    // Deep Navy header
+    ctx.fillStyle = '#132B47';
+    ctx.fillRect(62, 62, W - 124, 210);
+    ctx.fillStyle = '#D4AF4A';
+    ctx.fillRect(62, 266, W - 124, 6);
+
+    ctx.textAlign = 'center';
+    if (singleReport.madrasaName) {
+      ctx.fillStyle = '#E8D59E';
+      ctx.font = 'bold 26px ' + fontFamily;
+      ctx.fillText(singleReport.madrasaName, W / 2, 118);
+    }
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 42px ' + fontFamily;
+    ctx.fillText(isAr ? 'نتيجة الاختبار' : 'OFFICIAL EXAM RESULT', W / 2, singleReport.madrasaName ? 178 : 158);
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.font = 'bold 24px ' + fontFamily;
+    ctx.fillText(singleReport.student.name, W / 2, 232);
+
+    // Big Score Card
+    const grade = globalScope.TahfidhExam && typeof globalScope.TahfidhExam.getExamGrade === 'function'
+      ? globalScope.TahfidhExam.getExamGrade(ex.percentage)
+      : { color: singleReport.passed ? '#196941' : '#B91C1C', bg: singleReport.passed ? '#D1FAE5' : '#FEE2E2', ar: ex.gradeAr || '', en: ex.gradeEn || '' };
+    const gTxt = globalScope.TahfidhExam && typeof globalScope.TahfidhExam.formatGradeBadgeText === 'function'
+      ? globalScope.TahfidhExam.formatGradeBadgeText(grade, isAr)
+      : (isAr ? (ex.gradeAr || '') : (ex.gradeEn || ''));
+    const statusTxt = singleReport.passed ? (isAr ? 'ناجح' : 'Pass') : (isAr ? 'راسب' : 'Fail');
+
+    let y = 310;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(boxX, y, boxW, 150);
+    ctx.strokeStyle = '#D4AF4A';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(boxX, y, boxW, 150);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#132B47';
+    ctx.font = 'bold 64px ' + fontFamily;
+    ctx.fillText(ex.percentage + '%', W / 2, y + 76);
+    ctx.fillStyle = grade.color || '#196941';
+    ctx.font = 'bold 28px ' + fontFamily;
+    ctx.fillText((gTxt ? gTxt + '  •  ' : '') + statusTxt, W / 2, y + 124);
+    y += 178;
+
+    // Metadata rows
+    const isTopic = ex.examMode === 'topic' || ex.scopeMode === 'topic' || ex.mode === 'topic';
+    const scopeTxt = getExamScopeText(ex, isAr, null, singleReport.student, singleReport.halaqah);
+    const hijri = fmtHijriSafe(ex.date, isAr);
+    const metaRows = [
+      { l: isAr ? 'الحلقة' : 'Class / Halaqah', v: singleReport.className || '—' },
+      { l: isAr ? 'المعلم' : 'Teacher', v: singleReport.teacherName || '—' },
+      { l: isAr ? 'نوع الاختبار' : 'Exam Type', v: isTopic ? (isAr ? 'اختبار موضوعي' : 'Topic Exam') : (isAr ? 'اختبار قرآن' : 'Quran Exam') },
+      { l: isAr ? 'المقرر / النطاق' : 'Scope', v: scopeTxt },
+      { l: isAr ? 'تاريخ الاختبار' : 'Exam Date', v: fmtDateShort(ex.date, isAr) + (hijri ? ' (' + hijri + ')' : '') }
+    ];
+
+    const breakdownLines = formatExamMistakeDetails(ex, isAr);
+    breakdownLines.forEach((line, i) => {
+      metaRows.push({ l: i === 0 ? (isAr ? 'تفصيل الدرجات' : 'Score Breakdown') : (isAr ? 'الأخطاء' : 'Mistakes'), v: line });
+    });
+    const noteTxt = String(ex.note || ex.notes || '').trim();
+    if (noteTxt) {
+      metaRows.push({ l: isAr ? 'ملاحظات المعلم' : 'Remarks', v: noteTxt });
+    }
+
+    metaRows.forEach(row => {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(boxX, y, boxW, 74);
+      ctx.strokeStyle = 'rgba(19, 43, 71, 0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(boxX, y, boxW, 74);
+
+      const xPos = isAr ? (boxX + boxW - 22) : (boxX + 22);
+      ctx.textAlign = alignStart;
+      ctx.fillStyle = '#5A6B7F';
+      ctx.font = 'bold 20px ' + fontFamily;
+      ctx.fillText(row.l, xPos, y + 28);
+
+      ctx.fillStyle = '#132B47';
+      ctx.font = 'bold 24px ' + fontFamily;
+      const line = wrapCanvasText(ctx, row.v, boxW - 44)[0];
+      ctx.fillText(line, xPos, y + 58);
+      y += 84;
+    });
+
+    // Footer
+    ctx.strokeStyle = 'rgba(212, 175, 74, 0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(boxX, H - 104);
+    ctx.lineTo(boxX + boxW, H - 104);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#5A6B7F';
+    ctx.font = '400 20px ' + fontFamily;
+    ctx.fillText('Tahfidh Tracker • Al Hudaa Program', W / 2, H - 64);
+
+    return canvas;
+  }
+
   async function exportSingleExam(studentId, classId, examId, format, isArOverride) {
     const isAr = typeof isArOverride === 'boolean'
       ? isArOverride
       : (typeof getLang === 'function' ? getLang() !== 'en' : true);
-    const report = buildReportData(studentId, classId, { scope: 'exams', examId: examId });
-    if (!report || !report.exams.length) return { ok: false, reason: 'not_found' };
+    const cleanExamId = String(examId == null ? '' : examId).trim();
+    if (!cleanExamId) {
+      return {
+        ok: false,
+        reason: 'missing_exam_id',
+        message: isAr ? 'تعذّر تحديد الاختبار المطلوب. يرجى حفظ الاختبار أولاً.' : 'Exam ID is missing. Please save the exam before sharing.'
+      };
+    }
 
-    const safeName = (report.student.name || 'student').replace(/[^\w\u0600-\u06FF-]+/g, '_');
-    const fileBase = 'tahfidh_exam_' + safeName + '_' + (report.exams[0].date || localDateStr());
+    const singleReport = buildSingleExamReportData(studentId, classId, cleanExamId);
+    if (!singleReport || !singleReport.exam) {
+      return {
+        ok: false,
+        reason: 'not_found',
+        message: isAr ? 'لم يتم العثور على سجل هذا الاختبار.' : 'The selected exam record could not be found.'
+      };
+    }
+
+    const title = isAr ? 'نتيجة اختبار الطالب' : 'Student Exam Result';
 
     if (format === 'whatsapp') {
-      const text = formatReportMessage(report, isAr);
-      const phone = (report.student.phone || '').replace(/\D/g, '');
+      const text = formatSingleExamMessage(singleReport, isAr);
+      const phone = (singleReport.student.phone || '').replace(/\D/g, '');
       window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank');
-      return { ok: true, mode: 'whatsapp', text: text };
+      return { ok: true, mode: 'whatsapp', text: text, examId: cleanExamId };
     }
     if (format === 'copy') {
-      const text = formatReportMessage(report, isAr);
+      const text = formatSingleExamMessage(singleReport, isAr);
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);
       }
-      return { ok: true, mode: 'copy', text: text };
+      return { ok: true, mode: 'copy', text: text, examId: cleanExamId };
     }
     if (format === 'picture') {
       await ensureReportFontsLoaded();
-      const canvases = renderReportToCanvases(report, isAr, true);
-      const blob = await new Promise(resolve => canvases[0].toBlob(resolve, 'image/png'));
+      const canvas = renderSingleExamCanvas(singleReport, isAr);
+      const filename = buildSingleExamFilename(singleReport.student, singleReport.exam, 'png');
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('PNG render failed');
-      const res = await shareOrDownloadBlob(blob, fileBase + '.png', getScopeTitle(report, isAr));
-      return { ok: true, mode: res };
+      const res = await shareOrDownloadBlob(blob, filename, title);
+      return { ok: true, mode: res, filename: filename, examId: cleanExamId };
     }
     if (format === 'pdf') {
       if (!globalScope.OfflinePdfWriter) throw new Error('Offline PDF writer unavailable');
       await ensureReportFontsLoaded();
-      const canvases = renderReportToCanvases(report, isAr, false);
-      const pdfBlob = globalScope.OfflinePdfWriter.createA4PdfBlobFromCanvases(canvases, 0.92);
-      const res = await shareOrDownloadBlob(pdfBlob, fileBase + '.pdf', getScopeTitle(report, isAr));
-      return { ok: true, mode: res };
+      const canvas = renderSingleExamCanvas(singleReport, isAr);
+      const filename = buildSingleExamFilename(singleReport.student, singleReport.exam, 'pdf');
+      const pdfBlob = globalScope.OfflinePdfWriter.createA4PdfBlobFromCanvases([canvas], 0.92);
+      const res = await shareOrDownloadBlob(pdfBlob, filename, title);
+      return { ok: true, mode: res, filename: filename, examId: cleanExamId };
     }
     return { ok: false, reason: 'unknown_format' };
   }
 
+  function openSingleExamShareModal(studentId, classId, examId) {
+    const isAr = typeof getLang === 'function' ? getLang() !== 'en' : true;
+    const singleReport = buildSingleExamReportData(studentId, classId, examId);
+    if (!singleReport) {
+      if (typeof showToast === 'function') {
+        showToast(isAr ? 'لم يتم العثور على هذا الاختبار لمشاركته.' : 'Could not find this exam result to share.', 'error');
+      }
+      return;
+    }
+
+    const existing = document.getElementById('singleExamShareModal');
+    if (existing) existing.remove();
+
+    const ic = (name, sz) => (typeof ttIcon === 'function' ? ttIcon(name, { size: sz || 17 }) : '');
+    const ex = singleReport.exam;
+    const scopeTxt = getExamScopeText(ex, isAr, null, singleReport.student, singleReport.halaqah);
+    const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
+    const modal = document.createElement('div');
+    modal.id = 'singleExamShareModal';
+    modal.className = 'tt-modal show';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.innerHTML =
+      '<div class="tt-modal-box" style="max-width:420px;">' +
+        '<div class="tt-modal-header">' +
+          '<div class="tt-modal-title tt-icon-inline">' + ic('send', 18) + '<span>' + escapeHtml(isAr ? 'إرسال نتيجة هذا الاختبار' : 'Send This Exam Result') + '</span></div>' +
+          '<button type="button" class="tt-icon-btn" id="singleExamCloseBtn" aria-label="Close">' + ic('x', 16) + '</button>' +
+        '</div>' +
+        '<div style="padding:10px 12px; border-radius:12px; background:var(--surface-subtle); border:1px solid var(--color-border-subtle); margin-bottom:12px;">' +
+          '<div style="font-weight:900; font-size:0.95rem;">' + escapeHtml(singleReport.student.name) + ' — ' + escapeHtml(ex.percentage) + '%' + (gTxt ? ' (' + escapeHtml(gTxt) + ')' : '') + '</div>' +
+          '<div style="font-size:0.8rem; color:var(--text-muted); margin-top:3px;">' + escapeHtml(scopeTxt) + ' · ' + escapeHtml(fmtDateShort(ex.date, isAr)) + '</div>' +
+        '</div>' +
+        '<div style="display:flex; flex-direction:column; gap:8px;">' +
+          '<button type="button" class="btn btn-primary btn-full" style="min-height:44px; background:#132B47; display:flex; align-items:center; justify-content:center; gap:8px;" data-se-fmt="whatsapp">' + ic('send', 16) + '<span>' + escapeHtml(isAr ? 'إرسال عبر واتساب' : 'Send via WhatsApp') + '</span></button>' +
+          '<button type="button" class="btn btn-secondary btn-full" style="min-height:44px; display:flex; align-items:center; justify-content:center; gap:8px;" data-se-fmt="copy">' + ic('copy', 16) + '<span>' + escapeHtml(isAr ? 'نسخ نتيجة هذا الاختبار' : 'Copy This Exam Result') + '</span></button>' +
+          '<div class="grid-2" style="gap:8px;">' +
+            '<button type="button" class="btn btn-secondary" style="min-height:44px; display:flex; align-items:center; justify-content:center; gap:6px;" data-se-fmt="picture">' + ic('image', 16) + '<span>' + escapeHtml(isAr ? 'صورة PNG' : 'PNG Picture') + '</span></button>' +
+            '<button type="button" class="btn btn-secondary" style="min-height:44px; display:flex; align-items:center; justify-content:center; gap:6px;" data-se-fmt="pdf">' + ic('file-text', 16) + '<span>' + escapeHtml(isAr ? 'ملف PDF' : 'PDF File') + '</span></button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(modal);
+    modal.addEventListener('click', async function (ev) {
+      if (ev.target === modal || ev.target.closest('#singleExamCloseBtn')) {
+        modal.remove();
+        return;
+      }
+      const btn = ev.target.closest('[data-se-fmt]');
+      if (!btn || btn.disabled) return;
+      const fmt = btn.dataset.seFmt;
+      btn.disabled = true;
+      try {
+        const res = await exportSingleExam(studentId, classId, examId, fmt, isAr);
+        if (res && res.ok) {
+          if (typeof showToast === 'function') {
+            showToast(isAr ? 'تمت مشاركة نتيجة هذا الاختبار' : 'Single exam result ready', 'ok');
+          }
+        } else if (res && res.message && typeof showToast === 'function') {
+          showToast(res.message, 'error');
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
   globalScope.TahfidhReportExport = {
     buildReportData: buildReportData,
+    buildSingleExamReportData: buildSingleExamReportData,
+    buildSingleExamFilename: buildSingleExamFilename,
     formatReportMessage: formatReportMessage,
+    formatSingleExamMessage: formatSingleExamMessage,
     renderReportToCanvases: renderReportToCanvases,
+    renderSingleExamCanvas: renderSingleExamCanvas,
     ensureReportFontsLoaded: ensureReportFontsLoaded,
     exportSingleExam: exportSingleExam,
+    openSingleExamShareModal: openSingleExamShareModal,
     openExportModal: openExportModal
   };
 })(typeof window !== 'undefined' ? window : globalThis);

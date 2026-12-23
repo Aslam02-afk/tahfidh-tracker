@@ -550,6 +550,12 @@ thankMsg: "شكرًا لتقييمك.",
     teacherAbsenceOverrideBtn: 'فتح تسجيل الحضور (عُقدت الجلسة)',
     teacherAbsenceCellLabel: 'اعتذار المعلم',
     teacherAbsenceCompactLabel: 'ع.م',
+    sendThisExamResult: 'إرسال نتيجة هذا الاختبار',
+    sendAllExamsResultsFile: 'إرسال ملف جميع نتائج الاختبارات',
+    teacherAbsenceFromDateLabel: 'من تاريخ (أول يوم غياب)',
+    teacherAbsenceToDateLabel: 'إلى تاريخ (آخر يوم غياب)',
+    teacherAbsenceResumeDateLabel: 'تاريخ عودة المعلم / استئناف الحلقة',
+    recentAbsenceNoticesTitle: 'إشعارات الاعتذار الأخيرة',
 },
 
   en: {
@@ -1101,6 +1107,12 @@ thankMsg: "Thank you for your rating.",
     teacherAbsenceOverrideBtn: 'Open Attendance (Session Held)',
     teacherAbsenceCellLabel: 'Teacher Absence',
     teacherAbsenceCompactLabel: 'T.A.',
+    sendThisExamResult: 'Send This Exam Result',
+    sendAllExamsResultsFile: 'Send All Exams Results File',
+    teacherAbsenceFromDateLabel: 'From Date (First Day Missed)',
+    teacherAbsenceToDateLabel: 'To Date (Last Day Missed)',
+    teacherAbsenceResumeDateLabel: 'Classes Resume Date',
+    recentAbsenceNoticesTitle: 'Recent Absence Notices',
 }
 
 };

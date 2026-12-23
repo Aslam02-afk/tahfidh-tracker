@@ -110,38 +110,39 @@
 
 </main>
 
-<!-- ── Post-Exam "Send Result to Parent?" Modal ── -->
+<!-- ── Post-Exam "Send This Exam Result" Modal ── -->
 <div id="postExamShareModal" class="tt-modal" role="dialog" aria-modal="true" aria-labelledby="postExamModalTitle">
   <div class="tt-modal-box" style="max-width:420px;">
     <div class="tt-modal-header">
       <div class="tt-modal-title tt-icon-inline" id="postExamModalTitle">
         <span data-tt-icon="check-circle" data-tt-size="19" style="color:var(--success);"></span>
-        <span data-i18n="postExamSavedTitle">تم حفظ النتيجة — إرسال لولي الأمر؟</span>
+        <span data-i18n="sendThisExamResult">إرسال نتيجة هذا الاختبار</span>
       </div>
     </div>
 
     <div id="postExamSummaryBox" class="post-exam-summary-box"></div>
+    <div id="postExamErrorMsg" class="tan-warn-box" style="display:none;" role="alert"></div>
 
     <div class="post-exam-share-actions">
-      <button type="button" id="postExamWhatsappBtn" class="btn btn-success btn-full post-exam-btn">
-        <img src="icons/whatsapp icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
-        <span data-i18n="postExamSendMsg">إرسال رسالة واتساب</span>
+      <button type="button" id="postExamWhatsappBtn" class="btn btn-primary btn-full post-exam-btn" style="min-height:44px; background:#132B47; border-color:#132B47;">
+        <span data-tt-icon="send" data-tt-size="17"></span>
+        <span data-i18n="sendThisExamResult">إرسال نتيجة هذا الاختبار</span>
       </button>
-      <button type="button" id="postExamCopyBtn" class="btn btn-secondary btn-full post-exam-btn">
+      <button type="button" id="postExamCopyBtn" class="btn btn-secondary btn-full post-exam-btn" style="min-height:44px;">
         <span data-tt-icon="copy" data-tt-size="17"></span>
         <span data-i18n="postExamCopyMsg">نسخ رسالة النتيجة</span>
       </button>
       <div class="grid-2" style="gap:8px;">
-        <button type="button" id="postExamPictureBtn" class="btn btn-secondary post-exam-btn">
+        <button type="button" id="postExamPictureBtn" class="btn btn-secondary post-exam-btn" style="min-height:44px;">
           <span data-tt-icon="image" data-tt-size="17"></span>
           <span data-i18n="postExamSendPic">إرسال صورة</span>
         </button>
-        <button type="button" id="postExamPdfBtn" class="btn btn-secondary post-exam-btn">
+        <button type="button" id="postExamPdfBtn" class="btn btn-secondary post-exam-btn" style="min-height:44px;">
           <span data-tt-icon="file-text" data-tt-size="17"></span>
           <span data-i18n="postExamSendPdf">إرسال PDF</span>
         </button>
       </div>
-      <button type="button" id="postExamDoneBtn" class="btn btn-primary btn-full post-exam-btn" style="margin-top:4px;">
+      <button type="button" id="postExamDoneBtn" class="btn btn-secondary btn-full post-exam-btn" style="min-height:44px; margin-top:4px;">
         <span data-i18n="postExamDone">تم — العودة للسجل</span>
       </button>
     </div>

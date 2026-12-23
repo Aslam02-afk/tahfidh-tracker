@@ -444,31 +444,63 @@ function _buildReportTimeline(records, halaqah, fromDate, toDate) {
     ? getTeacherAbsencesInPeriod(halaqah, fromDate, toDate)
     : [];
   const items = [];
-  const taDatesMap = new Map();
+  const taDateToNotice = new Map();
+  const uniqueNoticesMap = new Map();
+
+  function registerNotice(n, fallbackDate) {
+    const fd = (n && (n.fromDate || n.date)) || fallbackDate;
+    const td = (n && (n.toDate || n.fromDate || n.date)) || fd;
+    const key = (n && n.id) || (fd + ':' + td);
+    if (!uniqueNoticesMap.has(key)) {
+      uniqueNoticesMap.set(key, Object.assign({}, n || {}, { fromDate: fd, toDate: td, date: fd }));
+    }
+    return uniqueNoticesMap.get(key);
+  }
 
   records.forEach(r => {
     if (isTeacherAbsent(r)) {
-      const matched = taNotices.find(n => n.date === r.date) || null;
-      taDatesMap.set(r.date, matched || { date: r.date, note: (r.teacherAbsenceMeta && r.teacherAbsenceMeta.note) || '' });
-      items.push({ kind: 'teacher_absent', date: r.date, notice: taDatesMap.get(r.date), record: r });
+      const matched = taNotices.find(n => r.date >= (n.fromDate || n.date) && r.date <= (n.toDate || n.date)) || null;
+      const meta = r.teacherAbsenceMeta || {};
+      const resolved = registerNotice(
+        matched || { id: r.teacherAbsenceNoticeId || meta.noticeId || '', fromDate: meta.fromDate || r.date, toDate: meta.toDate || r.date, note: meta.note || '' },
+        r.date
+      );
+      taDateToNotice.set(r.date, resolved);
+      items.push({ kind: 'teacher_absent', date: r.date, notice: resolved, record: r });
     } else {
       items.push({ kind: 'record', date: r.date, record: r });
     }
   });
 
-  // Ensure any class-level protected Teacher's Absence date in the period appears even if no per-student record existed
+  // Expand every class-level protected Teacher's Absence notice clipped to [fromDate .. toDate]
+  // so multi-week notices mark ONLY the dates falling inside this week's report while showing the full range in the footer note.
   const realDates = new Set(records.filter(r => !isTeacherAbsent(r)).map(r => r.date));
+  const weekends = halaqah && typeof getClassWeekendDays === 'function' ? getClassWeekendDays(halaqah) : [];
   taNotices.forEach(n => {
-    if (!taDatesMap.has(n.date) && !realDates.has(n.date)) {
-      taDatesMap.set(n.date, n);
-      items.push({ kind: 'teacher_absent', date: n.date, notice: n, record: null });
-    }
+    const nFrom = n.fromDate || n.date;
+    const nTo   = n.toDate || nFrom;
+    const clipStart = nFrom < fromDate ? fromDate : nFrom;
+    const clipEnd   = nTo   > toDate   ? toDate   : nTo;
+    const expanded = typeof expandDateRange === 'function' ? (expandDateRange(clipStart, clipEnd) || []) : [clipStart];
+    const registered = registerNotice(n, nFrom);
+    expanded.forEach(d => {
+      if (weekends.length) {
+        const dayStr = DAY_MAP[new Date(d + 'T00:00:00').getDay()];
+        if (weekends.includes(dayStr)) return;
+      }
+      if (halaqah && typeof getHolidayForDate === 'function' && getHolidayForDate(halaqah, d)) return;
+      if (!taDateToNotice.has(d) && !realDates.has(d)) {
+        taDateToNotice.set(d, registered);
+        items.push({ kind: 'teacher_absent', date: d, notice: registered, record: null });
+      }
+    });
   });
 
   holidayRanges.forEach(range => items.push({ kind: 'holiday', date: range.startDate, range }));
   items.sort((a, b) => a.date.localeCompare(b.date));
-  const teacherAbsenceDates = Array.from(taDatesMap.keys()).sort();
-  return { items, holidayRanges, teacherAbsenceDates };
+  const teacherAbsenceDates = Array.from(taDateToNotice.keys()).sort();
+  const teacherAbsenceNotices = Array.from(uniqueNoticesMap.values()).sort((a, b) => a.fromDate.localeCompare(b.fromDate));
+  return { items, holidayRanges, teacherAbsenceDates, teacherAbsenceNotices };
 }
 
 // ====================================================
@@ -486,7 +518,7 @@ function buildWeeklyReportText(studentId, classId, fromDate, toDate) {
   const records     = _getRecords(studentId, fromDate, toDate, classId);
   const tlInfo      = _buildReportTimeline(records, halaqah, fromDate, toDate);
   const timeline    = tlInfo.items;
-  const taDates     = tlInfo.teacherAbsenceDates;
+  const taNotices   = tlInfo.teacherAbsenceNotices || [];
   const isAr        = getLang() === 'ar';
   const locale      = isAr ? 'ar-SA' : 'en-US';
   const fromLabel   = new Date(fromDate + 'T00:00:00').toLocaleDateString(locale);
@@ -546,9 +578,9 @@ function buildWeeklyReportText(studentId, classId, fromDate, toDate) {
         text += t('rptWeeklyRating') + ' ' + weekRating + '\n\n';
       }
     }
-    if (taDates.length) {
-      taDates.forEach(d => {
-        text += _taFormalFooterNote(d, true) + '\n';
+    if (taNotices.length) {
+      taNotices.forEach(n => {
+        text += _taFormalFooterNote(n, true) + '\n';
       });
       text += _taLegendText(true) + '\n\n';
     }
@@ -588,9 +620,9 @@ function buildWeeklyReportText(studentId, classId, fromDate, toDate) {
         text += t('rptWeeklyRating') + ' ' + weekRating + '\n\n';
       }
     }
-    if (taDates.length) {
-      taDates.forEach(d => {
-        text += _taFormalFooterNote(d, false) + '\n';
+    if (taNotices.length) {
+      taNotices.forEach(n => {
+        text += _taFormalFooterNote(n, false) + '\n';
       });
       text += _taLegendText(false) + '\n\n';
     }
@@ -666,6 +698,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   const tlInfo      = _buildReportTimeline(records, halaqah, fromDate, toDate);
   const timeline    = tlInfo.items;
   const taDates     = tlInfo.teacherAbsenceDates;
+  const taNotices   = tlInfo.teacherAbsenceNotices || [];
 
   function renderHolidayRow(range, spanCols) {
     const holidayLabel = formatHolidayRangeText(range, isAr);
@@ -999,10 +1032,10 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         : '')
     + '</div>';
 
-  const taFooterNotesHtml = taDates.length
+  const taFooterNotesHtml = taNotices.length
     ? '<div class="ta-footer-notice">'
         + '<div class="ta-footer-notice-title">' + (typeof ttIcon === 'function' ? ttIcon('shield', { size: 15 }) : '') + ' <span>' + escapeHtml(isAr ? 'إشعار اعتذار المعلم' : "Teacher's Absence Notice") + '</span></div>'
-        + taDates.map(d => '<div class="ta-footer-notice-item">' + escapeHtml(_taFormalFooterNote(d, isAr)) + '</div>').join('')
+        + taNotices.map(n => '<div class="ta-footer-notice-item">' + escapeHtml(_taFormalFooterNote(n, isAr)) + '</div>').join('')
         + '<div class="ta-footer-legend">' + escapeHtml(_taLegendText(isAr)) + '</div>'
       + '</div>'
     : '';

@@ -1374,19 +1374,75 @@ function computeAttendanceSummary(records) {
   };
 }
 
+/**
+ * Expands an inclusive [fromDate .. toDate] range using strictly local calendar dates
+ * (new Date(y, m - 1, d)) so there are never UTC/timezone day-shift bugs.
+ * Returns an array of 'YYYY-MM-DD' strings, or null if either date is invalid or toDate < fromDate.
+ */
+function expandDateRange(fromDate, toDate) {
+  const s = String(fromDate || '').trim();
+  const e = String(toDate == null || toDate === '' ? s : toDate).trim();
+  const re = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const ms = re.exec(s);
+  const me = re.exec(e);
+  if (!ms || !me) return null;
+
+  const sy = Number(ms[1]), sm = Number(ms[2]), sd = Number(ms[3]);
+  const ey = Number(me[1]), em = Number(me[2]), ed = Number(me[3]);
+  const startDt = new Date(sy, sm - 1, sd);
+  const endDt   = new Date(ey, em - 1, ed);
+  if (
+    startDt.getFullYear() !== sy || startDt.getMonth() !== sm - 1 || startDt.getDate() !== sd ||
+    endDt.getFullYear()   !== ey || endDt.getMonth()   !== em - 1 || endDt.getDate()   !== ed
+  ) {
+    return null;
+  }
+  if (endDt < startDt) return null;
+
+  const out = [];
+  const cursor = new Date(sy, sm - 1, sd);
+  let guard = 0;
+  while (cursor <= endDt && guard < 366) {
+    guard++;
+    const y = cursor.getFullYear();
+    const m = String(cursor.getMonth() + 1).padStart(2, '0');
+    const d = String(cursor.getDate()).padStart(2, '0');
+    out.push(`${y}-${m}-${d}`);
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return out;
+}
+
+function _normalizeTeacherAbsenceNotice(n) {
+  if (!n || typeof n !== 'object') return null;
+  const fromDate = String(n.fromDate || n.date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) return null;
+  const rawTo = String(n.toDate || fromDate).trim();
+  const toDate = (/^\d{4}-\d{2}-\d{2}$/.test(rawTo) && rawTo >= fromDate) ? rawTo : fromDate;
+  const dates = expandDateRange(fromDate, toDate) || [fromDate];
+  return Object.assign({}, n, {
+    date: fromDate,
+    fromDate: fromDate,
+    toDate: toDate,
+    dayCount: dates.length,
+    resumeDate: /^\d{4}-\d{2}-\d{2}$/.test(String(n.resumeDate || '').trim()) ? String(n.resumeDate).trim() : ''
+  });
+}
+
 function getClassTeacherAbsences(halaqah) {
   if (!halaqah || !Array.isArray(halaqah.teacherAbsenceNotices)) return [];
   return halaqah.teacherAbsenceNotices
-    .filter(n => n && n.date && /^\d{4}-\d{2}-\d{2}$/.test(n.date))
-    .slice()
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .map(_normalizeTeacherAbsenceNotice)
+    .filter(Boolean)
+    .sort((a, b) => b.fromDate.localeCompare(a.fromDate));
 }
 
 function getTeacherAbsenceForDate(halaqah, dateStr) {
   if (!halaqah || !dateStr) return null;
   const list = getClassTeacherAbsences(halaqah);
   for (let i = 0; i < list.length; i++) {
-    if (list[i].date === dateStr) return list[i];
+    const n = list[i];
+    if (dateStr >= n.fromDate && dateStr <= n.toDate) return n;
   }
   return null;
 }
@@ -1399,32 +1455,49 @@ function isTeacherAbsenceProtectedDate(halaqah, dateStr) {
 function getTeacherAbsencesInPeriod(halaqah, fromDate, toDate) {
   if (!halaqah || !fromDate || !toDate || fromDate > toDate) return [];
   return getClassTeacherAbsences(halaqah)
-    .filter(n => n.protectAttendance && n.date >= fromDate && n.date <= toDate)
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .filter(n => n.protectAttendance && n.toDate >= fromDate && n.fromDate <= toDate)
+    .sort((a, b) => a.fromDate.localeCompare(b.fromDate));
 }
 
-function getExistingRecordsForDate(classId, dateStr, ignoreNoticeId) {
-  if (!classId || !dateStr) return [];
+function getExistingRecordsForDateRange(classId, fromDate, toDate, ignoreNoticeId) {
+  const dates = expandDateRange(fromDate, toDate);
+  if (!classId || !dates || !dates.length) {
+    return { datesWithRecords: [], count: 0, records: [] };
+  }
+  const dateSet = new Set(dates);
   const data = dbLoad();
-  return data.records.filter(r => {
-    if (r.classId !== classId || r.date !== dateStr) return false;
+  const matched = data.records.filter(r => {
+    if (r.classId !== classId || !dateSet.has(r.date)) return false;
     if (r.autoAbsent) return false;
     if (isTeacherAbsentRecord(r)) {
       if (!ignoreNoticeId || r.teacherAbsenceNoticeId === ignoreNoticeId) return false;
     }
     return true;
   });
+  const datesWithRecords = Array.from(new Set(matched.map(r => r.date))).sort();
+  return { datesWithRecords, count: matched.length, records: matched };
 }
 
-function _removeTeacherAbsenceMarkersInData(data, classId, noticeId, dateStr) {
-  const removedStudentIds = new Set();
+function getExistingRecordsForDate(classId, dateStr, ignoreNoticeId) {
+  return getExistingRecordsForDateRange(classId, dateStr, dateStr, ignoreNoticeId).records;
+}
+
+function _removeTeacherAbsenceMarkersInData(data, classId, noticeId, dateListOrSingle) {
+  const dates = Array.isArray(dateListOrSingle)
+    ? dateListOrSingle
+    : (dateListOrSingle ? [dateListOrSingle] : []);
+  const dateSet = new Set(dates);
+  let removedCount = 0;
+  const affectedDates = new Set(dates);
+
   data.records = data.records.filter(r => {
     if (r.classId !== classId) return true;
     if (!isTeacherAbsentRecord(r)) return true;
-    const matchesNotice = noticeId && r.teacherAbsenceNoticeId === noticeId;
-    const matchesDate = dateStr && r.date === dateStr && (!r.teacherAbsenceNoticeId || r.teacherAbsenceNoticeId === noticeId);
+    const matchesNotice = Boolean(noticeId && r.teacherAbsenceNoticeId === noticeId);
+    const matchesDate = Boolean(dateSet.has(r.date) && (!r.teacherAbsenceNoticeId || !noticeId || r.teacherAbsenceNoticeId === noticeId));
     if (matchesNotice || matchesDate) {
-      removedStudentIds.add(r.studentId);
+      affectedDates.add(r.date);
+      removedCount++;
       return false;
     }
     return true;
@@ -1432,25 +1505,42 @@ function _removeTeacherAbsenceMarkersInData(data, classId, noticeId, dateStr) {
 
   data.students.forEach(s => {
     if (s.classId !== classId) return;
-    if (s.attendance && dateStr && s.attendance[dateStr] === 'teacher_absent') {
-      delete s.attendance[dateStr];
+    if (s.attendance) {
+      affectedDates.forEach(d => {
+        if (s.attendance[d] === 'teacher_absent') {
+          delete s.attendance[d];
+        }
+      });
     }
     const sRecs = data.records.filter(r => r.studentId === s.id);
     s.absences = sRecs.filter(r => r.attendance === 'absent').length;
     s.late     = sRecs.filter(r => r.attendance === 'late').length;
   });
-  return removedStudentIds.size;
+  return removedCount;
 }
 
 /**
- * Saves or updates a Teacher's Absence Notice and applies/removes protected `teacher_absent`
- * markers without silently overwriting existing real student records.
- * options.existingStrategy: 'skip' (default — keeps existing student records intact) | 'overwrite' (only after explicit user confirmation)
+ * Saves or updates a single-day or multi-day (fromDate -> toDate) Teacher's Absence Notice
+ * and applies/removes protected `teacher_absent` markers across every day in [fromDate .. toDate]
+ * without silently overwriting existing real student records.
  */
 function saveTeacherAbsenceNotice(classId, noticeInput, options) {
   const opts = options || {};
   const strategy = opts.existingStrategy === 'overwrite' ? 'overwrite' : 'skip';
-  if (!classId || !noticeInput || !noticeInput.date || !/^\d{4}-\d{2}-\d{2}$/.test(noticeInput.date)) {
+  if (!classId || !noticeInput) {
+    return { ok: false, error: 'invalid_date' };
+  }
+
+  const fromDate = String(noticeInput.fromDate || noticeInput.date || '').trim();
+  const toDate   = String(noticeInput.toDate == null || noticeInput.toDate === '' ? fromDate : noticeInput.toDate).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate)) {
+    return { ok: false, error: 'invalid_date' };
+  }
+  if (toDate < fromDate) {
+    return { ok: false, error: 'end_before_start' };
+  }
+  const rangeDates = expandDateRange(fromDate, toDate);
+  if (!rangeDates || !rangeDates.length) {
     return { ok: false, error: 'invalid_date' };
   }
 
@@ -1472,19 +1562,29 @@ function saveTeacherAbsenceNotice(classId, noticeInput, options) {
   const nowIso = new Date().toISOString();
   const existingIdx = noticeInput.id
     ? halaqah.teacherAbsenceNotices.findIndex(n => n.id === noticeInput.id)
-    : halaqah.teacherAbsenceNotices.findIndex(n => n.date === noticeInput.date);
+    : halaqah.teacherAbsenceNotices.findIndex(n => (n.fromDate || n.date) === fromDate && (n.toDate || n.date) === toDate);
 
-  const prevNotice = existingIdx >= 0 ? halaqah.teacherAbsenceNotices[existingIdx] : null;
+  const prevNotice = existingIdx >= 0 ? _normalizeTeacherAbsenceNotice(halaqah.teacherAbsenceNotices[existingIdx]) : null;
   const noticeId = (prevNotice && prevNotice.id) || noticeInput.id || ('tan_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7));
 
-  // If the date of an edited notice changed, clean up old date's auto-created markers first
-  if (prevNotice && prevNotice.date !== noticeInput.date) {
-    _removeTeacherAbsenceMarkersInData(data, classId, noticeId, prevNotice.date);
+  // If editing an existing notice, first remove ONLY its previous auto-created teacher_absent markers
+  // so shortened/shifted ranges cleanly release dropped dates without touching unrelated records.
+  let removedCount = 0;
+  if (prevNotice) {
+    const prevDates = expandDateRange(prevNotice.fromDate, prevNotice.toDate) || [prevNotice.fromDate];
+    removedCount = _removeTeacherAbsenceMarkersInData(data, classId, noticeId, prevDates);
   }
+
+  const rawResume = String(noticeInput.resumeDate || '').trim();
+  const resumeDate = /^\d{4}-\d{2}-\d{2}$/.test(rawResume) ? rawResume : '';
 
   const notice = {
     id: noticeId,
-    date: noticeInput.date,
+    date: fromDate,
+    fromDate: fromDate,
+    toDate: toDate,
+    dayCount: rangeDates.length,
+    resumeDate: resumeDate,
     mode: mode,
     protectAttendance: protectAttendance,
     substituteName: mode === 'substitute' ? String(noticeInput.substituteName || '').trim() : '',
@@ -1503,58 +1603,68 @@ function saveTeacherAbsenceNotice(classId, noticeInput, options) {
 
   let protectedCount = 0;
   let skippedCount = 0;
-  let removedCount = 0;
+  const skippedDatesSet = new Set();
 
   if (!protectAttendance) {
-    removedCount = _removeTeacherAbsenceMarkersInData(data, classId, notice.id, notice.date);
+    if (!prevNotice) {
+      removedCount = _removeTeacherAbsenceMarkersInData(data, classId, notice.id, rangeDates);
+    }
   } else {
     const classStudents = data.students.filter(s => s.classId === classId);
     classStudents.forEach(s => {
-      const recIdx = data.records.findIndex(r => r.studentId === s.id && r.date === notice.date);
-      const existingRec = recIdx >= 0 ? data.records[recIdx] : null;
-      const isRealExisting = Boolean(
-        existingRec &&
-        !existingRec.autoAbsent &&
-        !isTeacherAbsentRecord(existingRec)
-      );
+      rangeDates.forEach(d => {
+        const recIdx = data.records.findIndex(r => r.studentId === s.id && r.date === d);
+        const existingRec = recIdx >= 0 ? data.records[recIdx] : null;
+        const isRealExisting = Boolean(
+          existingRec &&
+          !existingRec.autoAbsent &&
+          !isTeacherAbsentRecord(existingRec)
+        );
 
-      if (isRealExisting && strategy !== 'overwrite') {
-        skippedCount++;
-        return;
-      }
+        if (isRealExisting && strategy !== 'overwrite') {
+          skippedCount++;
+          skippedDatesSet.add(d);
+          return;
+        }
 
-      const markerRec = {
-        studentId: s.id,
-        classId: classId,
-        date: notice.date,
-        attendance: 'teacher_absent',
-        status: 'teacher_absent',
-        teacherAbsenceNoticeId: notice.id,
-        teacherAbsenceMeta: {
-          date: notice.date,
-          mode: notice.mode,
-          substituteName: notice.substituteName,
-          note: notice.note,
-          lang: notice.lang
-        },
-        teacherComments: '',
-        noHifdh: true,
-        tahfidhEnabled: false,
-        murajaahEnabled: false
-      };
+        const markerRec = {
+          studentId: s.id,
+          classId: classId,
+          date: d,
+          attendance: 'teacher_absent',
+          status: 'teacher_absent',
+          teacherAbsenceNoticeId: notice.id,
+          teacherAbsenceMeta: {
+            noticeId: notice.id,
+            date: d,
+            fromDate: fromDate,
+            toDate: toDate,
+            resumeDate: resumeDate,
+            mode: notice.mode,
+            substituteName: notice.substituteName,
+            note: notice.note,
+            lang: notice.lang
+          },
+          teacherComments: '',
+          noHifdh: true,
+          tahfidhEnabled: false,
+          murajaahEnabled: false
+        };
 
-      if (recIdx >= 0) {
-        data.records[recIdx] = markerRec;
-      } else {
-        data.records.unshift(markerRec);
-      }
+        if (recIdx >= 0) {
+          data.records[recIdx] = markerRec;
+        } else {
+          data.records.unshift(markerRec);
+        }
 
-      if (!s.attendance) s.attendance = {};
-      s.attendance[notice.date] = 'teacher_absent';
+        if (!s.attendance) s.attendance = {};
+        s.attendance[d] = 'teacher_absent';
+        protectedCount++;
+      });
+
       const sRecs = data.records.filter(r => r.studentId === s.id);
       s.absences = sRecs.filter(r => r.attendance === 'absent').length;
       s.late     = sRecs.filter(r => r.attendance === 'late').length;
-      protectedCount++;
     });
   }
 
@@ -1562,8 +1672,10 @@ function saveTeacherAbsenceNotice(classId, noticeInput, options) {
   return {
     ok: Boolean(saved),
     notice: notice,
+    dates: rangeDates,
     protectedCount: protectedCount,
     skippedCount: skippedCount,
+    skippedDates: Array.from(skippedDatesSet).sort(),
     removedCount: removedCount
   };
 }
@@ -1577,9 +1689,10 @@ function deleteTeacherAbsenceNotice(classId, noticeId) {
   }
   const idx = halaqah.teacherAbsenceNotices.findIndex(n => n.id === noticeId);
   if (idx < 0) return { ok: false, removedCount: 0 };
-  const target = halaqah.teacherAbsenceNotices[idx];
+  const target = _normalizeTeacherAbsenceNotice(halaqah.teacherAbsenceNotices[idx]);
   halaqah.teacherAbsenceNotices.splice(idx, 1);
-  const removedCount = _removeTeacherAbsenceMarkersInData(data, classId, noticeId, target.date);
+  const targetDates = target ? (expandDateRange(target.fromDate, target.toDate) || [target.fromDate]) : [];
+  const removedCount = _removeTeacherAbsenceMarkersInData(data, classId, noticeId, targetDates);
   const saved = dbSave(data);
   return { ok: Boolean(saved), removedCount: removedCount, notice: target };
 }

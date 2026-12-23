@@ -1112,20 +1112,7 @@
     }
   })();
 
-  // ── 5. Teacher's Absence Notice Manager & Attendance Protection Composer ─
-  let _tanState = {
-    lang: isAr ? 'ar' : 'en',
-    previewMode: 'card',
-    logoUrl: '',
-    userEditedNote: false
-  };
-
-  function closeTeacherAbsenceModal() {
-    const m = qs('teacherAbsenceModal');
-    if (m) m.classList.remove('show');
-  }
-  window.closeTeacherAbsenceModal = closeTeacherAbsenceModal;
-
+  // ── 5. Teacher's Absence Notice Manager (Delegates to Shared From->To Range Composer) ─
   function renderTeacherAbsenceList() {
     halaqah = getHalaqahById(classId) || halaqah;
     const listEl = qs('teacherAbsenceList');
@@ -1144,6 +1131,12 @@
     listEl.innerHTML = notices.map(n => {
       const safeId = escapeHtml(n.id);
       const modeTxt = TA ? TA.getModeLabel(n.mode, isAr ? 'ar' : 'en') : n.mode;
+      const rangeTxt = n.toDate > n.fromDate
+        ? `${formatPrettyDate(n.fromDate)} → ${formatPrettyDate(n.toDate)}`
+        : formatPrettyDate(n.fromDate);
+      const daysTxt = TA && typeof TA.formatDayCount === 'function'
+        ? TA.formatDayCount(n.dayCount || 1, isAr ? 'ar' : 'en')
+        : String(n.dayCount || 1);
       const protBadge = n.protectAttendance
         ? `<span class="cs-holiday-badge cs-badge-active">${escapeHtml(isAr ? 'الطلاب معذورون' : 'Excused')}</span>`
         : `<span class="cs-holiday-badge cs-badge-past">${escapeHtml(isAr ? 'حضور اعتيادي' : 'Normal Roll Call')}</span>`;
@@ -1152,7 +1145,8 @@
         <div class="cs-holiday-item" data-tan-id="${safeId}">
           <div style="flex:1; min-width:170px;">
             <div style="font-weight:800; font-size:0.9rem;">
-              ${escapeHtml(formatPrettyDate(n.date))}
+              ${escapeHtml(rangeTxt)}
+              <span class="class-recent-day-pill">${escapeHtml(daysTxt)}</span>
               ${protBadge}
             </div>
             <div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">
@@ -1173,192 +1167,20 @@
     }).join('');
   }
 
-  function readTanComposerPayload() {
-    halaqah = getHalaqahById(classId) || halaqah;
-    const prof = typeof getMadrasaProfile === 'function' ? getMadrasaProfile() : { name: '' };
-    const mode = qs('tanMode') ? qs('tanMode').value : 'cancelled';
-    const protectAttendance = mode === 'substitute'
-      ? false
-      : Boolean(qs('tanProtectToggle') ? qs('tanProtectToggle').checked : true);
-    return {
-      id: (qs('tanEditingId')?.value || '').trim(),
-      lang: _tanState.lang,
-      mode: mode,
-      protectAttendance: protectAttendance,
-      madrasaName: (halaqah && halaqah.madrasaName) || prof.name || '',
-      className: (halaqah && halaqah.name) || '',
-      teacherName: (halaqah && halaqah.teacher) || '',
-      substituteName: (qs('tanSubstituteName')?.value || '').trim(),
-      date: (qs('tanDate')?.value || '').trim(),
-      includeHijri: qs('tanIncludeHijri') ? qs('tanIncludeHijri').checked : true,
-      note: (qs('tanNote')?.value || '').trim(),
-      logoUrl: _tanState.logoUrl
-    };
-  }
-
-  function syncTanModeAndWarnings() {
-    const mode = qs('tanMode') ? qs('tanMode').value : 'cancelled';
-    const subWrap = qs('tanSubstituteWrap');
-    const protBox = qs('tanProtectBox');
-    const subHint = qs('tanSubstituteHintBox');
-    const protToggle = qs('tanProtectToggle');
-
-    if (mode === 'substitute') {
-      if (subWrap) subWrap.style.display = '';
-      if (protBox) protBox.style.display = 'none';
-      if (subHint) subHint.style.display = 'flex';
-      if (protToggle) protToggle.checked = false;
-    } else {
-      if (subWrap) subWrap.style.display = 'none';
-      if (protBox) protBox.style.display = '';
-      if (subHint) subHint.style.display = 'none';
+  function openTeacherAbsenceComposer(existingNotice, prefillDate) {
+    if (window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.openComposerModal === 'function') {
+      window.TahfidhTeacherAbsence.openComposerModal(classId, {
+        notice: existingNotice || null,
+        prefillDate: prefillDate || '',
+        onSaved: renderTeacherAbsenceList,
+        onDeleted: renderTeacherAbsenceList
+      });
     }
-
-    // Inline warning if real student records already exist on selected date
-    const warnBox = qs('tanExistingWarnBox');
-    const warnTxt = qs('tanExistingWarnText');
-    const dateVal = qs('tanDate') ? qs('tanDate').value : '';
-    const editId  = qs('tanEditingId') ? qs('tanEditingId').value : '';
-    const protectOn = mode !== 'substitute' && Boolean(protToggle && protToggle.checked);
-
-    if (warnBox && warnTxt) {
-      if (protectOn && dateVal && typeof getExistingRecordsForDate === 'function') {
-        const existing = getExistingRecordsForDate(classId, dateVal, editId);
-        if (existing.length > 0) {
-          warnTxt.textContent = isAr
-            ? `تنبيه: يوجد حالياً ${existing.length} سجل حضور/تلاوة محفوظ لهذا التاريخ. سيتم الحفاظ على السجلات الموجودة وعدم استبدالها تلقائياً عند الحفظ.`
-            : `Note: ${existing.length} student record(s) already exist for this date. Existing records will be safely preserved unless you explicitly confirm otherwise.`;
-          warnBox.style.display = 'flex';
-        } else {
-          warnBox.style.display = 'none';
-        }
-      } else {
-        warnBox.style.display = 'none';
-      }
-    }
-  }
-
-  function renderTanPreview() {
-    const TA = window.TahfidhTeacherAbsence;
-    if (!TA) return;
-    syncTanModeAndWarnings();
-    const payload = readTanComposerPayload();
-    const cardWrap = qs('tanCardPreviewWrap');
-    const textWrap = qs('tanTextPreviewWrap');
-
-    if (cardWrap) {
-      cardWrap.innerHTML = TA.renderOfficialAbsenceCardHtml(payload);
-      cardWrap.style.display = _tanState.previewMode === 'card' ? 'block' : 'none';
-    }
-    if (textWrap) {
-      textWrap.textContent = TA.buildOfficialAbsenceText(payload);
-      textWrap.setAttribute('dir', payload.lang === 'en' ? 'ltr' : 'rtl');
-      textWrap.style.display = _tanState.previewMode === 'text' ? 'block' : 'none';
-    }
-
-    document.querySelectorAll('#tanLangGroup [data-tan-lang]').forEach(btn => {
-      const active = btn.dataset.tanLang === _tanState.lang;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-    document.querySelectorAll('#tanPreviewModeGroup [data-tan-preview]').forEach(btn => {
-      const active = btn.dataset.tanPreview === _tanState.previewMode;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-  }
-
-  async function openTeacherAbsenceComposer(existingNotice, prefillDate) {
-    const TA = window.TahfidhTeacherAbsence;
-    const modal = qs('teacherAbsenceModal');
-    if (!TA || !modal) return;
-
-    halaqah = getHalaqahById(classId) || halaqah;
-    _tanState.logoUrl = await resolveNoticeLogoUrl(halaqah);
-    _tanState.previewMode = 'card';
-
-    const todayStr = getNowInTimezone(halaqah.timezone).dateStr;
-    const notice = existingNotice || null;
-
-    _tanState.lang = (notice && notice.lang) || (isAr ? 'ar' : 'en');
-    _tanState.userEditedNote = Boolean(notice && notice.note);
-
-    if (qs('tanEditingId')) qs('tanEditingId').value = notice ? notice.id : '';
-    if (qs('tanDate')) qs('tanDate').value = (notice && notice.date) || prefillDate || todayStr;
-    if (qs('tanMode')) qs('tanMode').value = (notice && notice.mode) || 'cancelled';
-    if (qs('tanSubstituteName')) qs('tanSubstituteName').value = (notice && notice.substituteName) || '';
-    if (qs('tanProtectToggle')) qs('tanProtectToggle').checked = notice ? Boolean(notice.protectAttendance) : true;
-    if (qs('tanIncludeHijri')) qs('tanIncludeHijri').checked = true;
-    if (qs('tanNote')) qs('tanNote').value = (notice && notice.note) || TA.getDefaultAbsenceNote(_tanState.lang, (notice && notice.mode) || 'cancelled');
-    if (qs('tanDeleteBtn')) qs('tanDeleteBtn').style.display = notice ? 'inline-flex' : 'none';
-    if (qs('tanCopyImgBtn')) qs('tanCopyImgBtn').style.display = TA.supportsCopyImage() ? 'inline-flex' : 'none';
-
-    renderTanPreview();
-    modal.classList.add('show');
-    if (typeof hydrateIcons === 'function') hydrateIcons(modal);
-  }
-
-  async function persistTeacherAbsenceFromComposer(showSuccessToast) {
-    const payload = readTanComposerPayload();
-    if (!payload.date) {
-      showToast(isAr ? 'يرجى اختيار تاريخ الجلسة' : 'Please select the session date', 'warn');
-      return null;
-    }
-
-    let existingStrategy = 'skip';
-    if (payload.protectAttendance && typeof getExistingRecordsForDate === 'function') {
-      const existing = getExistingRecordsForDate(classId, payload.date, payload.id);
-      if (existing.length > 0) {
-        const keepConfirmed = await showConfirm(
-          isAr
-            ? `يوجد ${existing.length} طالب لديهم سجلات محفوظة في هذا التاريخ. سيتم الاحتفاظ بسجلاتهم وعدم تعديلها، وعذر بقية الطلاب فقط. هل تريد المتابعة؟`
-            : `${existing.length} student(s) already have saved records on this date. Their existing records will be preserved untouched, and only remaining students will be marked excused. Continue?`,
-          {
-            title: isAr ? 'حماية السجلات الموجودة' : 'Existing Records Found',
-            confirmText: isAr ? 'حفظ مع الإبقاء على السجلات' : 'Save & Keep Existing',
-            cancelText: isAr ? 'إلغاء' : 'Cancel'
-          }
-        );
-        if (!keepConfirmed) return null;
-        existingStrategy = 'skip';
-      }
-    }
-
-    const res = saveTeacherAbsenceNotice(classId, payload, { existingStrategy });
-    if (!res || !res.ok) {
-      showToast(isAr ? 'تعذّر حفظ إشعار الاعتذار' : 'Could not save absence notice', 'error');
-      return null;
-    }
-
-    if (qs('tanEditingId')) qs('tanEditingId').value = res.notice.id;
-    if (qs('tanDeleteBtn')) qs('tanDeleteBtn').style.display = 'inline-flex';
-    renderTeacherAbsenceList();
-    renderTanPreview();
-
-    if (showSuccessToast) {
-      let msg;
-      if (res.notice.protectAttendance) {
-        msg = res.skippedCount > 0
-          ? (isAr
-              ? `تم حفظ الإشعار وحماية ${res.protectedCount} طالب (مع الإبقاء على ${res.skippedCount} سجل سابق)`
-              : `Notice saved: ${res.protectedCount} student(s) excused (${res.skippedCount} existing record(s) kept)`)
-          : (isAr
-              ? `تم حفظ إشعار الاعتذار وعذر ${res.protectedCount} طالب دون غياب`
-              : `Absence notice saved: ${res.protectedCount} student(s) excused (0 absences)`);
-      } else {
-        msg = isAr ? 'تم حفظ الإشعار مع إبقاء تسجيل الحضور المعتاد' : 'Notice saved with normal attendance taking';
-      }
-      showToast(msg, 'ok', 4200);
-    }
-    return res;
   }
 
   (function bindTeacherAbsenceEvents() {
     const newBtn = qs('openNewTeacherAbsenceBtn');
     if (newBtn) newBtn.onclick = () => openTeacherAbsenceComposer(null);
-
-    const closeBtn = qs('teacherAbsenceCloseBtn');
-    if (closeBtn) closeBtn.onclick = closeTeacherAbsenceModal;
 
     const listEl = qs('teacherAbsenceList');
     if (listEl) {
@@ -1377,8 +1199,8 @@
         } else if (action === 'delete') {
           const ok = await showConfirm(
             isAr
-              ? 'سيتم حذف إشعار الاعتذار وإزالة علامة اعتذار المعلم التلقائية لهذا التاريخ دون المساس بأي سجلات أخرى. هل تريد المتابعة؟'
-              : 'This will remove the absence notice and undo only the auto-created Teacher Absence markers for this date without touching unrelated records. Continue?',
+              ? 'سيتم حذف إشعار الاعتذار وإزالة علامة اعتذار المعلم التلقائية لجميع أيامه دون المساس بأي سجلات أخرى. هل تريد المتابعة؟'
+              : 'This will remove the absence notice and undo only its auto-created Teacher Absence markers across all its dates without touching unrelated records. Continue?',
             {
               title: isAr ? 'حذف إشعار الاعتذار' : 'Delete Absence Notice',
               confirmText: isAr ? 'حذف وإلغاء الحماية' : 'Delete & Undo',
@@ -1389,157 +1211,9 @@
           if (!ok) return;
           deleteTeacherAbsenceNotice(classId, id);
           renderTeacherAbsenceList();
-          showToast(isAr ? 'تم حذف الإشعار واستعادة التاريخ للتعديل' : 'Notice removed and date restored', 'ok');
+          showToast(isAr ? 'تم حذف الإشعار واستعادة الأيام للتعديل' : 'Notice removed and dates restored', 'ok');
         }
       });
-    }
-
-    const langGroup = qs('tanLangGroup');
-    if (langGroup) {
-      langGroup.addEventListener('click', function(e) {
-        const btn = e.target.closest('[data-tan-lang]');
-        if (!btn || !window.TahfidhTeacherAbsence) return;
-        _tanState.lang = btn.dataset.tanLang;
-        if (!_tanState.userEditedNote && qs('tanNote')) {
-          qs('tanNote').value = window.TahfidhTeacherAbsence.getDefaultAbsenceNote(_tanState.lang, qs('tanMode')?.value || 'cancelled');
-        }
-        renderTanPreview();
-      });
-    }
-
-    const previewGroup = qs('tanPreviewModeGroup');
-    if (previewGroup) {
-      previewGroup.addEventListener('click', function(e) {
-        const btn = e.target.closest('[data-tan-preview]');
-        if (!btn) return;
-        _tanState.previewMode = btn.dataset.tanPreview;
-        renderTanPreview();
-      });
-    }
-
-    if (qs('tanMode')) {
-      qs('tanMode').onchange = function() {
-        const nextMode = this.value;
-        if (qs('tanProtectToggle')) {
-          qs('tanProtectToggle').checked = (nextMode === 'cancelled' || nextMode === 'self_study');
-        }
-        if (!_tanState.userEditedNote && qs('tanNote') && window.TahfidhTeacherAbsence) {
-          qs('tanNote').value = window.TahfidhTeacherAbsence.getDefaultAbsenceNote(_tanState.lang, nextMode);
-        }
-        renderTanPreview();
-      };
-    }
-
-    ['tanDate', 'tanSubstituteName', 'tanProtectToggle', 'tanIncludeHijri'].forEach(id => {
-      const el = qs(id);
-      if (!el) return;
-      el.addEventListener('input', renderTanPreview);
-      el.addEventListener('change', renderTanPreview);
-    });
-
-    if (qs('tanNote')) {
-      qs('tanNote').addEventListener('input', function() {
-        _tanState.userEditedNote = true;
-        renderTanPreview();
-      });
-    }
-
-    if (qs('tanSaveBtn')) {
-      qs('tanSaveBtn').onclick = () => persistTeacherAbsenceFromComposer(true);
-    }
-
-    if (qs('tanDeleteBtn')) {
-      qs('tanDeleteBtn').onclick = async function() {
-        const editId = (qs('tanEditingId')?.value || '').trim();
-        if (!editId) return;
-        const ok = await showConfirm(
-          isAr
-            ? 'هل تريد حذف إشعار الاعتذار وإزالة علامة اعتذار المعلم لهذا التاريخ؟'
-            : 'Delete this absence notice and remove its auto-created Teacher Absence markers?',
-          {
-            title: isAr ? 'حذف إشعار الاعتذار' : 'Delete Absence Notice',
-            confirmText: isAr ? 'حذف وإلغاء الحماية' : 'Delete & Undo',
-            cancelText: isAr ? 'إلغاء' : 'Cancel',
-            danger: true
-          }
-        );
-        if (!ok) return;
-        deleteTeacherAbsenceNotice(classId, editId);
-        closeTeacherAbsenceModal();
-        renderTeacherAbsenceList();
-        showToast(isAr ? 'تم حذف الإشعار واستعادة التاريخ' : 'Notice removed and date restored', 'ok');
-      };
-    }
-
-    async function runTanBusy(btn, fn) {
-      if (!btn || btn.disabled) return;
-      btn.disabled = true;
-      btn.setAttribute('aria-busy', 'true');
-      try {
-        // Auto-save notice if not saved yet before sharing/downloading
-        const saved = await persistTeacherAbsenceFromComposer(false);
-        if (!saved) return;
-        await fn(readTanComposerPayload());
-      } catch (err) {
-        console.error('[TeacherAbsence] action failed:', err);
-        showToast(isAr ? 'تعذّر إتمام الإجراء' : 'Action failed', 'error');
-      } finally {
-        btn.disabled = false;
-        btn.removeAttribute('aria-busy');
-      }
-    }
-
-    if (qs('tanSharePicBtn')) {
-      qs('tanSharePicBtn').onclick = function() {
-        runTanBusy(this, async payload => {
-          const res = await window.TahfidhTeacherAbsence.shareAbsencePicture(payload);
-          if (res && res.method === 'download-fallback') {
-            showToast(isAr ? 'تم تحميل صورة الإشعار للمشاركة' : 'Notice picture downloaded for sharing', 'ok', 4000);
-          } else if (res && res.ok) {
-            showToast(isAr ? 'تمت مشاركة صورة الإشعار' : 'Notice picture shared', 'ok');
-          }
-        });
-      };
-    }
-    if (qs('tanDownloadPngBtn')) {
-      qs('tanDownloadPngBtn').onclick = function() {
-        runTanBusy(this, async payload => {
-          const res = await window.TahfidhTeacherAbsence.downloadAbsencePng(payload);
-          if (res && res.ok) showToast(isAr ? 'تم تحميل الإشعار بصيغة PNG' : 'PNG absence notice downloaded', 'ok');
-        });
-      };
-    }
-    if (qs('tanCopyImgBtn')) {
-      qs('tanCopyImgBtn').onclick = function() {
-        runTanBusy(this, async payload => {
-          const res = await window.TahfidhTeacherAbsence.copyAbsenceImageToClipboard(payload);
-          if (res && res.ok) showToast(isAr ? 'تم نسخ صورة الإشعار' : 'Notice image copied', 'ok');
-          else {
-            await window.TahfidhTeacherAbsence.downloadAbsencePng(payload);
-            showToast(isAr ? 'تم تحميل صورة الإشعار كبديل' : 'Notice PNG downloaded as fallback', 'info');
-          }
-        });
-      };
-    }
-    if (qs('tanShareTextBtn')) {
-      qs('tanShareTextBtn').onclick = function() {
-        runTanBusy(this, async payload => {
-          const res = await window.TahfidhTeacherAbsence.shareAbsenceText(payload);
-          if (res && res.method === 'clipboard' && res.ok) showToast(isAr ? 'تم نسخ نص الإشعار للمشاركة' : 'Notice text copied for sharing', 'ok');
-          else if (res && res.ok) showToast(isAr ? 'تمت مشاركة نص الإشعار' : 'Notice text shared', 'ok');
-        });
-      };
-    }
-    if (qs('tanCopyTextBtn')) {
-      qs('tanCopyTextBtn').onclick = function() {
-        runTanBusy(this, async payload => {
-          const text = window.TahfidhTeacherAbsence.buildOfficialAbsenceText(payload);
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(text);
-            showToast(isAr ? 'تم نسخ نص إشعار الاعتذار الرسمي' : 'Official absence notice text copied', 'ok');
-          }
-        });
-      };
     }
   })();
 
@@ -1556,7 +1230,7 @@
     const notices = typeof getClassTeacherAbsences === 'function' ? getClassTeacherAbsences(halaqah) : [];
     const matched = deepNoticeId
       ? notices.find(n => n.id === deepNoticeId)
-      : notices.find(n => n.date === deepNoticeDate);
+      : notices.find(n => deepNoticeDate >= n.fromDate && deepNoticeDate <= n.toDate);
     setTimeout(() => openTeacherAbsenceComposer(matched || null, deepNoticeDate || ''), 120);
   }
 })();

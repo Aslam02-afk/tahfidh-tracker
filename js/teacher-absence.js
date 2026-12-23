@@ -1,5 +1,5 @@
-// js/teacher-absence.js — Official Teacher's Absence Notice Generator, Shareable Picture & Weekly Report Formatters
-// Zero emojis; crisp formal institutional paper (#FAF8F3/#FFFFFF, #132B47 Navy, #D4AF4A Gold)
+// js/teacher-absence.js — Official Teacher's Absence Notice Generator (From Date -> To Date Range),
+// Shareable 1080x1350+ Picture, Shared Composer Modal, & Weekly Report Formatters (Zero Emojis)
 (function (root) {
   'use strict';
 
@@ -14,6 +14,32 @@
 
   function cleanStr(val) {
     return String(val == null ? '' : val).trim();
+  }
+
+  function localExpandRange(fromDate, toDate) {
+    if (typeof root.expandDateRange === 'function') {
+      return root.expandDateRange(fromDate, toDate);
+    }
+    const s = cleanStr(fromDate);
+    const e = cleanStr(toDate || s);
+    const re = /^(\d{4})-(\d{2})-(\d{2})$/;
+    const ms = re.exec(s);
+    const me = re.exec(e);
+    if (!ms || !me) return null;
+    const sy = Number(ms[1]), sm = Number(ms[2]), sd = Number(ms[3]);
+    const ey = Number(me[1]), em = Number(me[2]), ed = Number(me[3]);
+    const startDt = new Date(sy, sm - 1, sd);
+    const endDt = new Date(ey, em - 1, ed);
+    if (endDt < startDt) return null;
+    const out = [];
+    const cur = new Date(sy, sm - 1, sd);
+    let guard = 0;
+    while (cur <= endDt && guard < 366) {
+      guard++;
+      out.push(`${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`);
+      cur.setDate(cur.getDate() + 1);
+    }
+    return out;
   }
 
   function formatGregorian(ymd, lang) {
@@ -56,7 +82,36 @@
     if (typeof root.formatHijriDate === 'function') {
       return root.formatHijriDate(s, { lang: lang === 'en' ? 'en' : 'ar', includeWeekday: false });
     }
-    return '';
+    try {
+      const d = new Date(s + 'T00:00:00');
+      const loc = lang === 'en' ? 'en-US-u-ca-islamic-umalqura' : 'ar-SA-u-ca-islamic-umalqura';
+      return new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function formatDayCount(count, lang) {
+    const n = Math.max(1, Number(count) || 1);
+    if (lang === 'en') {
+      return n === 1 ? '1 day' : `${n} days`;
+    }
+    if (n === 1) return 'يوم واحد';
+    if (n === 2) return 'يومان';
+    if (n >= 3 && n <= 10) return `${n} أيام`;
+    return `${n} يوماً`;
+  }
+
+  function computeDefaultResumeDate(halaqah, toDate) {
+    const end = cleanStr(toDate);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) return '';
+    if (halaqah && typeof root.getNextClassDate === 'function') {
+      return root.getNextClassDate(halaqah, end) || '';
+    }
+    const p = end.split('-').map(Number);
+    const d = new Date(p[0], p[1] - 1, p[2]);
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   function buildAbsenceFilename(payload) {
@@ -67,8 +122,15 @@
       .replace(/[^\p{L}\p{N}]+/gu, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 40) || 'class';
-    const datePart = /^\d{4}-\d{2}-\d{2}$/.test(cleanStr(p.date)) ? cleanStr(p.date) : 'notice';
-    return `teacher-absence-notice-${slug}-${datePart}.png`;
+    const fromPart = /^\d{4}-\d{2}-\d{2}$/.test(cleanStr(p.fromDate || p.date))
+      ? cleanStr(p.fromDate || p.date)
+      : 'notice';
+    const rawTo = cleanStr(p.toDate || fromPart);
+    const toPart = (/^\d{4}-\d{2}-\d{2}$/.test(rawTo) && rawTo > fromPart) ? rawTo : fromPart;
+    if (toPart > fromPart) {
+      return `absence-notice-${slug}-${fromPart}-to-${toPart}.png`;
+    }
+    return `absence-notice-${slug}-${fromPart}.png`;
   }
 
   // ── Weekly Report Standardized Labels, Legend & Formal Footer Note ────────
@@ -83,8 +145,25 @@
       : "T.A. = Teacher's Absence Notice (Excused)";
   }
 
-  function formatWeeklyAbsenceNote(dateStr, isAr) {
-    const formatted = formatShortGregorian(dateStr, isAr) || cleanStr(dateStr);
+  function formatWeeklyAbsenceNote(dateOrNotice, isAr) {
+    let fromDate = '';
+    let toDate = '';
+    if (dateOrNotice && typeof dateOrNotice === 'object') {
+      fromDate = cleanStr(dateOrNotice.fromDate || dateOrNotice.date);
+      toDate = cleanStr(dateOrNotice.toDate || fromDate);
+    } else {
+      fromDate = cleanStr(dateOrNotice);
+      toDate = fromDate;
+    }
+    if (toDate && fromDate && toDate > fromDate) {
+      const fFmt = formatShortGregorian(fromDate, isAr) || fromDate;
+      const tFmt = formatShortGregorian(toDate, isAr) || toDate;
+      if (isAr) {
+        return `إشعار اعتذار المعلم — من ${fFmt} إلى ${tFmt}: لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.`;
+      }
+      return `Teacher's Absence Notice — From ${fFmt} to ${tFmt}: Sessions not held. Students are excused and not marked absent.`;
+    }
+    const formatted = formatShortGregorian(fromDate, isAr) || fromDate;
     if (isAr) {
       return `إشعار اعتذار المعلم — ${formatted}: لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.`;
     }
@@ -94,12 +173,12 @@
   function getDefaultAbsenceNote(lang, mode) {
     if (mode === 'self_study') {
       if (lang === 'en') {
-        return 'Students are kindly requested to revise their memorized portions at home during this session. No absence will be recorded.';
+        return 'Students are kindly requested to revise their memorized portions at home during this period. No absence will be recorded.';
       }
       if (lang === 'bilingual') {
-        return 'يُرجى من الطلاب مراجعة محفوظهم في المنزل خلال وقت الحلقة دون احتساب غياب.\nStudents are kindly requested to revise their memorized portions at home during this session. No absence will be recorded.';
+        return 'يُرجى من الطلاب مراجعة محفوظهم في المنزل خلال هذه الفترة دون احتساب غياب.\nStudents are kindly requested to revise their memorized portions at home during this period. No absence will be recorded.';
       }
-      return 'يُرجى من الطلاب مراجعة محفوظهم في المنزل خلال وقت الحلقة، ويُعدّ الجميع معذورين دون احتساب غياب.';
+      return 'يُرجى من الطلاب مراجعة محفوظهم في المنزل خلال هذه الفترة، ويُعدّ الجميع معذورين دون احتساب غياب.';
     }
     if (mode === 'substitute') {
       if (lang === 'en') {
@@ -111,12 +190,12 @@
       return 'ستُعقد الحلقة في موعدها بإشراف المعلم البديل مع تسجيل الحضور المعتاد.';
     }
     if (lang === 'en') {
-      return 'The session will not be held due to the teacher\'s absence. Students are excused and will not be marked absent. Please keep up daily revision at home.';
+      return 'Sessions will not be held during this period due to the teacher\'s absence. Students are excused and will not be marked absent. Please keep up daily revision at home.';
     }
     if (lang === 'bilingual') {
-      return 'تُعتذر الحلقة لهذا اليوم بسبب اعتذار المعلم، ويُعدّ الطلاب معذورين دون احتساب غياب.\nThe session will not be held due to the teacher\'s absence. Students are excused and will not be marked absent.';
+      return 'تُعتذر الحلقة خلال هذه الفترة بسبب اعتذار المعلم، ويُعدّ الطلاب معذورين دون احتساب غياب.\nSessions will not be held during this period due to the teacher\'s absence. Students are excused and will not be marked absent.';
     }
-    return 'تُعتذر الحلقة لهذا اليوم بسبب ظرف طارئ للمعلم، ويُعدّ جميع الطلاب معذورين دون احتساب غياب، ويُرجى الاستمرار في المراجعة المنزلية.';
+    return 'تُعتذر الحلقة خلال هذه الفترة بسبب ظرف طارئ للمعلم، ويُعدّ جميع الطلاب معذورين دون احتساب غياب، ويُرجى الاستمرار في المراجعة المنزلية.';
   }
 
   function getModeLabel(mode, lang) {
@@ -134,20 +213,51 @@
     const lang = (p.lang === 'en' || p.lang === 'bilingual') ? p.lang : 'ar';
     const mode = (p.mode === 'self_study' || p.mode === 'substitute') ? p.mode : 'cancelled';
     const protectAttendance = mode === 'substitute' ? false : Boolean(p.protectAttendance !== false);
+    const fromDate = cleanStr(p.fromDate || p.date);
+    const rawTo = cleanStr(p.toDate || fromDate);
+    const toDate = (rawTo && fromDate && rawTo >= fromDate) ? rawTo : fromDate;
+    const dates = (fromDate && toDate) ? (localExpandRange(fromDate, toDate) || [fromDate]) : [];
+    const dayCount = dates.length || 1;
     return {
-      lang: lang,
-      mode: mode,
-      protectAttendance: protectAttendance,
+      lang,
+      mode,
+      protectAttendance,
       madrasaName: cleanStr(p.madrasaName),
       className: cleanStr(p.className),
       teacherName: cleanStr(p.teacherName),
       substituteName: mode === 'substitute' ? cleanStr(p.substituteName) : '',
-      date: cleanStr(p.date),
+      date: fromDate,
+      fromDate,
+      toDate,
+      dayCount,
+      isMultiDay: Boolean(fromDate && toDate && toDate > fromDate),
+      resumeDate: cleanStr(p.resumeDate),
       issueDate: cleanStr(p.issueDate) || (typeof root.localDateStr === 'function' ? root.localDateStr() : new Date().toISOString().slice(0, 10)),
       includeHijri: p.includeHijri !== false,
       note: cleanStr(p.note),
       logoUrl: cleanStr(p.logoUrl)
     };
+  }
+
+  function formatDatePeriodDisplay(p, lang) {
+    if (!p.fromDate) return '';
+    if (!p.isMultiDay) {
+      const g = formatGregorian(p.fromDate, lang);
+      const h = p.includeHijri ? formatHijri(p.fromDate, lang) : '';
+      return lang === 'en'
+        ? `On ${g}${h ? ' (' + h + ')' : ''}`
+        : `بتاريخ ${g}${h ? ' (' + h + ')' : ''}`;
+    }
+    const gFrom = formatGregorian(p.fromDate, lang);
+    const gTo   = formatGregorian(p.toDate, lang);
+    const hFrom = p.includeHijri ? formatHijri(p.fromDate, lang) : '';
+    const hTo   = p.includeHijri ? formatHijri(p.toDate, lang) : '';
+    const countTxt = formatDayCount(p.dayCount, lang);
+    const hijriPart = (hFrom && hTo) ? ` (${hFrom} – ${hTo})` : '';
+    if (lang === 'en') {
+      return `From ${gFrom} to ${gTo} (${countTxt})${hijriPart}`;
+    }
+    return `من ${gFrom} إلى ${gTo} (${countTxt})${hijriPart}`;
   }
 
   function buildOfficialAbsenceText(rawPayload) {
@@ -166,10 +276,13 @@
       if (p.mode === 'substitute' && p.substituteName) {
         lines.push(`المعلم البديل: ${p.substituteName}`);
       }
-      if (p.date) {
-        const g = formatGregorian(p.date, 'ar');
-        const h = p.includeHijri ? formatHijri(p.date, 'ar') : '';
-        lines.push(`التاريخ: ${g}${h ? ' (' + h + ')' : ''}`);
+      if (p.fromDate) {
+        lines.push(`${p.isMultiDay ? 'فترة الاعتذار' : 'التاريخ'}: ${formatDatePeriodDisplay(p, 'ar')}`);
+      }
+      if (p.resumeDate) {
+        const rg = formatGregorian(p.resumeDate, 'ar');
+        const rh = p.includeHijri ? formatHijri(p.resumeDate, 'ar') : '';
+        lines.push(`تاريخ عودة المعلم / استئناف الحلقة: ${rg}${rh ? ' (' + rh + ')' : ''}`);
       }
       if (p.protectAttendance) {
         lines.push('حالة الحضور: الطلاب معذورون — لا يُحتسب غياب في سجل الحضور.');
@@ -195,10 +308,13 @@
       if (p.mode === 'substitute' && p.substituteName) {
         lines.push(`Substitute Teacher: ${p.substituteName}`);
       }
-      if (p.date) {
-        const g = formatGregorian(p.date, 'en');
-        const h = p.includeHijri ? formatHijri(p.date, 'en') : '';
-        lines.push(`Date: ${g}${h ? ' (' + h + ')' : ''}`);
+      if (p.fromDate) {
+        lines.push(`${p.isMultiDay ? 'Absence Period' : 'Date'}: ${formatDatePeriodDisplay(p, 'en')}`);
+      }
+      if (p.resumeDate) {
+        const rg = formatGregorian(p.resumeDate, 'en');
+        const rh = p.includeHijri ? formatHijri(p.resumeDate, 'en') : '';
+        lines.push(`Classes Resume: ${rg}${rh ? ' (' + rh + ')' : ''}`);
       }
       if (p.protectAttendance) {
         lines.push('Attendance Status: Students are excused — no absence will be recorded.');
@@ -235,10 +351,6 @@
 
     const titleAr = 'إشعار اعتذار المعلم';
     const titleEn = "OFFICIAL TEACHER'S ABSENCE NOTICE";
-    const dateAr = p.date ? formatGregorian(p.date, 'ar') : '';
-    const dateEn = p.date ? formatGregorian(p.date, 'en') : '';
-    const hijriAr = (p.date && p.includeHijri) ? formatHijri(p.date, 'ar') : '';
-    const hijriEn = (p.date && p.includeHijri) ? formatHijri(p.date, 'en') : '';
 
     const logoBlock = p.logoUrl
       ? `<img src="${esc(p.logoUrl)}" alt="" class="hn-paper-logo-img" />`
@@ -272,15 +384,23 @@
         value: p.substituteName
       });
     }
-    if (p.date) {
-      const dateDisplay = isBi
-        ? `${dateAr}${hijriAr ? ' (' + hijriAr + ')' : ''}\n${dateEn}${hijriEn ? ' (' + hijriEn + ')' : ''}`
-        : (isEn
-            ? `${dateEn}${hijriEn ? ' (' + hijriEn + ')' : ''}`
-            : `${dateAr}${hijriAr ? ' (' + hijriAr + ')' : ''}`);
+    if (p.fromDate) {
+      const periodDisplay = isBi
+        ? `${formatDatePeriodDisplay(p, 'ar')}\n${formatDatePeriodDisplay(p, 'en')}`
+        : formatDatePeriodDisplay(p, isEn ? 'en' : 'ar');
       metaRows.push({
-        label: isBi ? 'التاريخ / Date' : (isEn ? 'Date' : 'التاريخ'),
-        value: dateDisplay
+        label: isBi
+          ? (p.isMultiDay ? 'فترة الاعتذار / Absence Period' : 'التاريخ / Date')
+          : (isEn ? (p.isMultiDay ? 'Absence Period' : 'Date') : (p.isMultiDay ? 'فترة الاعتذار' : 'التاريخ')),
+        value: periodDisplay
+      });
+    }
+    if (p.resumeDate) {
+      const resAr = formatGregorian(p.resumeDate, 'ar') + (p.includeHijri && formatHijri(p.resumeDate, 'ar') ? ` (${formatHijri(p.resumeDate, 'ar')})` : '');
+      const resEn = formatGregorian(p.resumeDate, 'en') + (p.includeHijri && formatHijri(p.resumeDate, 'en') ? ` (${formatHijri(p.resumeDate, 'en')})` : '');
+      metaRows.push({
+        label: isBi ? 'استئناف الحلقة / Classes Resume' : (isEn ? 'Classes Resume' : 'استئناف الحلقة'),
+        value: isBi ? `${resAr}\n${resEn}` : (isEn ? resEn : resAr)
       });
     }
 
@@ -406,11 +526,6 @@
     measureCanvas.height = 100;
     const mctx = measureCanvas.getContext('2d');
 
-    const dateAr = p.date ? formatGregorian(p.date, 'ar') : '';
-    const dateEn = p.date ? formatGregorian(p.date, 'en') : '';
-    const hijriAr = (p.date && p.includeHijri) ? formatHijri(p.date, 'ar') : '';
-    const hijriEn = (p.date && p.includeHijri) ? formatHijri(p.date, 'en') : '';
-
     const rows = [];
     if (p.className) rows.push({ lbl: isBi ? 'الحلقة / Class' : (isEn ? 'Class / Halaqah' : 'الحلقة'), val: p.className });
     if (p.teacherName) rows.push({ lbl: isBi ? 'المعلم / Teacher' : (isEn ? 'Teacher' : 'المعلم'), val: p.teacherName });
@@ -421,28 +536,40 @@
     if (p.mode === 'substitute' && p.substituteName) {
       rows.push({ lbl: isBi ? 'المعلم البديل / Substitute' : (isEn ? 'Substitute Teacher' : 'المعلم البديل'), val: p.substituteName });
     }
-    if (p.date) {
+    if (p.fromDate) {
       rows.push({
-        lbl: isBi ? 'التاريخ / Date' : (isEn ? 'Date' : 'التاريخ'),
+        lbl: isBi
+          ? (p.isMultiDay ? 'فترة الاعتذار / Absence Period' : 'التاريخ / Date')
+          : (isEn ? (p.isMultiDay ? 'Absence Period' : 'Date') : (p.isMultiDay ? 'فترة الاعتذار' : 'التاريخ')),
         val: isBi
-          ? `${dateAr}${hijriAr ? ' (' + hijriAr + ')' : ''}\n${dateEn}${hijriEn ? ' (' + hijriEn + ')' : ''}`
-          : (isEn ? `${dateEn}${hijriEn ? ' (' + hijriEn + ')' : ''}` : `${dateAr}${hijriAr ? ' (' + hijriAr + ')' : ''}`)
+          ? `${formatDatePeriodDisplay(p, 'ar')}\n${formatDatePeriodDisplay(p, 'en')}`
+          : formatDatePeriodDisplay(p, isEn ? 'en' : 'ar')
+      });
+    }
+    if (p.resumeDate) {
+      const resAr = formatGregorian(p.resumeDate, 'ar') + (p.includeHijri && formatHijri(p.resumeDate, 'ar') ? ` (${formatHijri(p.resumeDate, 'ar')})` : '');
+      const resEn = formatGregorian(p.resumeDate, 'en') + (p.includeHijri && formatHijri(p.resumeDate, 'en') ? ` (${formatHijri(p.resumeDate, 'en')})` : '');
+      rows.push({
+        lbl: isBi ? 'استئناف الحلقة / Classes Resume' : (isEn ? 'Classes Resume' : 'استئناف الحلقة'),
+        val: isBi ? `${resAr}\n${resEn}` : (isEn ? resEn : resAr)
       });
     }
 
-    mctx.font = `700 28px ${bodyFont}`;
+    const boxX = 88, boxW = W - 176;
+    const innerTextW = boxW - 56;
+    mctx.font = `700 25px ${bodyFont}`;
     let rowsHeight = 0;
     rows.forEach(r => {
-      r._lines = wrapLines(mctx, r.val, 620);
-      rowsHeight += Math.max(78, 36 + r._lines.length * 38);
+      r._lines = wrapLines(mctx, r.val, innerTextW);
+      rowsHeight += Math.max(78, 42 + r._lines.length * 36) + 12;
     });
 
-    mctx.font = `400 27px ${bodyFont}`;
-    const noteLines = p.note ? wrapLines(mctx, p.note, 820) : [];
-    const noteHeight = noteLines.length ? (84 + noteLines.length * 40) : 0;
-    const excusedHeight = p.protectAttendance ? 128 : 0;
+    mctx.font = `400 26px ${bodyFont}`;
+    const noteLines = p.note ? wrapLines(mctx, p.note, innerTextW) : [];
+    const noteHeight = noteLines.length ? (76 + noteLines.length * 38) : 0;
+    const excusedHeight = p.protectAttendance ? 124 : 0;
 
-    const H = Math.max(1350, 520 + rowsHeight + excusedHeight + noteHeight + 220);
+    const H = Math.max(1350, 480 + rowsHeight + excusedHeight + noteHeight + 210);
 
     const scale = 2;
     const canvas = document.createElement('canvas');
@@ -518,11 +645,11 @@
       ctx.fillText("OFFICIAL TEACHER'S ABSENCE NOTICE", W / 2, cy + 64);
     }
 
-    let y = hdrY + hdrH + 54;
+    let y = hdrY + hdrH + 50;
     ctx.direction = isEn ? 'ltr' : 'rtl';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#132B47';
-    ctx.font = `700 26px ${bodyFont}`;
+    ctx.font = `700 25px ${bodyFont}`;
     ctx.fillText(
       isBi
         ? 'السلام عليكم ورحمة الله وبركاته — Assalamu Alaikum'
@@ -530,12 +657,11 @@
       W / 2,
       y
     );
-    y += 42;
+    y += 40;
 
     // Metadata Card Rows
-    const boxX = 88, boxW = W - 176;
     rows.forEach(r => {
-      const rh = Math.max(76, 36 + r._lines.length * 38);
+      const rh = Math.max(78, 42 + r._lines.length * 36);
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(boxX, y, boxW, rh);
       ctx.strokeStyle = 'rgba(19, 43, 71, 0.14)';
@@ -546,49 +672,49 @@
       ctx.direction = isRtlRow ? 'rtl' : 'ltr';
       ctx.textAlign = isRtlRow ? 'right' : 'left';
       ctx.fillStyle = '#5A6B7F';
-      ctx.font = `700 22px ${bodyFont}`;
-      ctx.fillText(r.lbl, isRtlRow ? (boxX + boxW - 24) : (boxX + 24), y + 32);
+      ctx.font = `700 21px ${bodyFont}`;
+      ctx.fillText(r.lbl, isRtlRow ? (boxX + boxW - 24) : (boxX + 24), y + 30);
 
       ctx.fillStyle = '#132B47';
-      ctx.font = `700 27px ${bodyFont}`;
+      ctx.font = `700 25px ${bodyFont}`;
       r._lines.forEach((ln, idx) => {
-        ctx.fillText(ln, isRtlRow ? (boxX + boxW - 24) : (boxX + 24), y + 64 + idx * 36);
+        ctx.fillText(ln, isRtlRow ? (boxX + boxW - 24) : (boxX + 24), y + 62 + idx * 36);
       });
       y += rh + 12;
     });
 
     if (p.protectAttendance) {
-      y += 8;
+      y += 6;
       ctx.fillStyle = '#F5EFE0';
-      ctx.fillRect(boxX, y, boxW, 104);
+      ctx.fillRect(boxX, y, boxW, 102);
       ctx.strokeStyle = '#D4AF4A';
       ctx.lineWidth = 2;
-      ctx.strokeRect(boxX, y, boxW, 104);
+      ctx.strokeRect(boxX, y, boxW, 102);
 
       ctx.textAlign = 'center';
       ctx.direction = isEn ? 'ltr' : 'rtl';
       ctx.fillStyle = '#7C5E14';
-      ctx.font = `700 22px ${bodyFont}`;
+      ctx.font = `700 21px ${bodyFont}`;
       ctx.fillText(
         isBi ? 'حماية سجل الحضور / Attendance Protection' : (isEn ? 'Attendance Protection' : 'حماية سجل الحضور'),
         W / 2,
-        y + 36
+        y + 34
       );
       ctx.fillStyle = '#132B47';
-      ctx.font = `700 25px ${bodyFont}`;
+      ctx.font = `700 24px ${bodyFont}`;
       ctx.fillText(
         isBi
           ? 'الطلاب معذورون — لا يُحتسب غياب • Students are excused (not absent)'
           : (isEn ? 'Students are excused and not marked absent.' : 'الطلاب معذورون ولا يُحتسب عليهم غياب.'),
         W / 2,
-        y + 76
+        y + 74
       );
-      y += 122;
+      y += 118;
     }
 
     if (noteLines.length) {
-      y += 8;
-      const nh = 68 + noteLines.length * 40;
+      y += 6;
+      const nh = 68 + noteLines.length * 38;
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(boxX, y, boxW, nh);
       ctx.strokeStyle = 'rgba(212, 175, 74, 0.55)';
@@ -599,18 +725,18 @@
       ctx.direction = isRtlNote ? 'rtl' : 'ltr';
       ctx.textAlign = isRtlNote ? 'right' : 'left';
       ctx.fillStyle = '#7C5E14';
-      ctx.font = `700 22px ${bodyFont}`;
-      ctx.fillText(isBi ? 'ملاحظة / Note' : (isEn ? 'Note' : 'ملاحظة'), isRtlNote ? (boxX + boxW - 24) : (boxX + 24), y + 34);
+      ctx.font = `700 21px ${bodyFont}`;
+      ctx.fillText(isBi ? 'ملاحظة / Note' : (isEn ? 'Note' : 'ملاحظة'), isRtlNote ? (boxX + boxW - 24) : (boxX + 24), y + 32);
 
       ctx.fillStyle = '#1E293B';
-      ctx.font = `400 26px ${bodyFont}`;
+      ctx.font = `400 25px ${bodyFont}`;
       noteLines.forEach((ln, i) => {
-        ctx.fillText(ln, isRtlNote ? (boxX + boxW - 24) : (boxX + 24), y + 72 + i * 38);
+        ctx.fillText(ln, isRtlNote ? (boxX + boxW - 24) : (boxX + 24), y + 68 + i * 38);
       });
     }
 
     // Footer Signature Strip
-    const footY = H - 148;
+    const footY = H - 144;
     ctx.strokeStyle = 'rgba(212, 175, 74, 0.6)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -724,7 +850,498 @@
     return { ok: true };
   }
 
+  // ── Shared Dynamic Modal Composer (reused on BOTH class.html & class-settings.html) ──
+  async function resolveLogoForClass(halaqah) {
+    const prof = typeof root.getMadrasaProfile === 'function' ? root.getMadrasaProfile() : { name: '', logo: '' };
+    const candidates = [prof.logo, halaqah && halaqah.teacherPhoto].filter(Boolean);
+    for (let i = 0; i < candidates.length; i++) {
+      const src = candidates[i];
+      if (typeof root.TahfidhPhotoStore !== 'undefined' && root.TahfidhPhotoStore && root.TahfidhPhotoStore.isIdbRef(src)) {
+        const resolved = await root.TahfidhPhotoStore.getPhoto(src).catch(() => '');
+        if (resolved) return resolved;
+      } else if (typeof root.safePhotoUrl === 'function') {
+        const safe = root.safePhotoUrl(src);
+        if (safe) return safe;
+      }
+    }
+    return '';
+  }
+
+  async function openComposerModal(classId, options) {
+    if (typeof document === 'undefined' || !document.body) return null;
+    const opts = options || {};
+    const halaqah = typeof root.getHalaqahById === 'function' ? root.getHalaqahById(classId) : null;
+    if (!halaqah) return null;
+
+    const isArUI = typeof root.getLang === 'function' ? root.getLang() !== 'en' : true;
+    const tt = (k, fb) => (typeof root.t === 'function' ? root.t(k) : fb);
+    const ic = (name, sz) => (typeof root.ttIcon === 'function' ? root.ttIcon(name, { size: sz || 16 }) : '');
+    const todayLocal = typeof root.getNowInTimezone === 'function'
+      ? root.getNowInTimezone(halaqah.timezone).dateStr
+      : (typeof root.localDateStr === 'function' ? root.localDateStr() : new Date().toISOString().slice(0, 10));
+
+    const notice = opts.notice || null;
+    const initFrom = (notice && (notice.fromDate || notice.date)) || opts.prefillDate || todayLocal;
+    const initTo   = (notice && (notice.toDate || notice.fromDate || notice.date)) || initFrom;
+    const initMode = (notice && notice.mode) || 'cancelled';
+    const initResume = (notice && notice.resumeDate) || computeDefaultResumeDate(halaqah, initTo);
+    const logoUrl = await resolveLogoForClass(halaqah);
+
+    const existingModal = document.getElementById('sharedTeacherAbsenceModal');
+    if (existingModal) existingModal.remove();
+
+    const state = {
+      lang: (notice && notice.lang) || (isArUI ? 'ar' : 'en'),
+      previewMode: 'card',
+      userEditedNote: Boolean(notice && notice.note),
+      userEditedResume: Boolean(notice && notice.resumeDate),
+      logoUrl
+    };
+
+    const modal = document.createElement('div');
+    modal.id = 'sharedTeacherAbsenceModal';
+    modal.className = 'tt-modal show';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.innerHTML = `
+      <div class="tt-modal-box hn-composer-modal-box">
+        <div class="tt-modal-header hn-composer-header">
+          <div class="tt-modal-title tt-icon-inline">
+            <span style="color:var(--color-secondary); display:inline-flex;">${ic('shield', 19)}</span>
+            <span>${esc(tt('teacherAbsenceComposerTitle', isArUI ? 'إشعار اعتذار المعلم' : "Teacher's Absence Notice"))}</span>
+          </div>
+          <button type="button" class="tt-icon-btn hn-close-btn" data-stan-close aria-label="Close" title="Close">${ic('x', 18)}</button>
+        </div>
+
+        <div class="hn-composer-scroll">
+          <div class="hn-composer-grid">
+            <div class="hn-composer-controls">
+              <input type="hidden" id="stanEditingId" value="${esc(notice ? notice.id : '')}" />
+
+              <div class="hn-control-group">
+                <label class="form-label">${esc(tt('noticeLanguageLabel', isArUI ? 'لغة الإشعار' : 'Notice Language'))}</label>
+                <div class="hn-seg-control" id="stanLangGroup" role="tablist">
+                  <button type="button" class="hn-seg-btn" data-stan-lang="ar" role="tab">العربية</button>
+                  <button type="button" class="hn-seg-btn" data-stan-lang="en" role="tab">English</button>
+                  <button type="button" class="hn-seg-btn" data-stan-lang="bilingual" role="tab">${esc(tt('noticeLangBilingual', isArUI ? 'عربي + إنجليزي' : 'Bilingual'))}</button>
+                </div>
+              </div>
+
+              <!-- Side-by-Side From Date & To Date Range Pickers -->
+              <div class="tan-date-range-grid">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="stanFromDate">${esc(tt('teacherAbsenceFromDateLabel', isArUI ? 'من تاريخ (أول يوم غياب)' : 'From Date (First Day Missed)'))}</label>
+                  <input id="stanFromDate" type="date" class="form-input" style="min-height:44px;" value="${esc(initFrom)}" />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="stanToDate">${esc(tt('teacherAbsenceToDateLabel', isArUI ? 'إلى تاريخ (آخر يوم غياب)' : 'To Date (Last Day Missed)'))}</label>
+                  <input id="stanToDate" type="date" class="form-input" style="min-height:44px;" value="${esc(initTo)}" />
+                </div>
+              </div>
+
+              <!-- Live Day-Count + Gregorian/Hijri Summary -->
+              <div id="stanRangeSummary" class="tan-range-summary"></div>
+              <div id="stanRangeError" class="tan-error-box" style="display:none;" role="alert"></div>
+
+              <div class="grid-2" style="margin-top:10px;">
+                <div class="form-group">
+                  <label class="form-label" for="stanMode">${esc(tt('teacherAbsenceModeLabel', isArUI ? 'حالة الجلسة' : 'Session Status'))}</label>
+                  <select id="stanMode" class="form-input form-select" style="min-height:44px;">
+                    <option value="cancelled"${initMode === 'cancelled' ? ' selected' : ''}>${esc(tt('teacherAbsenceModeCancelled', isArUI ? 'إلغاء الجلسة' : 'Session Cancelled'))}</option>
+                    <option value="self_study"${initMode === 'self_study' ? ' selected' : ''}>${esc(tt('teacherAbsenceModeSelfStudy', isArUI ? 'مراجعة ذاتية' : 'Self-Study / Revision'))}</option>
+                    <option value="substitute"${initMode === 'substitute' ? ' selected' : ''}>${esc(tt('teacherAbsenceModeSubstitute', isArUI ? 'تعيين معلم بديل' : 'Substitute Teacher Assigned'))}</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="stanResumeDate">${esc(tt('teacherAbsenceResumeDateLabel', isArUI ? 'تاريخ عودة المعلم / استئناف الحلقة' : 'Classes Resume Date'))}</label>
+                  <input id="stanResumeDate" type="date" class="form-input" style="min-height:44px;" value="${esc(initResume)}" />
+                </div>
+              </div>
+
+              <div class="form-group" id="stanSubstituteWrap" style="display:${initMode === 'substitute' ? '' : 'none'};">
+                <label class="form-label" for="stanSubstituteName">${esc(tt('teacherAbsenceSubLabel', isArUI ? 'اسم المعلم البديل' : 'Substitute Teacher Name'))}</label>
+                <input id="stanSubstituteName" type="text" class="form-input" style="min-height:44px;" value="${esc((notice && notice.substituteName) || '')}" placeholder="${esc(tt('teacherAbsenceSubPh', ''))}" />
+              </div>
+
+              <div id="stanProtectBox" class="tan-protect-box" style="display:${initMode === 'substitute' ? 'none' : ''};">
+                <label class="tan-protect-label" for="stanProtectToggle">
+                  <input id="stanProtectToggle" type="checkbox"${(!notice || notice.protectAttendance) && initMode !== 'substitute' ? ' checked' : ''} />
+                  <span>${esc(tt('teacherAbsenceProtectToggle', isArUI ? 'عدم احتساب الطلاب غائبين (معذورون — إشعار اعتذار المعلم)' : "Do not mark students absent (excused — Teacher's Absence Notice)"))}</span>
+                </label>
+                <div class="tan-protect-hint">${esc(tt('teacherAbsenceProtectHint', ''))}</div>
+              </div>
+
+              <div id="stanSubstituteHintBox" class="tan-sub-hint-box" style="display:${initMode === 'substitute' ? 'flex' : 'none'};">
+                <span style="flex-shrink:0;">${ic('info', 16)}</span>
+                <span>${esc(tt('teacherAbsenceSubAttHint', ''))}</span>
+              </div>
+
+              <div id="stanExistingWarnBox" class="tan-warn-box" style="display:none;" role="alert">
+                <span style="flex-shrink:0; margin-top:2px;">${ic('alert-triangle', 17)}</span>
+                <div id="stanExistingWarnText" style="flex:1;"></div>
+              </div>
+
+              <label class="hn-hijri-check-row" for="stanIncludeHijri">
+                <input id="stanIncludeHijri" type="checkbox" checked />
+                <span>${esc(tt('noticeIncludeHijriLabel', isArUI ? 'إظهار التاريخ الهجري بجانب الميلادي' : 'Include Hijri date alongside Gregorian'))}</span>
+              </label>
+
+              <div class="form-group" style="margin-bottom:10px;">
+                <label class="form-label" for="stanNote">${esc(tt('noticeFormalNoteLabel', isArUI ? 'ملاحظة رسمية (اختياري)' : 'Formal Note (optional)'))}</label>
+                <textarea id="stanNote" class="form-input" rows="3">${esc((notice && notice.note) || getDefaultAbsenceNote(state.lang, initMode))}</textarea>
+              </div>
+
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" id="stanSaveBtn" class="btn btn-success hn-action-btn" style="flex:1; min-height:44px;">
+                  ${ic('check-circle', 16)}<span>${esc(tt('saveTeacherAbsenceBtn', isArUI ? 'حفظ الإشعار وتطبيق الحماية' : 'Save Notice & Apply Protection'))}</span>
+                </button>
+                <button type="button" id="stanDeleteBtn" class="btn btn-danger-soft hn-action-btn" style="min-height:44px; display:${notice ? 'inline-flex' : 'none'};">
+                  ${ic('trash', 16)}<span>${esc(tt('undoTeacherAbsenceBtn', isArUI ? 'حذف وإلغاء الحماية' : 'Delete & Undo Protection'))}</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="hn-composer-preview-col">
+              <div class="hn-preview-bar">
+                <span class="form-label" style="margin:0;">${esc(tt('noticePreviewLabel', isArUI ? 'معاينة الإشعار' : 'Live Preview'))}</span>
+                <div class="hn-seg-control hn-seg-compact" id="stanPreviewModeGroup" role="tablist">
+                  <button type="button" class="hn-seg-btn active" data-stan-preview="card" role="tab">${ic('image', 14)}<span>${esc(tt('noticeFormatCard', isArUI ? 'بطاقة (صورة)' : 'Official Card'))}</span></button>
+                  <button type="button" class="hn-seg-btn" data-stan-preview="text" role="tab">${ic('message', 14)}<span>${esc(tt('noticeFormatText', isArUI ? 'رسالة نصية' : 'Text Message'))}</span></button>
+                </div>
+              </div>
+              <div id="stanCardPreviewWrap" class="hn-preview-stage"></div>
+              <pre id="stanTextPreviewWrap" class="hn-text-preview" style="display:none;"></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="hn-delivery-bar">
+          <button type="button" id="stanSharePicBtn" class="btn btn-primary hn-action-btn hn-action-primary">${ic('share', 16)}<span>${esc(tt('noticeSharePicture', isArUI ? 'مشاركة كصورة' : 'Share Picture'))}</span></button>
+          <button type="button" id="stanDownloadPngBtn" class="btn btn-secondary hn-action-btn">${ic('download', 16)}<span>${esc(tt('noticeDownloadPng', isArUI ? 'تحميل PNG' : 'Download PNG'))}</span></button>
+          <button type="button" id="stanCopyImgBtn" class="btn btn-secondary hn-action-btn" style="display:${supportsCopyImage() ? 'inline-flex' : 'none'};">${ic('image', 16)}<span>${esc(tt('noticeCopyImage', isArUI ? 'نسخ الصورة' : 'Copy Image'))}</span></button>
+          <button type="button" id="stanShareTextBtn" class="btn btn-secondary hn-action-btn">${ic('send', 16)}<span>${esc(tt('noticeShareText', isArUI ? 'مشاركة النص' : 'Share Text'))}</span></button>
+          <button type="button" id="stanCopyTextBtn" class="btn btn-secondary hn-action-btn">${ic('copy', 16)}<span>${esc(tt('noticeCopyMessage', isArUI ? 'نسخ الرسالة' : 'Copy Message'))}</span></button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const q = sel => modal.querySelector(sel);
+    const close = () => { modal.remove(); };
+
+    function readPayload() {
+      const clsNow = typeof root.getHalaqahById === 'function' ? root.getHalaqahById(classId) : halaqah;
+      const prof = typeof root.getMadrasaProfile === 'function' ? root.getMadrasaProfile() : { name: '' };
+      const mode = q('#stanMode').value;
+      const fromDate = q('#stanFromDate').value;
+      const toDate = q('#stanToDate').value || fromDate;
+      return {
+        id: q('#stanEditingId').value.trim(),
+        lang: state.lang,
+        mode,
+        protectAttendance: mode === 'substitute' ? false : Boolean(q('#stanProtectToggle').checked),
+        madrasaName: (clsNow && clsNow.madrasaName) || prof.name || '',
+        className: (clsNow && clsNow.name) || '',
+        teacherName: (clsNow && clsNow.teacher) || '',
+        substituteName: q('#stanSubstituteName').value.trim(),
+        date: fromDate,
+        fromDate,
+        toDate,
+        resumeDate: q('#stanResumeDate').value.trim(),
+        includeHijri: q('#stanIncludeHijri').checked,
+        note: q('#stanNote').value.trim(),
+        logoUrl: state.logoUrl
+      };
+    }
+
+    function validateRange() {
+      const fromDate = q('#stanFromDate').value;
+      const toDate = q('#stanToDate').value;
+      const errEl = q('#stanRangeError');
+      if (!fromDate || !toDate) {
+        errEl.textContent = isArUI ? 'يرجى تحديد تاريخ البداية والنهاية.' : 'Please choose both From Date and To Date.';
+        errEl.style.display = 'block';
+        return false;
+      }
+      if (toDate < fromDate) {
+        errEl.textContent = isArUI ? 'تاريخ النهاية لا يمكن أن يكون قبل تاريخ البداية.' : 'To Date cannot be earlier than From Date.';
+        errEl.style.display = 'block';
+        return false;
+      }
+      errEl.style.display = 'none';
+      return true;
+    }
+
+    function syncUI() {
+      const mode = q('#stanMode').value;
+      q('#stanSubstituteWrap').style.display = mode === 'substitute' ? '' : 'none';
+      q('#stanProtectBox').style.display = mode === 'substitute' ? 'none' : '';
+      q('#stanSubstituteHintBox').style.display = mode === 'substitute' ? 'flex' : 'none';
+      if (mode === 'substitute') q('#stanProtectToggle').checked = false;
+
+      const valid = validateRange();
+      const payload = readPayload();
+
+      // Live day-count + Gregorian/Hijri summary beneath date pickers
+      const sumEl = q('#stanRangeSummary');
+      if (valid) {
+        const dates = localExpandRange(payload.fromDate, payload.toDate) || [payload.fromDate];
+        const cntLabel = formatDayCount(dates.length, isArUI ? 'ar' : 'en');
+        const gSummary = dates.length > 1
+          ? `${formatShortGregorian(payload.fromDate, isArUI)} → ${formatShortGregorian(payload.toDate, isArUI)}`
+          : formatShortGregorian(payload.fromDate, isArUI);
+        const hFrom = payload.includeHijri ? formatHijri(payload.fromDate, isArUI ? 'ar' : 'en') : '';
+        const hTo   = payload.includeHijri && dates.length > 1 ? formatHijri(payload.toDate, isArUI ? 'ar' : 'en') : '';
+        const hSummary = hFrom ? (hTo && hTo !== hFrom ? ` · ${hFrom} – ${hTo}` : ` · ${hFrom}`) : '';
+        sumEl.innerHTML = `<strong>${esc(cntLabel)}</strong> — ${esc(gSummary)}${esc(hSummary)}`;
+        sumEl.style.display = 'block';
+      } else {
+        sumEl.style.display = 'none';
+      }
+
+      // Existing records inline warning listing exact dates
+      const warnBox = q('#stanExistingWarnBox');
+      const warnTxt = q('#stanExistingWarnText');
+      if (valid && payload.protectAttendance && typeof root.getExistingRecordsForDateRange === 'function') {
+        const info = root.getExistingRecordsForDateRange(classId, payload.fromDate, payload.toDate, payload.id);
+        if (info.count > 0) {
+          const dList = info.datesWithRecords.map(d => formatShortGregorian(d, isArUI)).join(isArUI ? '، ' : ', ');
+          warnTxt.textContent = isArUI
+            ? `تنبيه: توجد ${info.count} سجلات حضور/تلاوة محفوظة في التواريخ: (${dList}). سيتم الحفاظ على السجلات الموجودة وعدم استبدالها تلقائياً.`
+            : `Note: ${info.count} existing student record(s) found on: ${dList}. Existing records will be preserved unless you confirm otherwise.`;
+          warnBox.style.display = 'flex';
+        } else {
+          warnBox.style.display = 'none';
+        }
+      } else {
+        warnBox.style.display = 'none';
+      }
+
+      if (valid) {
+        q('#stanCardPreviewWrap').innerHTML = renderOfficialAbsenceCardHtml(payload);
+        q('#stanCardPreviewWrap').style.display = state.previewMode === 'card' ? 'block' : 'none';
+        q('#stanTextPreviewWrap').textContent = buildOfficialAbsenceText(payload);
+        q('#stanTextPreviewWrap').setAttribute('dir', payload.lang === 'en' ? 'ltr' : 'rtl');
+        q('#stanTextPreviewWrap').style.display = state.previewMode === 'text' ? 'block' : 'none';
+      }
+
+      modal.querySelectorAll('#stanLangGroup [data-stan-lang]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.stanLang === state.lang);
+      });
+      modal.querySelectorAll('#stanPreviewModeGroup [data-stan-preview]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.stanPreview === state.previewMode);
+      });
+    }
+
+    async function persistNotice(showToastFlag) {
+      if (!validateRange()) {
+        if (typeof root.showToast === 'function') {
+          root.showToast(isArUI ? 'يرجى تصحيح نطاق التاريخ أولاً' : 'Please fix the date range first', 'warn');
+        }
+        return null;
+      }
+      const payload = readPayload();
+      if (payload.protectAttendance && typeof root.getExistingRecordsForDateRange === 'function') {
+        const info = root.getExistingRecordsForDateRange(classId, payload.fromDate, payload.toDate, payload.id);
+        if (info.count > 0 && typeof root.showConfirm === 'function') {
+          const dList = info.datesWithRecords.map(d => formatShortGregorian(d, isArUI)).join(isArUI ? '، ' : ', ');
+          const ok = await root.showConfirm(
+            isArUI
+              ? `توجد ${info.count} سجلات محفوظة في (${dList}). سيتم الإبقاء على السجلات الموجودة دون تعديل وعذر بقية الطلاب/الأيام فقط. متابعة؟`
+              : `${info.count} student record(s) already exist on (${dList}). Existing records will be kept untouched and only remaining dates/students will be excused. Continue?`,
+            {
+              title: isArUI ? 'حماية السجلات الموجودة' : 'Existing Records Found',
+              confirmText: isArUI ? 'حفظ مع الإبقاء على السجلات' : 'Save & Keep Existing',
+              cancelText: isArUI ? 'إلغاء' : 'Cancel'
+            }
+          );
+          if (!ok) return null;
+        }
+      }
+
+      const res = root.saveTeacherAbsenceNotice(classId, payload, { existingStrategy: 'skip' });
+      if (!res || !res.ok) {
+        if (typeof root.showToast === 'function') {
+          root.showToast(isArUI ? 'تعذّر حفظ إشعار الاعتذار' : 'Could not save absence notice', 'error');
+        }
+        return null;
+      }
+      q('#stanEditingId').value = res.notice.id;
+      q('#stanDeleteBtn').style.display = 'inline-flex';
+      syncUI();
+      if (typeof opts.onSaved === 'function') opts.onSaved(res);
+      if (showToastFlag && typeof root.showToast === 'function') {
+        const dayTxt = formatDayCount(res.notice.dayCount, isArUI ? 'ar' : 'en');
+        const msg = res.notice.protectAttendance
+          ? (isArUI
+              ? `تم حفظ إشعار الاعتذار (${dayTxt}) وحماية سجل الحضور`
+              : `Absence notice saved (${dayTxt}) — attendance protected`)
+          : (isArUI ? 'تم حفظ الإشعار مع إبقاء تسجيل الحضور المعتاد' : 'Notice saved with normal attendance taking');
+        root.showToast(msg, 'ok', 4000);
+      }
+      return res;
+    }
+
+    // Event wiring
+    modal.addEventListener('click', e => {
+      if (e.target === modal || e.target.closest('[data-stan-close]')) {
+        close();
+      }
+    });
+
+    q('#stanLangGroup').addEventListener('click', e => {
+      const btn = e.target.closest('[data-stan-lang]');
+      if (!btn) return;
+      state.lang = btn.dataset.stanLang;
+      if (!state.userEditedNote) {
+        q('#stanNote').value = getDefaultAbsenceNote(state.lang, q('#stanMode').value);
+      }
+      syncUI();
+    });
+
+    q('#stanPreviewModeGroup').addEventListener('click', e => {
+      const btn = e.target.closest('[data-stan-preview]');
+      if (!btn) return;
+      state.previewMode = btn.dataset.stanPreview;
+      syncUI();
+    });
+
+    q('#stanFromDate').addEventListener('change', () => {
+      const fromVal = q('#stanFromDate').value;
+      const toEl = q('#stanToDate');
+      if (fromVal && (!toEl.value || toEl.value < fromVal)) {
+        toEl.value = fromVal;
+      }
+      if (!state.userEditedResume && toEl.value) {
+        q('#stanResumeDate').value = computeDefaultResumeDate(halaqah, toEl.value);
+      }
+      syncUI();
+    });
+
+    q('#stanToDate').addEventListener('change', () => {
+      if (!state.userEditedResume && q('#stanToDate').value >= q('#stanFromDate').value) {
+        q('#stanResumeDate').value = computeDefaultResumeDate(halaqah, q('#stanToDate').value);
+      }
+      syncUI();
+    });
+
+    q('#stanResumeDate').addEventListener('input', () => {
+      state.userEditedResume = true;
+      syncUI();
+    });
+
+    q('#stanMode').addEventListener('change', () => {
+      const m = q('#stanMode').value;
+      q('#stanProtectToggle').checked = (m === 'cancelled' || m === 'self_study');
+      if (!state.userEditedNote) {
+        q('#stanNote').value = getDefaultAbsenceNote(state.lang, m);
+      }
+      syncUI();
+    });
+
+    ['#stanSubstituteName', '#stanProtectToggle', '#stanIncludeHijri'].forEach(sel => {
+      q(sel).addEventListener('input', syncUI);
+      q(sel).addEventListener('change', syncUI);
+    });
+    q('#stanNote').addEventListener('input', () => { state.userEditedNote = true; syncUI(); });
+
+    q('#stanSaveBtn').onclick = () => persistNotice(true);
+    q('#stanDeleteBtn').onclick = async () => {
+      const editId = q('#stanEditingId').value.trim();
+      if (!editId) return;
+      const ok = typeof root.showConfirm === 'function'
+        ? await root.showConfirm(
+            isArUI
+              ? 'حذف إشعار الاعتذار وإزالة علامات اعتذار المعلم التلقائية لجميع أيامه دون المساس بأي سجلات أخرى؟'
+              : 'Delete this absence notice and remove only its auto-created Teacher Absence markers across all its dates?',
+            {
+              title: isArUI ? 'حذف إشعار الاعتذار' : 'Delete Absence Notice',
+              confirmText: isArUI ? 'حذف وإلغاء الحماية' : 'Delete & Undo',
+              cancelText: isArUI ? 'إلغاء' : 'Cancel',
+              danger: true
+            }
+          )
+        : true;
+      if (!ok) return;
+      root.deleteTeacherAbsenceNotice(classId, editId);
+      close();
+      if (typeof opts.onDeleted === 'function') opts.onDeleted(editId);
+      if (typeof root.showToast === 'function') {
+        root.showToast(isArUI ? 'تم حذف الإشعار واستعادة الأيام للتعديل' : 'Notice deleted and dates restored', 'ok');
+      }
+    };
+
+    async function runDelivery(btn, fn) {
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+      try {
+        const saved = await persistNotice(false);
+        if (!saved) return;
+        await fn(readPayload());
+      } catch (err) {
+        console.error('[TeacherAbsence] delivery error:', err);
+        if (typeof root.showToast === 'function') {
+          root.showToast(isArUI ? 'تعذّر إتمام الإجراء' : 'Action failed', 'error');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+      }
+    }
+
+    q('#stanSharePicBtn').onclick = function () {
+      runDelivery(this, async p => {
+        const r = await shareAbsencePicture(p);
+        if (typeof root.showToast === 'function') {
+          if (r && r.method === 'download-fallback') root.showToast(isArUI ? 'تم تحميل صورة الإشعار للمشاركة' : 'Notice picture downloaded for sharing', 'ok', 4000);
+          else if (r && r.ok) root.showToast(isArUI ? 'تمت مشاركة صورة الإشعار' : 'Notice picture shared', 'ok');
+        }
+      });
+    };
+    q('#stanDownloadPngBtn').onclick = function () {
+      runDelivery(this, async p => {
+        const r = await downloadAbsencePng(p);
+        if (r && r.ok && typeof root.showToast === 'function') root.showToast(isArUI ? 'تم تحميل الإشعار بصيغة PNG' : 'PNG absence notice downloaded', 'ok');
+      });
+    };
+    q('#stanCopyImgBtn').onclick = function () {
+      runDelivery(this, async p => {
+        const r = await copyAbsenceImageToClipboard(p);
+        if (r && r.ok && typeof root.showToast === 'function') root.showToast(isArUI ? 'تم نسخ صورة الإشعار' : 'Notice image copied', 'ok');
+        else {
+          await downloadAbsencePng(p);
+          if (typeof root.showToast === 'function') root.showToast(isArUI ? 'تم تحميل صورة الإشعار كبديل' : 'Notice PNG downloaded as fallback', 'info');
+        }
+      });
+    };
+    q('#stanShareTextBtn').onclick = function () {
+      runDelivery(this, async p => {
+        const r = await shareAbsenceText(p);
+        if (typeof root.showToast === 'function') {
+          if (r && r.method === 'clipboard' && r.ok) root.showToast(isArUI ? 'تم نسخ نص الإشعار للمشاركة' : 'Notice text copied for sharing', 'ok');
+          else if (r && r.ok) root.showToast(isArUI ? 'تمت مشاركة نص الإشعار' : 'Notice text shared', 'ok');
+        }
+      });
+    };
+    q('#stanCopyTextBtn').onclick = function () {
+      runDelivery(this, async p => {
+        const text = buildOfficialAbsenceText(p);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          if (typeof root.showToast === 'function') root.showToast(isArUI ? 'تم نسخ نص إشعار الاعتذار الرسمي' : 'Official absence notice text copied', 'ok');
+        }
+      });
+    };
+
+    syncUI();
+    return modal;
+  }
+
   const api = {
+    formatDayCount,
+    computeDefaultResumeDate,
     getWeeklyAbsenceCellLabel,
     getWeeklyAbsenceLegend,
     formatWeeklyAbsenceNote,
@@ -738,7 +1355,8 @@
     shareAbsenceText,
     shareAbsencePicture,
     downloadAbsencePng,
-    copyAbsenceImageToClipboard
+    copyAbsenceImageToClipboard,
+    openComposerModal
   };
 
   root.TahfidhTeacherAbsence = api;
