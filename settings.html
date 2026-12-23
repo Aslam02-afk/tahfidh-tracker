@@ -81,6 +81,55 @@
           <button type="button" id="saveMadrasaProfileBtn" class="btn btn-primary btn-full" onclick="saveSettingsMadrasaProfile()" data-i18n="saveMadrasaProfileBtn">حفظ بيانات المدرسة</button>
         </section>
 
+        <!-- Class Holidays (Dedicated Full Page) -->
+        <section class="card settings-row-card" id="classHolidaysRow" onclick="location.href='holidays.html?from=settings'">
+          <div style="display:flex; align-items:center; gap:14px;">
+            <div class="settings-row-icon-badge" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+            </div>
+            <div style="flex:1; min-width:0;">
+              <div style="font-weight:900; font-size:1rem;" data-i18n="classHolidaysPageTitle">إجازات الفصل</div>
+              <div style="font-size:0.8rem; color:var(--text-muted); margin-top:3px;" data-i18n="classHolidaysRowSub">
+                تسجيل وإدارة إجازات الحلقات وإرسال الإشعارات الرسمية</div>
+            </div>
+            <span class="settings-row-chevron" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" class="icon-back">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </span>
+          </div>
+        </section>
+
+        <!-- Teacher's Absence Notice (Relocated from class.html) -->
+        <section class="card settings-row-card" id="teacherAbsenceRow" onclick="location.href='teacher-absence.html?from=settings'">
+          <div style="display:flex; align-items:center; gap:14px;">
+            <div class="settings-row-icon-badge" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </div>
+            <div style="flex:1; min-width:0;">
+              <div style="font-weight:900; font-size:1rem;" data-i18n="teacherAbsenceSectionTitle">إشعار اعتذار المعلم</div>
+              <div style="font-size:0.8rem; color:var(--text-muted); margin-top:3px;" data-i18n="teacherAbsenceRowSub">
+                إنشاء وإرسال إشعارات اعتذار المعلم وحماية سجل الحضور</div>
+            </div>
+            <span class="settings-row-chevron" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" class="icon-back">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </span>
+          </div>
+        </section>
+
         <!-- Background Theme -->
         <section class="card">
           <div style="font-weight:900; font-size:1rem; margin-bottom:12px;" data-i18n="themeSection">خلفية التطبيق</div>

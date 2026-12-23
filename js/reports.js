@@ -370,19 +370,23 @@ function closeReportFmtModal() {
   if (modal) modal.classList.remove('show');
 }
 
-function _markStudentReportSent(studentId, type) {
+function _markStudentReportSent(studentId, type, extraOpts) {
   if (!studentId || !type) return;
-  if (typeof window.markReportSent === 'function') {
-    window.markReportSent(type);
-    return;
+  if (typeof markReportSentStatus === 'function') {
+    markReportSentStatus(studentId, type, extraOpts || {});
+  } else {
+    const data = dbLoad();
+    const sid = String(studentId).trim();
+    const student = data.students.find(s => String(s.id).trim() === sid);
+    if (!student) return;
+    const today = localDateStr();
+    if (type === 'weekly')  student.lastWeeklyReport  = today;
+    if (type === 'monthly') student.lastMonthlyReport = today;
+    saveStudent(student);
   }
-  const data = dbLoad();
-  const student = data.students.find(s => s.id === studentId);
-  if (!student) return;
-  const today = localDateStr();
-  if (type === 'weekly')  student.lastWeeklyReport  = today;
-  if (type === 'monthly') student.lastMonthlyReport = today;
-  saveStudent(student);
+  if (typeof window.markReportSent === 'function') {
+    window.markReportSent(type, studentId);
+  }
 }
 
 function submitReportFormat(format) {
@@ -391,11 +395,16 @@ function submitReportFormat(format) {
   var toDate   = modal ? modal.getAttribute('data-to')   : null;
   closeReportFmtModal();
 
-  _markStudentReportSent(_rptStudentId, _rptType);
   if (format === 'msg') {
-    _generateWhatsAppReport(_rptStudentId, _rptClassId, fromDate, toDate);
+    const opened = _generateWhatsAppReport(_rptStudentId, _rptClassId, fromDate, toDate);
+    if (opened !== false) {
+      _markStudentReportSent(_rptStudentId, _rptType);
+    }
   } else {
-    _generateDocReport(_rptStudentId, _rptClassId, fromDate, toDate, format);
+    const opened = _generateDocReport(_rptStudentId, _rptClassId, fromDate, toDate, format);
+    if (opened !== false) {
+      _markStudentReportSent(_rptStudentId, _rptType);
+    }
   }
 }
 
@@ -635,11 +644,13 @@ function buildWeeklyReportText(studentId, classId, fromDate, toDate) {
 
 function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
   const data    = dbLoad();
-  const student = data.students.find(s => s.id === studentId);
-  if (!student) return;
+  const sid     = String(studentId || '').trim();
+  const student = data.students.find(s => String(s.id).trim() === sid);
+  if (!student) return false;
   const text    = buildWeeklyReportText(studentId, classId, fromDate, toDate);
   const phone   = (student.phone || '').replace(/\D/g, '');
   window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text));
+  return true;
 }
 
 // Keep old function names working
@@ -651,8 +662,9 @@ function generateMonthlyReport(studentId, classId) { showReportFormatModal('mont
 // ====================================================
 function _generateDocReport(studentId, classId, fromDate, toDate, format) {
   const data        = dbLoad();
-  const student     = data.students.find(s => s.id === studentId);
-  if (!student) return;
+  const sid         = String(studentId || '').trim();
+  const student     = data.students.find(s => String(s.id).trim() === sid);
+  if (!student) return false;
   const halaqah     = classId ? data.halaqah.find(h => h.id === classId) : null;
   const skipTahfidh = (student.course || 'hifdh') !== 'hifdh';
   const isAr        = getLang() === 'ar';
@@ -665,9 +677,10 @@ function _generateDocReport(studentId, classId, fromDate, toDate, format) {
 
   const html = buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, title, periodLabel, format, fromDate, toDate);
   const win  = window.open('', '_blank');
-  if (!win) { showToast(isAr ? 'يرجى السماح بالنوافذ المنبثقة' : 'Please allow popups', 'warn'); return; }
+  if (!win) { showToast(isAr ? 'يرجى السماح بالنوافذ المنبثقة' : 'Please allow popups', 'warn'); return false; }
   win.document.write(html);
   win.document.close();
+  return true;
 }
 
 // Legacy wrappers

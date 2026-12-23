@@ -1697,6 +1697,211 @@ function deleteTeacherAbsenceNotice(classId, noticeId) {
   return { ok: Boolean(saved), removedCount: removedCount, notice: target };
 }
 
+// ===== Unified Student Report-Sent Tracking (Local Calendar Keys, Zero UTC Shift) =====
+const REPORT_SENT_STORAGE_KEY = 'tahfidh_report_sent_v1';
+
+function normalizeReportStudentId(studentId) {
+  return String(studentId == null ? '' : studentId).trim();
+}
+
+function getLocalWeekStartStr(refDate) {
+  let d;
+  if (typeof refDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(refDate)) {
+    const p = refDate.split('-').map(Number);
+    d = new Date(p[0], p[1] - 1, p[2]);
+  } else if (refDate instanceof Date) {
+    d = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+  } else {
+    const now = new Date();
+    d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }
+  // Saturday as first day of the week (consistent with existing class.js & student-detail.js)
+  const day = d.getDay(); // 0=Sun .. 6=Sat
+  const diff = (day >= 6) ? 0 : (day + 1);
+  d.setDate(d.getDate() - diff);
+  return localDateStr(d);
+}
+
+function getReportPeriodKey(reportType, options) {
+  const opts = options || {};
+  const type = String(reportType || 'weekly').trim().toLowerCase();
+  if (opts.periodKey) return String(opts.periodKey).trim();
+  if (type === 'exam') {
+    const eid = String(opts.examId || opts.refId || '').trim();
+    return eid ? ('exam:' + eid) : ('exam:' + localDateStr(opts.refDate));
+  }
+  if (type === 'daily') {
+    const dStr = (typeof opts.refDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(opts.refDate))
+      ? opts.refDate
+      : localDateStr(opts.refDate instanceof Date ? opts.refDate : new Date());
+    return 'day:' + dStr;
+  }
+  if (type === 'monthly') {
+    const dStr = (typeof opts.refDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(opts.refDate))
+      ? opts.refDate
+      : localDateStr(opts.refDate instanceof Date ? opts.refDate : new Date());
+    return 'month:' + dStr.slice(0, 7);
+  }
+  return 'week:' + getLocalWeekStartStr(opts.refDate);
+}
+
+function _makeReportSentCompositeKey(studentId, reportType, periodKey) {
+  return normalizeReportStudentId(studentId) + '::' + String(reportType || 'weekly').trim().toLowerCase() + '::' + String(periodKey || '').trim();
+}
+
+function _loadReportSentMap() {
+  try {
+    const raw = localStorage.getItem(REPORT_SENT_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function _saveReportSentMap(map) {
+  try {
+    localStorage.setItem(REPORT_SENT_STORAGE_KEY, JSON.stringify(map || {}));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function _notifyReportSentChanged(detail) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('tahfidh:report-sent-changed', { detail: detail || {} }));
+    }
+  } catch (_) {}
+}
+
+function markReportSentStatus(studentId, reportType, options) {
+  const sid = normalizeReportStudentId(studentId);
+  if (!sid) return null;
+  const type = String(reportType || 'weekly').trim().toLowerCase();
+  const opts = options || {};
+  const periodKey = getReportPeriodKey(type, opts);
+  const sentAt = (typeof opts.sentAt === 'string' && opts.sentAt) ? opts.sentAt : new Date().toISOString();
+  const entry = {
+    studentId: sid,
+    reportType: type,
+    periodKey: periodKey,
+    sentAt: sentAt
+  };
+
+  const map = _loadReportSentMap();
+  map[_makeReportSentCompositeKey(sid, type, periodKey)] = entry;
+  _saveReportSentMap(map);
+
+  // Keep legacy student.lastWeeklyReport / lastMonthlyReport in sync for backward compatibility
+  if (type === 'weekly' || type === 'monthly') {
+    const data = dbLoad();
+    const student = data.students.find(s => normalizeReportStudentId(s.id) === sid);
+    if (student) {
+      const todayLocal = (typeof opts.refDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(opts.refDate))
+        ? opts.refDate
+        : localDateStr(opts.refDate instanceof Date ? opts.refDate : new Date());
+      if (type === 'weekly')  student.lastWeeklyReport  = todayLocal;
+      if (type === 'monthly') student.lastMonthlyReport = todayLocal;
+      dbSave(data);
+    }
+  }
+
+  _notifyReportSentChanged({ action: 'mark', entry: entry });
+  return entry;
+}
+
+function unmarkReportSentStatus(studentId, reportType, options) {
+  const sid = normalizeReportStudentId(studentId);
+  if (!sid) return false;
+  const type = String(reportType || 'weekly').trim().toLowerCase();
+  const opts = options || {};
+  const periodKey = getReportPeriodKey(type, opts);
+  const key = _makeReportSentCompositeKey(sid, type, periodKey);
+
+  const map = _loadReportSentMap();
+  const existed = Boolean(map[key]);
+  if (existed) {
+    delete map[key];
+    _saveReportSentMap(map);
+  }
+
+  // Also clear legacy field if it belongs to the same period
+  if (type === 'weekly' || type === 'monthly') {
+    const data = dbLoad();
+    const student = data.students.find(s => normalizeReportStudentId(s.id) === sid);
+    if (student) {
+      let modified = false;
+      if (type === 'weekly' && student.lastWeeklyReport) {
+        const weekStart = getLocalWeekStartStr(opts.refDate);
+        if (student.lastWeeklyReport >= weekStart) {
+          student.lastWeeklyReport = '';
+          modified = true;
+        }
+      }
+      if (type === 'monthly' && student.lastMonthlyReport) {
+        const monthPrefix = periodKey.replace(/^month:/, '');
+        if (student.lastMonthlyReport.slice(0, 7) === monthPrefix) {
+          student.lastMonthlyReport = '';
+          modified = true;
+        }
+      }
+      if (modified) dbSave(data);
+    }
+  }
+
+  _notifyReportSentChanged({ action: 'unmark', studentId: sid, reportType: type, periodKey: periodKey });
+  return true;
+}
+
+function getReportSentStatus(studentId, reportType, options) {
+  const sid = normalizeReportStudentId(studentId);
+  if (!sid) return null;
+  const type = String(reportType || 'weekly').trim().toLowerCase();
+  const opts = options || {};
+  const periodKey = getReportPeriodKey(type, opts);
+  const map = _loadReportSentMap();
+  const direct = map[_makeReportSentCompositeKey(sid, type, periodKey)];
+  if (direct && direct.sentAt) return direct;
+
+  // Backward-compatible fallback for legacy student.lastWeeklyReport / lastMonthlyReport
+  if (type === 'weekly' || type === 'monthly') {
+    const student = opts.student || (typeof getStudentById === 'function' ? getStudentById(sid) : null);
+    if (student) {
+      if (type === 'weekly' && student.lastWeeklyReport) {
+        const weekStart = getLocalWeekStartStr(opts.refDate);
+        const weekEnd   = addDaysYmd(weekStart, 6);
+        if (student.lastWeeklyReport >= weekStart && student.lastWeeklyReport <= weekEnd) {
+          return {
+            studentId: sid,
+            reportType: 'weekly',
+            periodKey: periodKey,
+            sentAt: student.lastWeeklyReport + 'T00:00:00'
+          };
+        }
+      }
+      if (type === 'monthly' && student.lastMonthlyReport) {
+        const monthPrefix = periodKey.replace(/^month:/, '');
+        if (student.lastMonthlyReport.slice(0, 7) === monthPrefix) {
+          return {
+            studentId: sid,
+            reportType: 'monthly',
+            periodKey: periodKey,
+            sentAt: student.lastMonthlyReport + 'T00:00:00'
+          };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function isReportSentForPeriod(studentId, reportType, options) {
+  return Boolean(getReportSentStatus(studentId, reportType, options));
+}
+
 // Convert Western digits to Arabic-Indic digits when in Arabic locale
 function toLocaleDigits(val, isAr) {
   const s = String(val == null ? '' : val);

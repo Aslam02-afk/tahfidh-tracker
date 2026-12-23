@@ -253,11 +253,17 @@
     </div>
   </section>
 
-  <!-- ══ 1. Holiday Manager ═══════════════════════════════════════════════ -->
+  <!-- ══ 1. Holiday Manager (Routes to Full-Screen holidays.html) ════════ -->
   <section class="card">
-    <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-      <img src="icons/calendar icon.svg" style="width:20px; height:20px;" alt="">
-      <div style="font-weight:900; font-size:1.02rem;" data-i18n="holidayManagerTitle">إدارة الإجازات</div>
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <img src="icons/calendar icon.svg" style="width:20px; height:20px;" alt="">
+        <div style="font-weight:900; font-size:1.02rem;" data-i18n="holidayManagerTitle">إدارة الإجازات</div>
+      </div>
+      <button type="button" id="openHolidaysPageBtn" class="btn btn-primary" style="min-height:44px; padding:0 14px; font-size:0.84rem; display:inline-flex; align-items:center; gap:6px;">
+        <span data-tt-icon="calendar" data-tt-size="16"></span>
+        <span data-i18n="manageHolidaysBtn">إدارة إجازات الفصل</span>
+      </button>
     </div>
     <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px; line-height:1.6;" data-i18n="holidayManagerDesc">
       أضف فترات الإجازة لإيقاف التنبيهات والغياب التلقائي وإظهارها كإجازة في التقارير الشهرية.

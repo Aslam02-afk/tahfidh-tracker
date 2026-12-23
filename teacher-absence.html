@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl" translate="no" class="notranslate">
+<head>
+  <meta charset="utf-8" />
+  <meta name="google" content="notranslate" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>إشعار اعتذار المعلم – Tahfidh Tracker</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
+  <link rel="manifest" href="manifest.json" />
+</head>
+<body translate="no" class="notranslate">
+
+<header class="app-header">
+  <button type="button" class="menu-btn" id="taBackBtn" style="min-width:44px; min-height:44px;" title="Back" aria-label="Back">
+    <img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back">
+  </button>
+  <div style="text-align:center;">
+    <div class="app-title" data-i18n="teacherAbsenceSectionTitle">إشعار اعتذار المعلم</div>
+    <div id="taClassSub" style="font-size:0.8rem; opacity:0.88;"></div>
+  </div>
+  <div style="display:flex; gap:4px;">
+    <button type="button" data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language">
+      <img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language">
+    </button>
+    <button type="button" data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode">
+      <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+    </button>
+  </div>
+</header>
+
+<main class="main-content">
+
+  <div class="standalone-control-bar" id="taClassSelectBar">
+    <div class="standalone-control-bar-head">
+      <label class="section-heading" for="taClassSelect" style="margin:0;" data-i18n="selectClassLabel">اختر الحلقة</label>
+    </div>
+    <select id="taClassSelect" class="form-input form-select" style="min-height:44px;"></select>
+  </div>
+
+  <section class="card" id="taNoClassesCard" style="display:none; text-align:center; padding:2rem 1.25rem;">
+    <div style="color:var(--color-secondary); margin-bottom:10px; display:flex; justify-content:center;">
+      <span data-tt-icon="shield" data-tt-size="34"></span>
+    </div>
+    <div style="font-weight:900; font-size:1rem;" data-i18n="noClasses">لا توجد حلقات بعد</div>
+    <button type="button" class="btn btn-primary" style="margin-top:14px; min-height:44px;" onclick="location.href='add-class.html'" data-i18n="addClass">إضافة حلقة جديدة</button>
+  </section>
+
+  <section class="card" id="taManagerCard">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span data-tt-icon="shield" data-tt-size="20" style="color:var(--color-primary);"></span>
+        <div style="font-weight:900; font-size:1.02rem;" data-i18n="teacherAbsenceSectionTitle">إشعار اعتذار المعلم</div>
+      </div>
+      <button type="button" id="taCreateBtn" class="btn btn-primary" style="min-height:44px; padding:0 14px; font-size:0.84rem; display:inline-flex; align-items:center; gap:6px;">
+        <span data-tt-icon="send" data-tt-size="16"></span>
+        <span data-i18n="createTeacherAbsenceBtn">إنشاء إشعار اعتذار</span>
+      </button>
+    </div>
+    <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px; line-height:1.6;" data-i18n="teacherAbsenceSectionDesc">
+      أرسل إشعار اعتذار رسمي للطلاب مع حماية سجل الحضور حتى لا يُحتسب الطلاب غائبين في الجلسات الملغاة.
+    </p>
+    <div id="taNoticesList"></div>
+  </section>
+
+</main>
+
+<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+
+<script src="js/icons.js"></script>
+<script src="js/photo-store.js"></script>
+<script src="js/db.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app-lock.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/teacher-absence.js"></script>
+<script src="js/teacher-absence-page.js"></script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

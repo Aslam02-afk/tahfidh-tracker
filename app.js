@@ -134,6 +134,8 @@ const ALLOWED_HTML_PAGES = new Set([
   'index.html',
   'class.html',
   'class-settings.html',
+  'holidays.html',
+  'teacher-absence.html',
   'add-class.html',
   'add-student.html',
   'student-detail.html',
@@ -148,6 +150,14 @@ const ALLOWED_HTML_PAGES = new Set([
 
 app.get('/', (req, res) => {
   res.sendFile('index.html', { root: __dirname });
+});
+
+app.get('/holidays', (req, res) => {
+  res.sendFile('holidays.html', { root: __dirname });
+});
+
+app.get('/teacher-absence', (req, res) => {
+  res.sendFile('teacher-absence.html', { root: __dirname });
 });
 
 app.get('/:page.html', (req, res, next) => {

@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="ar" dir="rtl" translate="no" class="notranslate">
+<head>
+  <meta charset="utf-8" />
+  <meta name="google" content="notranslate" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>إجازات الفصل – Tahfidh Tracker</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    .hl-holiday-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--color-border-subtle);
+      margin-bottom: 8px;
+    }
+    .hl-holiday-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .hl-notice-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 12px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      border-radius: 11px;
+    }
+    .hl-icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hl-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-inline-start: 6px;
+    }
+    .hl-badge-active   { background: rgba(183, 144, 46, 0.16); color: var(--color-primary); }
+    .hl-badge-upcoming { background: rgba(12, 45, 84, 0.1); color: var(--color-primary); }
+    .hl-badge-past     { background: var(--border); color: var(--text-muted); }
+    html.dark .hl-badge-active   { background: rgba(183, 144, 46, 0.26); color: #F7F0E7; }
+    html.dark .hl-badge-upcoming { background: rgba(22, 72, 117, 0.45); color: #F7F0E7; }
+  </style>
+</head>
+<body translate="no" class="notranslate">
+
+<header class="app-header">
+  <button type="button" class="menu-btn" id="holidaysBackBtn" style="min-width:44px; min-height:44px;" title="Back" aria-label="Back">
+    <img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back">
+  </button>
+  <div style="text-align:center;">
+    <div class="app-title" data-i18n="classHolidaysPageTitle">إجازات الفصل</div>
+    <div id="hlClassSub" style="font-size:0.8rem; opacity:0.88;"></div>
+  </div>
+  <div style="display:flex; gap:4px;">
+    <button type="button" data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language">
+      <img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language">
+    </button>
+    <button type="button" data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode">
+      <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+    </button>
+  </div>
+</header>
+
+<main class="main-content">
+
+  <!-- Class Selector Bar -->
+  <div class="standalone-control-bar" id="hlClassSelectBar">
+    <div class="standalone-control-bar-head">
+      <label class="section-heading" for="hlClassSelect" style="margin:0;" data-i18n="selectClassLabel">اختر الحلقة</label>
+    </div>
+    <select id="hlClassSelect" class="form-input form-select" style="min-height:44px;"></select>
+  </div>
+
+  <!-- Empty State if No Classes Exist -->
+  <section class="card" id="hlNoClassesCard" style="display:none; text-align:center; padding:2rem 1.25rem;">
+    <div style="color:var(--color-secondary); margin-bottom:10px; display:flex; justify-content:center;">
+      <span data-tt-icon="calendar" data-tt-size="34"></span>
+    </div>
+    <div style="font-weight:900; font-size:1rem;" data-i18n="noClasses">لا توجد حلقات بعد</div>
+    <button type="button" class="btn btn-primary" style="margin-top:14px; min-height:44px;" onclick="location.href='add-class.html'" data-i18n="addClass">إضافة حلقة جديدة</button>
+  </section>
+
+  <!-- Responsive 2-Column Tablet Landscape / Stacked Mobile Layout -->
+  <div class="holidays-page-grid" id="hlWorkspaceGrid">
+
+    <!-- Register / Edit Holiday Full-Page Form -->
+    <section class="card">
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+        <span data-tt-icon="calendar" data-tt-size="20" style="color:var(--color-primary);"></span>
+        <div style="font-weight:900; font-size:1.02rem;" data-i18n="holidayManagerTitle">إدارة الإجازات</div>
+      </div>
+      <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:12px; line-height:1.6;" data-i18n="holidayManagerDesc">
+        أضف فترات الإجازة لإيقاف التنبيهات والغياب التلقائي وإظهارها كإجازة في التقارير الشهرية.
+      </p>
+
+      <input type="hidden" id="editingHolidayId" value="" />
+
+      <div class="form-group">
+        <label class="form-label" for="holidayLabel" data-i18n="holidayLabelOpt">اسم الإجازة (اختياري)</label>
+        <input id="holidayLabel" type="text" class="form-input" style="min-height:44px;" data-i18n-ph="holidayLabelPh" placeholder="مثال: إجازة منتصف الفصل / Winter Break" />
+      </div>
+
+      <div class="tan-date-range-grid">
+        <div class="form-group">
+          <label class="form-label" for="holidayStart" data-i18n="holidayStartDate">تاريخ البداية</label>
+          <input id="holidayStart" type="date" class="form-input" style="min-height:44px;" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="holidayEnd" data-i18n="holidayEndDate">تاريخ النهاية</label>
+          <input id="holidayEnd" type="date" class="form-input" style="min-height:44px;" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="holidayResumeDate" data-i18n="noticeResumeDateLabel">تاريخ العودة للدراسة</label>
+        <input id="holidayResumeDate" type="date" class="form-input" style="min-height:44px;" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="holidayFormalNote" data-i18n="noticeFormalNoteLabel">ملاحظة رسمية (اختياري)</label>
+        <textarea id="holidayFormalNote" class="form-input" rows="3"></textarea>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="saveHolidayBtn" class="btn btn-primary" style="flex:1; min-height:44px;" data-i18n="addHolidayBtn">إضافة إجازة</button>
+        <button type="button" id="cancelHolidayEditBtn" class="btn btn-secondary" style="display:none; min-height:44px;" data-i18n="cancel">إلغاء</button>
+      </div>
+    </section>
+
+    <!-- Saved Holidays List -->
+    <section class="card">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span data-tt-icon="list" data-tt-size="19" style="color:var(--color-secondary);"></span>
+          <div style="font-weight:900; font-size:1.02rem;" data-i18n="classHolidaysPageTitle">إجازات الفصل</div>
+        </div>
+        <span id="hlCountPill" class="class-recent-day-pill">0</span>
+      </div>
+      <div id="holidaysList"></div>
+    </section>
+
+  </div>
+
+</main>
+
+<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+
+<!-- ══ Post-Save Holiday Confirmation Modal ═══════════════════════════════ -->
+<div class="tt-modal" id="holidaySavedModal" role="dialog" aria-modal="true" aria-labelledby="holidaySavedTitle" onclick="if(event.target===this) closeHolidaySavedModal()">
+  <div class="tt-modal-box hn-saved-modal-box">
+    <div class="hn-saved-icon-wrap" aria-hidden="true">
+      <span data-tt-icon="check-circle" data-tt-size="28"></span>
+    </div>
+    <div class="tt-modal-title" id="holidaySavedTitle" data-i18n="holidaySavedModalTitle">تم حفظ الإجازة</div>
+    <p class="hn-saved-desc" id="holidaySavedDesc" data-i18n="holidaySavedModalDesc">
+      هل تود إنشاء وإرسال إشعار الإجازة الرسمي للطلاب وأولياء الأمور الآن؟
+    </p>
+    <div class="hn-saved-meta" id="holidaySavedSummary"></div>
+    <div class="hn-saved-actions">
+      <button type="button" id="sendHolidayNoticeNowBtn" class="btn btn-primary btn-full hn-action-btn">
+        <span data-tt-icon="send" data-tt-size="17"></span>
+        <span data-i18n="sendHolidayNoticeNow">إرسال إشعار الإجازة الآن</span>
+      </button>
+      <button type="button" id="sendHolidayNoticeLaterBtn" class="btn btn-secondary btn-full hn-action-btn" data-i18n="sendHolidayNoticeLater">
+        إرسال لاحقاً
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Official Holiday Notice Composer & Preview Modal ═══════════════════ -->
+<div class="tt-modal" id="holidayNoticeModal" role="dialog" aria-modal="true" aria-labelledby="holidayNoticeModalTitle" onclick="if(event.target===this) closeHolidayNoticeModal()">
+  <div class="tt-modal-box hn-composer-modal-box">
+    <div class="tt-modal-header hn-composer-header">
+      <div class="tt-modal-title tt-icon-inline" id="holidayNoticeModalTitle">
+        <span data-tt-icon="file-text" data-tt-size="19" style="color:var(--color-secondary);"></span>
+        <span data-i18n="holidayNoticeComposerTitle">إشعار الإجازة الرسمي</span>
+      </div>
+      <button type="button" class="tt-icon-btn hn-close-btn" id="holidayNoticeCloseBtn" aria-label="Close" title="Close">
+        <span data-tt-icon="x" data-tt-size="18"></span>
+      </button>
+    </div>
+
+    <div class="hn-composer-scroll">
+      <div class="hn-composer-grid">
+
+        <div class="hn-composer-controls">
+          <div class="hn-control-group">
+            <label class="form-label" data-i18n="noticeLanguageLabel">لغة الإشعار</label>
+            <div class="hn-seg-control" id="hnLangGroup" role="tablist" aria-label="Notice language">
+              <button type="button" class="hn-seg-btn" data-hn-lang="ar" role="tab">العربية</button>
+              <button type="button" class="hn-seg-btn" data-hn-lang="en" role="tab">English</button>
+              <button type="button" class="hn-seg-btn" data-hn-lang="bilingual" role="tab" data-i18n="noticeLangBilingual">عربي + إنجليزي</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="hnMadrasaName" data-i18n="madrasaNameLabel">اسم المدرسة / المركز</label>
+            <input id="hnMadrasaName" type="text" class="form-input" data-i18n-ph="madrasaNamePh" placeholder="مثال: مركز الهدى لتحفيظ القرآن الكريم" />
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="hnClassName" data-i18n="className">اسم الحلقة</label>
+              <input id="hnClassName" type="text" class="form-input" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="hnTeacherName" data-i18n="teacherNameLabel">اسم المعلم</label>
+              <input id="hnTeacherName" type="text" class="form-input" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="hnOccasion" data-i18n="noticeOccasionLabel">المناسبة / عنوان الإجازة</label>
+            <input id="hnOccasion" type="text" class="form-input" data-i18n-ph="holidayLabelPh" placeholder="مثال: إجازة منتصف الفصل" />
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="hnStartDate" data-i18n="holidayStartDate">تاريخ البداية</label>
+              <input id="hnStartDate" type="date" class="form-input" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="hnEndDate" data-i18n="holidayEndDate">تاريخ النهاية</label>
+              <input id="hnEndDate" type="date" class="form-input" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="hnResumeDate" data-i18n="noticeResumeDateLabel">تاريخ العودة للدراسة</label>
+            <input id="hnResumeDate" type="date" class="form-input" />
+          </div>
+
+          <label class="hn-hijri-check-row" for="hnIncludeHijri">
+            <input id="hnIncludeHijri" type="checkbox" checked />
+            <span data-i18n="noticeIncludeHijriLabel">إظهار التاريخ الهجري بجانب الميلادي</span>
+          </label>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="hnNote" data-i18n="noticeFormalNoteLabel">ملاحظة رسمية (اختياري)</label>
+            <textarea id="hnNote" class="form-input" rows="3"></textarea>
+          </div>
+        </div>
+
+        <div class="hn-composer-preview-col">
+          <div class="hn-preview-bar">
+            <span class="form-label" style="margin:0;" data-i18n="noticePreviewLabel">معاينة الإشعار</span>
+            <div class="hn-seg-control hn-seg-compact" id="hnPreviewModeGroup" role="tablist" aria-label="Preview format">
+              <button type="button" class="hn-seg-btn active" data-hn-preview="card" role="tab">
+                <span data-tt-icon="image" data-tt-size="14"></span>
+                <span data-i18n="noticeFormatCard">بطاقة (صورة)</span>
+              </button>
+              <button type="button" class="hn-seg-btn" data-hn-preview="text" role="tab">
+                <span data-tt-icon="message" data-tt-size="14"></span>
+                <span data-i18n="noticeFormatText">رسالة نصية</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="hnCardPreviewWrap" class="hn-preview-stage"></div>
+          <pre id="hnTextPreviewWrap" class="hn-text-preview" style="display:none;"></pre>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="hn-delivery-bar">
+      <button type="button" id="hnSharePicBtn" class="btn btn-primary hn-action-btn hn-action-primary">
+        <span data-tt-icon="share" data-tt-size="16"></span>
+        <span data-i18n="noticeSharePicture">مشاركة كصورة</span>
+      </button>
+      <button type="button" id="hnDownloadPngBtn" class="btn btn-secondary hn-action-btn">
+        <span data-tt-icon="download" data-tt-size="16"></span>
+        <span data-i18n="noticeDownloadPng">تحميل PNG</span>
+      </button>
+      <button type="button" id="hnCopyImgBtn" class="btn btn-secondary hn-action-btn" style="display:none;">
+        <span data-tt-icon="image" data-tt-size="16"></span>
+        <span data-i18n="noticeCopyImage">نسخ الصورة</span>
+      </button>
+      <button type="button" id="hnShareTextBtn" class="btn btn-secondary hn-action-btn">
+        <span data-tt-icon="send" data-tt-size="16"></span>
+        <span data-i18n="noticeShareText">مشاركة النص</span>
+      </button>
+      <button type="button" id="hnCopyTextBtn" class="btn btn-secondary hn-action-btn">
+        <span data-tt-icon="copy" data-tt-size="16"></span>
+        <span data-i18n="noticeCopyMessage">نسخ الرسالة</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="js/icons.js"></script>
+<script src="js/photo-store.js"></script>
+<script src="js/db.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app-lock.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/holiday-notice.js"></script>
+<script src="js/holidays.js"></script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

@@ -7,15 +7,21 @@
     return typeof ttIcon === 'function' ? ttIcon(name, opts) : '';
   }
 
-  // ── Mark report as sent ──────────────────────────────────────────────────
-  window.markReportSent = function(type) {
-    const data    = dbLoad();
-    const student = data.students.find(s => s.id === studentId);
-    if (!student) return;
-    const today = localDateStr();
-    if (type === 'weekly')  student.lastWeeklyReport  = today;
-    if (type === 'monthly') student.lastMonthlyReport = today;
-    saveStudent(student);
+  // ── Mark / unmark report as sent ─────────────────────────────────────────
+  window.markReportSent = function(type, targetStudentId) {
+    const sid = String(targetStudentId || studentId || '').trim();
+    if (!sid || !type) return;
+    if (typeof markReportSentStatus === 'function') {
+      markReportSentStatus(sid, type);
+    } else {
+      const data    = dbLoad();
+      const student = data.students.find(s => String(s.id).trim() === sid);
+      if (!student) return;
+      const today = localDateStr();
+      if (type === 'weekly')  student.lastWeeklyReport  = today;
+      if (type === 'monthly') student.lastMonthlyReport = today;
+      saveStudent(student);
+    }
     renderDetail();
   };
 
@@ -93,37 +99,51 @@
   }
 
   function getReportStatusBadge(student) {
-    const today     = localDateStr();
-    const weekStart = getWeekStartStr();
-    const weeklySent  = student.lastWeeklyReport  && student.lastWeeklyReport  >= weekStart;
-    const monthlySent = student.lastMonthlyReport && student.lastMonthlyReport >= today.slice(0, 7);
+    const weeklyInfo  = typeof getReportSentStatus === 'function' ? getReportSentStatus(student.id, 'weekly', { student }) : null;
+    const monthlyInfo = typeof getReportSentStatus === 'function' ? getReportSentStatus(student.id, 'monthly', { student }) : null;
     const isAr        = getLang() === 'ar';
+    const locale      = isAr ? 'ar-SA' : 'en-US';
 
-    if (!weeklySent && !monthlySent) return '';
+    if (!weeklyInfo && !monthlyInfo) return '';
+
+    const fmtSentDate = (isoOrYmd) => {
+      if (!isoOrYmd) return '';
+      const d = new Date(isoOrYmd.length === 10 ? (isoOrYmd + 'T00:00:00') : isoOrYmd);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' });
+    };
 
     let badges = '';
-    if (weeklySent) {
-      const date = new Date(student.lastWeeklyReport + 'T00:00:00')
-        .toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    if (weeklyInfo) {
+      const dateTxt = fmtSentDate(weeklyInfo.sentAt);
       badges += `
-        <div style="display:flex; align-items:center; gap:6px; background:#F0FDF4; border:1px solid #BBF7D0; border-radius:8px; padding:8px 12px; margin-bottom:6px;">
-          <img src="icons/check-circle icon.svg" style="width:20px; height:20px;" alt="">
-          <div>
-            <div style="font-size:0.82rem; font-weight:700; color:#16A34A;">${isAr ? 'تم إرسال التقرير الأسبوعي' : 'Weekly report sent'}</div>
-            <div style="font-size:0.72rem; color:#16A34A; opacity:0.8;">${date}</div>
+        <div class="report-sent-banner report-sent-banner--weekly">
+          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+            ${iconSvg('check-circle', { size: 18 })}
+            <div>
+              <div class="report-sent-banner-title">${escapeHtml(isAr ? 'تم إرسال التقرير الأسبوعي' : 'Weekly report sent')}</div>
+              ${dateTxt ? `<div class="report-sent-banner-sub">${escapeHtml(dateTxt)}</div>` : ''}
+            </div>
           </div>
+          <button type="button" class="btn btn-secondary report-unmark-btn" data-action="unmark-report" data-report-type="weekly" aria-label="${escapeHtml(t('unmarkReportSentBtn'))}">
+            ${escapeHtml(t('unmarkReportSentBtn'))}
+          </button>
         </div>`;
     }
-    if (monthlySent) {
-      const date = new Date(student.lastMonthlyReport + 'T00:00:00')
-        .toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { month: 'long', day: 'numeric' });
+    if (monthlyInfo) {
+      const dateTxt = fmtSentDate(monthlyInfo.sentAt);
       badges += `
-        <div style="display:flex; align-items:center; gap:6px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:8px 12px; margin-bottom:6px;">
-          <img src="icons/check-circle icon.svg" style="width:20px; height:20px;" alt="">
-          <div>
-            <div style="font-size:0.82rem; font-weight:700; color:#2563EB;">${isAr ? 'تم إرسال التقرير الشهري' : 'Monthly report sent'}</div>
-            <div style="font-size:0.72rem; color:#2563EB; opacity:0.8;">${date}</div>
+        <div class="report-sent-banner report-sent-banner--monthly">
+          <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:0;">
+            ${iconSvg('check-circle', { size: 18 })}
+            <div>
+              <div class="report-sent-banner-title">${escapeHtml(isAr ? 'تم إرسال التقرير الشهري' : 'Monthly report sent')}</div>
+              ${dateTxt ? `<div class="report-sent-banner-sub">${escapeHtml(dateTxt)}</div>` : ''}
+            </div>
           </div>
+          <button type="button" class="btn btn-secondary report-unmark-btn" data-action="unmark-report" data-report-type="monthly" aria-label="${escapeHtml(t('unmarkReportSentBtn'))}">
+            ${escapeHtml(t('unmarkReportSentBtn'))}
+          </button>
         </div>`;
     }
     return badges;
@@ -443,9 +463,18 @@
                  <span class="exam-mini-chip">${escapeHtml(isAr ? 'التجويد' : 'Tajweed')}: ${escapeHtml(ex.tajweedScore)}/20</span>
                  <span class="exam-mini-chip">${escapeHtml(isAr ? 'الطلاقة' : 'Fluency')}: ${escapeHtml(ex.fluencyScore)}/10</span>`);
         const examNoteTxt = ex.note || ex.notes || '';
+        const examSent = typeof isReportSentForPeriod === 'function'
+          ? isReportSentForPeriod(studentId, 'exam', { examId: ex.id })
+          : false;
+        const examSentPill = examSent
+          ? `<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px;">
+               <span class="report-status-pill report-status-pill--sent" style="margin-top:0;">${iconSvg('check-circle', { size: 13 })}<span>${escapeHtml(t('reportSentShortBadge'))}</span></span>
+               <button type="button" class="btn btn-secondary report-unmark-btn" data-action="unmark-report" data-report-type="exam" data-exam-id="${safeExId}">${escapeHtml(t('unmarkReportSentBtn'))}</button>
+             </div>`
+          : '';
 
         examsHtml += `
-          <section class="card" style="margin-bottom:8px;">
+          <section class="card${examSent ? ' student-card--report-sent' : ''}" style="margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div>
                 <div style="font-weight:900; font-size:0.96rem; display:flex; align-items:center; gap:6px;">${iconSvg('trophy', { size: 16 })}<span>${escapeHtml(getExamScopeText(ex, isAr))}</span></div>
@@ -456,6 +485,7 @@
                 <span class="exam-grade-pill" style="background:${g.bg}; color:${g.color};">${escapeHtml(gTxt)}</span>
               </div>
             </div>
+            ${examSentPill}
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; font-size:0.74rem; font-weight:800;">
               ${breakdown}
             </div>
@@ -627,6 +657,15 @@
           renderDetail();
           showTab('exams');
         }
+      } else if (action === 'unmark-report') {
+        const rType = btn.dataset.reportType || 'weekly';
+        const exId  = btn.dataset.examId || '';
+        if (typeof unmarkReportSentStatus === 'function') {
+          unmarkReportSentStatus(studentId, rType, exId ? { examId: exId } : {});
+        }
+        renderDetail();
+        if (rType === 'exam') showTab('exams');
+        showToast(getLang() === 'en' ? 'Report status reset to unsent' : 'تمت إعادة حالة التقرير إلى غير مُرسل', 'info');
       } else if (action === 'share-single-exam') {
         const targetExamId = btn.dataset.examId || '';
         if (window.TahfidhReportExport && typeof window.TahfidhReportExport.openSingleExamShareModal === 'function') {
@@ -666,6 +705,13 @@
       }
     });
   }
+
+  window.addEventListener('tahfidh:report-sent-changed', renderDetail);
+  window.addEventListener('pageshow', renderDetail);
+  window.addEventListener('focus', renderDetail);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') renderDetail();
+  });
 
   renderDetail();
 })();

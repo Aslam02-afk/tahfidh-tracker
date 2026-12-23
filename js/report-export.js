@@ -27,11 +27,12 @@
     const toDate   = scope === 'custom' ? (opts.toDate   || '') : '';
 
     const data = dbLoad();
-    const student = data.students.find(s => s.id === studentId) || null;
+    const sid = String(studentId == null ? '' : studentId).trim();
+    const student = data.students.find(s => String(s.id).trim() === sid) || null;
     if (!student) return null;
-    const halaqah = data.halaqah.find(h => h.id === (classId || student.classId)) || null;
+    const halaqah = data.halaqah.find(h => String(h.id).trim() === String(classId || student.classId || '').trim()) || null;
 
-    let exams = (typeof getStudentExams === 'function' ? getStudentExams(studentId, fromDate, toDate) : []);
+    let exams = (typeof getStudentExams === 'function' ? getStudentExams(student.id, fromDate, toDate) : []);
     if (opts.examId) {
       exams = exams.filter(e => e && String(e.id) === String(opts.examId));
     }
@@ -845,15 +846,28 @@
     modal.querySelector('#exportCloseBtn').onclick = () => modal.remove();
     modal.querySelector('#exportCancelBtn').onclick = () => modal.remove();
 
+    function recordModalReportSent(scopeVal, fromStr, toStr) {
+      if (typeof markReportSentStatus !== 'function') return;
+      if (scopeVal === 'custom' && fromStr && toStr && fromStr === toStr) {
+        markReportSentStatus(studentId, 'daily', { refDate: fromStr });
+      }
+      if (scopeVal === 'custom' && fromStr && toStr && fromStr.slice(0, 7) === toStr.slice(0, 7) && fromStr.endsWith('-01')) {
+        markReportSentStatus(studentId, 'monthly', { refDate: toStr });
+      }
+      markReportSentStatus(studentId, 'weekly');
+    }
+
     modal.querySelector('#exportCopyBtn').onclick = async function () {
       const txt = modal.querySelector('#exportMsgPreview').value;
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           await navigator.clipboard.writeText(txt);
+          recordModalReportSent(state.scope, state.fromDate, state.toDate);
           showToast(isAr ? 'تم نسخ الرسالة' : 'Message copied to clipboard', 'ok');
         } else {
           modal.querySelector('#exportMsgPreview').select();
           document.execCommand('copy');
+          recordModalReportSent(state.scope, state.fromDate, state.toDate);
           showToast(isAr ? 'تم نسخ الرسالة' : 'Message copied', 'ok');
         }
       } catch (_) {
@@ -883,6 +897,7 @@
           const text = formatReportMessage(report, isAr);
           const phone = (report.student.phone || '').replace(/\D/g, '');
           window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank');
+          recordModalReportSent(state.scope, state.fromDate, state.toDate);
           showToast(isAr ? 'تم فتح واتساب بالتقرير' : 'Opened WhatsApp with report', 'ok');
         } else if (state.format === 'picture') {
           await ensureReportFontsLoaded();
@@ -891,6 +906,7 @@
           if (!blob) throw new Error('PNG render failed');
           const res = await shareOrDownloadBlob(blob, fileBase + '.png', getScopeTitle(report, isAr));
           if (res !== 'cancelled') {
+            recordModalReportSent(state.scope, state.fromDate, state.toDate);
             showToast(isAr ? 'تم تصدير صورة التقرير (PNG)' : 'Report image (PNG) exported', 'ok');
           }
         } else if (state.format === 'pdf') {
@@ -900,6 +916,7 @@
           const pdfBlob = window.OfflinePdfWriter.createA4PdfBlobFromCanvases(canvases, 0.92);
           const res = await shareOrDownloadBlob(pdfBlob, fileBase + '.pdf', getScopeTitle(report, isAr));
           if (res !== 'cancelled') {
+            recordModalReportSent(state.scope, state.fromDate, state.toDate);
             showToast(isAr ? 'تم تصدير ملف PDF بنجاح (دون إنترنت)' : 'Offline A4 PDF exported', 'ok');
           }
         }
@@ -943,10 +960,11 @@
     if (!cleanExamId) return null;
 
     const data = dbLoad();
-    const student = data.students.find(s => s.id === studentId) || null;
+    const sid = String(studentId == null ? '' : studentId).trim();
+    const student = data.students.find(s => String(s.id).trim() === sid) || null;
     if (!student) return null;
-    const halaqah = data.halaqah.find(h => h.id === (classId || student.classId)) || null;
-    const allStudentExams = typeof getStudentExams === 'function' ? getStudentExams(studentId) : [];
+    const halaqah = data.halaqah.find(h => String(h.id).trim() === String(classId || student.classId || '').trim()) || null;
+    const allStudentExams = typeof getStudentExams === 'function' ? getStudentExams(student.id) : (Array.isArray(student.exams) ? student.exams : []);
     const exam = allStudentExams.find(e => e && String(e.id) === cleanExamId) || null;
     if (!exam) return null;
 
@@ -1204,12 +1222,18 @@
       const text = formatSingleExamMessage(singleReport, isAr);
       const phone = (singleReport.student.phone || '').replace(/\D/g, '');
       window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank');
+      if (typeof markReportSentStatus === 'function') {
+        markReportSentStatus(studentId, 'exam', { examId: cleanExamId });
+      }
       return { ok: true, mode: 'whatsapp', text: text, examId: cleanExamId };
     }
     if (format === 'copy') {
       const text = formatSingleExamMessage(singleReport, isAr);
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);
+      }
+      if (typeof markReportSentStatus === 'function') {
+        markReportSentStatus(studentId, 'exam', { examId: cleanExamId });
       }
       return { ok: true, mode: 'copy', text: text, examId: cleanExamId };
     }
@@ -1220,7 +1244,10 @@
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('PNG render failed');
       const res = await shareOrDownloadBlob(blob, filename, title);
-      return { ok: true, mode: res, filename: filename, examId: cleanExamId };
+      if (res !== 'cancelled' && typeof markReportSentStatus === 'function') {
+        markReportSentStatus(studentId, 'exam', { examId: cleanExamId });
+      }
+      return { ok: res !== 'cancelled', mode: res, filename: filename, examId: cleanExamId };
     }
     if (format === 'pdf') {
       if (!globalScope.OfflinePdfWriter) throw new Error('Offline PDF writer unavailable');
@@ -1229,7 +1256,10 @@
       const filename = buildSingleExamFilename(singleReport.student, singleReport.exam, 'pdf');
       const pdfBlob = globalScope.OfflinePdfWriter.createA4PdfBlobFromCanvases([canvas], 0.92);
       const res = await shareOrDownloadBlob(pdfBlob, filename, title);
-      return { ok: true, mode: res, filename: filename, examId: cleanExamId };
+      if (res !== 'cancelled' && typeof markReportSentStatus === 'function') {
+        markReportSentStatus(studentId, 'exam', { examId: cleanExamId });
+      }
+      return { ok: res !== 'cancelled', mode: res, filename: filename, examId: cleanExamId };
     }
     return { ok: false, reason: 'unknown_format' };
   }

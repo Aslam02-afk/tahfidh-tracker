@@ -49,6 +49,11 @@
       location.href = 'add-class.html?classId=' + encodeURIComponent(classId);
     };
   }
+  if (qs('openHolidaysPageBtn')) {
+    qs('openHolidaysPageBtn').onclick = function() {
+      location.href = 'holidays.html?classId=' + encodeURIComponent(classId) + '&from=class-settings';
+    };
+  }
 
   // ── 0. Class Juz Numbering Order ─────────────────────────────────────────
   (function initClassJuzOrderSetting() {

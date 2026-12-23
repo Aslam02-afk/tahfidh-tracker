@@ -19,8 +19,12 @@
     return localDateStr(start);
   }
 
-  // Check if report was sent this week
+  // Check if weekly report was sent for the current local week
   function reportSentThisWeek(student) {
+    if (!student) return false;
+    if (typeof isReportSentForPeriod === 'function') {
+      return isReportSentForPeriod(student.id, 'weekly', { student: student });
+    }
     if (!student.lastWeeklyReport) return false;
     return student.lastWeeklyReport >= getWeekStart();
   }
@@ -76,123 +80,15 @@
               </div>
               ${resumeFmt ? `<div style="font-size:0.78rem; color:var(--text-muted); margin-top:3px;">${escapeHtml(isAr ? 'تستأنف الحلقة يوم ' + resumeFmt : 'Classes resume on ' + resumeFmt)}</div>` : ''}
             </div>
-            <button type="button" class="btn btn-secondary" style="font-size:0.74rem; padding:0.35rem 0.65rem; flex-shrink:0;"
-              onclick="location.href='class-settings.html?classId=${encodeURIComponent(classId || '')}'">
-              ${escapeHtml(isAr ? 'إدارة' : 'Manage')}
+            <button type="button" class="btn btn-secondary" style="font-size:0.74rem; padding:0.35rem 0.65rem; min-height:44px; flex-shrink:0;"
+              onclick="location.href='holidays.html?classId=${encodeURIComponent(classId || '')}&from=class'">
+              ${escapeHtml(isAr ? 'إدارة الإجازات' : 'Manage Holidays')}
             </button>
           </div>
         </section>`;
-    } else if (typeof getTeacherAbsenceForDate === 'function' && isTeacherAbsenceProtectedDate(halaqah, todayStr)) {
-      const ta = getTeacherAbsenceForDate(halaqah, todayStr);
-      const formalTxt = (window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
-        ? window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(ta || todayStr, isAr)
-        : (isAr ? 'لم تُعقد الحلقة — الطلاب معذورون دون غياب.' : 'Session not held — students are excused.');
-      banner.innerHTML = `
-        <section class="card" style="background:linear-gradient(135deg, rgba(19,43,71,0.06), rgba(212,175,74,0.14)); border:1.5px solid rgba(212,175,74,0.48); margin-bottom:1rem;">
-          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-            <div style="flex:1; min-width:180px;">
-              <div style="font-weight:900; font-size:0.95rem; color:var(--color-primary); display:flex; align-items:center; gap:6px;">
-                ${iconSvg('shield', { size: 17 })}
-                <span>${escapeHtml(t('teacherAbsenceDailyTitle'))}</span>
-              </div>
-              <div style="font-size:0.8rem; color:var(--text-main); margin-top:4px; line-height:1.55;">
-                ${escapeHtml(formalTxt)}
-              </div>
-            </div>
-            <button type="button" class="btn btn-primary" style="min-height:44px; font-size:0.78rem; padding:0 12px; flex-shrink:0; display:inline-flex; align-items:center; gap:5px;"
-              data-open-class-tan-id="${escapeHtml(ta && ta.id ? ta.id : '')}">
-              ${iconSvg('send', { size: 14 })}
-              <span>${escapeHtml(t('viewResendNoticeBtn'))}</span>
-            </button>
-          </div>
-        </section>`;
-      const openBannerBtn = banner.querySelector('[data-open-class-tan-id]');
-      if (openBannerBtn && window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.openComposerModal === 'function') {
-        openBannerBtn.onclick = () => {
-          window.TahfidhTeacherAbsence.openComposerModal(classId, {
-            notice: ta,
-            onSaved: renderPage,
-            onDeleted: renderPage
-          });
-        };
-      }
     } else {
       banner.innerHTML = '';
     }
-  }
-
-  function renderClassRecentAbsenceList(halaqah) {
-    const host = qs('classRecentAbsenceList');
-    if (!host || !halaqah || typeof getClassTeacherAbsences !== 'function') return;
-    const notices = getClassTeacherAbsences(halaqah).slice(0, 4);
-    if (!notices.length) {
-      host.innerHTML = '';
-      return;
-    }
-    const isAr = getLang() !== 'en';
-    const locale = isAr ? 'ar-SA' : 'en-US';
-    const TA = window.TahfidhTeacherAbsence;
-    const fmtShort = ymd => {
-      try {
-        return new Date(ymd + 'T00:00:00').toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric', calendar: 'gregory' });
-      } catch (_) { return ymd; }
-    };
-
-    host.innerHTML = `
-      <div class="class-recent-absence-head">${escapeHtml(t('recentAbsenceNoticesTitle'))}</div>
-      ${notices.map(n => {
-        const rangeTxt = n.toDate > n.fromDate
-          ? `${fmtShort(n.fromDate)} → ${fmtShort(n.toDate)}`
-          : fmtShort(n.fromDate);
-        const daysTxt = TA && typeof TA.formatDayCount === 'function'
-          ? TA.formatDayCount(n.dayCount || 1, isAr ? 'ar' : 'en')
-          : String(n.dayCount || 1);
-        const safeId = escapeHtml(n.id);
-        return `
-          <div class="class-recent-absence-row">
-            <div style="flex:1; min-width:150px;">
-              <div style="font-weight:800; font-size:0.82rem; color:var(--color-primary);">${escapeHtml(rangeTxt)} <span class="class-recent-day-pill">${escapeHtml(daysTxt)}</span></div>
-              <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">${escapeHtml(n.protectAttendance ? (isAr ? 'الطلاب معذورون (دون غياب)' : 'Students excused (0 absences)') : (isAr ? 'حضور اعتيادي' : 'Normal roll call'))}</div>
-            </div>
-            <div style="display:flex; gap:6px; flex-shrink:0;">
-              <button type="button" class="btn btn-secondary" style="min-height:44px; padding:0 10px; font-size:0.76rem; display:inline-flex; align-items:center; gap:5px;" data-class-tan-action="open" data-tan-id="${safeId}">
-                ${iconSvg('send', { size: 14 })}<span>${escapeHtml(t('viewResendNoticeBtn'))}</span>
-              </button>
-              <button type="button" class="btn btn-danger-soft" style="min-width:44px; min-height:44px; padding:0 10px; display:inline-flex; align-items:center; justify-content:center;" data-class-tan-action="delete" data-tan-id="${safeId}" aria-label="${escapeHtml(t('undoTeacherAbsenceBtn'))}">
-                ${iconSvg('trash', { size: 15 })}
-              </button>
-            </div>
-          </div>`;
-      }).join('')}
-    `;
-
-    host.querySelectorAll('[data-class-tan-action]').forEach(btn => {
-      btn.onclick = async () => {
-        const id = btn.dataset.tanId;
-        const action = btn.dataset.classTanAction;
-        const target = notices.find(x => x.id === id);
-        if (!target) return;
-        if (action === 'open' && TA && typeof TA.openComposerModal === 'function') {
-          TA.openComposerModal(classId, { notice: target, onSaved: renderPage, onDeleted: renderPage });
-        } else if (action === 'delete') {
-          const ok = await showConfirm(
-            isAr
-              ? 'حذف إشعار الاعتذار وإزالة علامات اعتذار المعلم التلقائية لجميع أيامه؟'
-              : 'Delete this absence notice and remove its auto-created Teacher Absence markers across all its dates?',
-            {
-              title: isAr ? 'حذف إشعار الاعتذار' : 'Delete Absence Notice',
-              confirmText: isAr ? 'حذف وإلغاء الحماية' : 'Delete & Undo',
-              cancelText: isAr ? 'إلغاء' : 'Cancel',
-              danger: true
-            }
-          );
-          if (!ok) return;
-          deleteTeacherAbsenceNotice(classId, id);
-          showToast(isAr ? 'تم حذف الإشعار واستعادة الأيام' : 'Notice deleted and dates restored', 'ok');
-          renderPage();
-        }
-      };
-    });
   }
 
   function renderPage() {
@@ -228,7 +124,6 @@
     activeSessionDate = tzToday;
 
     renderHolidayBanner(halaqah, tzToday);
-    renderClassRecentAbsenceList(halaqah);
     syncClassSessionUI();
 
     if (qs('className'))    qs('className').textContent    = halaqah ? halaqah.name : '';
@@ -271,15 +166,15 @@
       const encClassId = encodeURIComponent(classId || '');
       const encStudentId = encodeURIComponent(s.id || '');
 
-      // Report badge — Burnt Orange (#C66A1C) for pending/unsubmitted status
+      // High-contrast Report Sent vs Pending color-coded pill (Light & Dark mode accessible)
       const reportBadge = reportSent
-        ? `<div style="margin-top:6px; display:flex; align-items:center; gap:5px; font-size:0.78rem; color:#16A34A; font-weight:700;">
-            <img src="icons/check-circle icon.svg" style="width:14px; height:14px;" alt="">
-            <span>${getLang() === 'ar' ? 'تم إرسال التقرير الأسبوعي' : 'Weekly report sent'}</span>
+        ? `<div class="report-status-pill report-status-pill--sent" data-report-status="sent">
+            ${iconSvg('check-circle', { size: 14 })}
+            <span>${escapeHtml(t('reportSentShortBadge'))}</span>
            </div>`
-        : `<div style="margin-top:6px; display:flex; align-items:center; gap:5px; font-size:0.78rem; color:var(--color-accent); font-weight:700;">
-            <img src="icons/clock icon.svg" style="width:14px; height:14px;" alt="">
-            <span>${getLang() === 'ar' ? 'لم يُرسل التقرير بعد' : 'Report not sent yet'}</span>
+        : `<div class="report-status-pill report-status-pill--pending" data-report-status="pending">
+            ${iconSvg('clock', { size: 14 })}
+            <span>${escapeHtml(getLang() === 'ar' ? 'لم يُرسل التقرير بعد' : 'Report not sent yet')}</span>
            </div>`;
 
       // Fee icon
@@ -302,28 +197,22 @@
           </button>`;
       }
 
-      // Pause/hide "not recorded today" warning nudges during holidays, weekends, and protected Teacher's Absence dates
-      const isTaToday = Boolean(
-        (todayRec && (todayRec.attendance === 'teacher_absent' || todayRec.status === 'teacher_absent')) ||
-        (typeof isTeacherAbsenceProtectedDate === 'function' && isTeacherAbsenceProtectedDate(halaqah, tzToday))
-      );
+      // Keep class.html clean: hide "not recorded today" warning nudges on holidays/weekends; no Teacher's Absence badge on class.html
+      const hasRealRecord = Boolean(todayRec && todayRec.attendance !== 'teacher_absent' && todayRec.status !== 'teacher_absent');
       const dailyStatusHtml = todayOff.isOff
         ? `<div style="margin-top:4px; font-size:0.8rem; color:var(--color-primary-mid); font-weight:700;">
              ${escapeHtml(todayOff.type === 'holiday'
                ? (getLang() === 'ar' ? 'إجازة' : 'Holiday')
                : (getLang() === 'ar' ? 'عطلة أسبوعية' : 'Weekend'))}
            </div>`
-        : isTaToday && (!todayRec || todayRec.attendance === 'teacher_absent' || todayRec.status === 'teacher_absent')
-          ? `<div style="margin-top:4px; font-size:0.8rem; color:var(--color-primary); font-weight:700;">
-               ${escapeHtml(getLang() === 'ar' ? 'اعتذار المعلم (معذور)' : 'Teacher Absence (Excused)')}
-             </div>`
-          : `<div style="margin-top:4px; font-size:0.82rem; color:${hasRecord ? '#16A34A' : 'var(--text-muted)'}; font-weight:700;">
-               ${escapeHtml(hasRecord ? t('recordedToday') : t('notRecorded'))}
-             </div>`;
+        : `<div style="margin-top:4px; font-size:0.82rem; color:${hasRealRecord ? '#16A34A' : 'var(--text-muted)'}; font-weight:700;">
+             ${escapeHtml(hasRealRecord ? t('recordedToday') : t('notRecorded'))}
+           </div>`;
 
       const isArCard = getLang() !== 'en';
       const isStarred = Boolean(s.starred);
       const detailsSwipeLbl = t('studentDetailsSwipe') || (isArCard ? 'ملف الطالب' : 'Student Details');
+      const reportCardCls = reportSent ? ' student-card--report-sent' : '';
       return `
         <div class="swipe-student-row" data-student-id="${safeStudentId}">
           <div class="swipe-details-bg" aria-hidden="true">
@@ -338,7 +227,7 @@
               <span>${escapeHtml(isArCard ? 'حذف' : 'Delete')}</span>
             </div>
           </div>
-          <article class="card swipe-student-card${isStarred ? ' student-card--starred' : ''}" style="cursor:pointer;" data-action="open-student" data-student-id="${safeStudentId}">
+          <article class="card swipe-student-card${isStarred ? ' student-card--starred' : ''}${reportCardCls}" style="cursor:pointer;" data-action="open-student" data-student-id="${safeStudentId}">
             <div style="display:flex; align-items:center; gap:12px;">
               <img src="${studentImgSrc}" alt="" style="${studentImgStyle}"${photoRefAttr}>
               <div style="flex:1; min-width:0;">
@@ -398,21 +287,6 @@
         setClassSessionDefault(classId, activeSessionDate, mode);
       }
       syncClassSessionUI();
-    };
-  }
-
-  const classAbsenceNoticeBtn = qs('classAbsenceNoticeBtn');
-  if (classAbsenceNoticeBtn) {
-    classAbsenceNoticeBtn.onclick = function () {
-      if (window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.openComposerModal === 'function') {
-        window.TahfidhTeacherAbsence.openComposerModal(classId, {
-          prefillDate: activeSessionDate,
-          onSaved: renderPage,
-          onDeleted: renderPage
-        });
-      } else {
-        location.href = 'class-settings.html?classId=' + encodeURIComponent(classId || '') + '&openAbsenceDate=' + encodeURIComponent(activeSessionDate);
-      }
     };
   }
 
@@ -924,6 +798,14 @@
 
   const searchInput = qs('searchInput');
   if (searchInput) searchInput.oninput = renderPage;
+
+  // Immediately re-render student cards whenever a report is marked/unmarked sent or returning from WhatsApp/Telegram
+  window.addEventListener('tahfidh:report-sent-changed', renderPage);
+  window.addEventListener('pageshow', renderPage);
+  window.addEventListener('focus', renderPage);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') renderPage();
+  });
 
   renderPage();
 })();
