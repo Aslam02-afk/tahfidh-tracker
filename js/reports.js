@@ -33,10 +33,36 @@ function fmtDate(dateStr) {
 // ── Helpers ────────────────────────────────────────────────────────────────
 function isAbsent(r)         { return r.attendance === 'absent'; }
 function isExcused(r)        { return r.attendance === 'excused'; }
+function isTeacherAbsent(r)  { return Boolean(r && (r.attendance === 'teacher_absent' || r.status === 'teacher_absent')); }
 function tahfidhOff(r)       { return r.noHifdh || r.tahfidhEnabled === false; }
 function murajaahOff(r)      { return r.murajaahEnabled === false; }
 function noTahfidhRating(r)  { return !r.tahfidh || !r.tahfidh.rating; }
 function noMurajaahRating(r) { return !r.murajaah || !r.murajaah.rating; }
+
+function _taCellLabel(isAr, compact) {
+  if (typeof window !== 'undefined' && window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.getWeeklyAbsenceCellLabel === 'function') {
+    return window.TahfidhTeacherAbsence.getWeeklyAbsenceCellLabel(isAr, compact);
+  }
+  if (compact) return isAr ? 'ع.م' : 'T.A.';
+  return isAr ? 'اعتذار المعلم' : 'Teacher Absence';
+}
+
+function _taLegendText(isAr) {
+  if (typeof window !== 'undefined' && window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.getWeeklyAbsenceLegend === 'function') {
+    return window.TahfidhTeacherAbsence.getWeeklyAbsenceLegend(isAr);
+  }
+  return isAr ? 'ع.م = إشعار اعتذار المعلم (معذور)' : "T.A. = Teacher's Absence Notice (Excused)";
+}
+
+function _taFormalFooterNote(dateStr, isAr) {
+  if (typeof window !== 'undefined' && window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function') {
+    return window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(dateStr, isAr);
+  }
+  const formatted = fmtDate(dateStr);
+  return isAr
+    ? `إشعار اعتذار المعلم — ${formatted}: لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.`
+    : `Teacher's Absence Notice — ${formatted}: Session not held. Students are excused and not marked absent.`;
+}
 
 function _formatExamScope(examObj, isAr, fallbackExams, studentObj, classObj) {
   if (!examObj) return '—';
@@ -58,25 +84,31 @@ function _formatExamScope(examObj, isAr, fallbackExams, studentObj, classObj) {
 function renderRecordBlock(r, course, isAr, studentExams) {
   const absent      = isAbsent(r);
   const excused     = isExcused(r);
+  const taAbsent    = isTeacherAbsent(r);
   const dayName     = getDayName(r.date);
   const dateLabel   = fmtDate(r.date);
-  const absentLbl   = isAr ? '🔴 غائب'          : '🔴 Absent';
-  const excusedLbl  = isAr ? '🟣 معذور'          : '🟣 Excused';
-  const notTaken    = isAr ? '🟡 لم يؤدِ'       : '🟡 Not taken';
+  const absentLbl   = isAr ? 'غائب'            : 'Absent';
+  const excusedLbl  = isAr ? 'معذور'           : 'Excused';
+  const notTaken    = isAr ? 'لم يؤدِ'         : 'Not taken';
   const skipTahfidh = course !== 'hifdh';
 
   let block = dayName + ' – ' + dateLabel + '\n';
 
+  if (taAbsent) {
+    block += _taCellLabel(isAr, false) + ' (' + (isAr ? 'معذور' : 'Excused') + ')\n\n';
+    return block;
+  }
+
   if (absent) {
     block += absentLbl + '\n';
-    if (r.teacherComments) block += '📝 ' + r.teacherComments + '\n';
+    if (r.teacherComments) block += r.teacherComments + '\n';
     block += '\n';
     return block;
   }
 
   if (excused) {
     block += excusedLbl + '\n';
-    if (r.teacherComments) block += '📝 ' + r.teacherComments + '\n';
+    if (r.teacherComments) block += r.teacherComments + '\n';
     block += '\n';
     return block;
   }
@@ -408,35 +440,61 @@ function _getRecords(studentId, fromDate, toDate, classId) {
 
 function _buildReportTimeline(records, halaqah, fromDate, toDate) {
   const holidayRanges = halaqah ? getHolidayRangesInPeriod(halaqah, fromDate, toDate) : [];
+  const taNotices = (halaqah && typeof getTeacherAbsencesInPeriod === 'function')
+    ? getTeacherAbsencesInPeriod(halaqah, fromDate, toDate)
+    : [];
   const items = [];
-  records.forEach(r => items.push({ kind: 'record', date: r.date, record: r }));
+  const taDatesMap = new Map();
+
+  records.forEach(r => {
+    if (isTeacherAbsent(r)) {
+      const matched = taNotices.find(n => n.date === r.date) || null;
+      taDatesMap.set(r.date, matched || { date: r.date, note: (r.teacherAbsenceMeta && r.teacherAbsenceMeta.note) || '' });
+      items.push({ kind: 'teacher_absent', date: r.date, notice: taDatesMap.get(r.date), record: r });
+    } else {
+      items.push({ kind: 'record', date: r.date, record: r });
+    }
+  });
+
+  // Ensure any class-level protected Teacher's Absence date in the period appears even if no per-student record existed
+  const realDates = new Set(records.filter(r => !isTeacherAbsent(r)).map(r => r.date));
+  taNotices.forEach(n => {
+    if (!taDatesMap.has(n.date) && !realDates.has(n.date)) {
+      taDatesMap.set(n.date, n);
+      items.push({ kind: 'teacher_absent', date: n.date, notice: n, record: null });
+    }
+  });
+
   holidayRanges.forEach(range => items.push({ kind: 'holiday', date: range.startDate, range }));
   items.sort((a, b) => a.date.localeCompare(b.date));
-  return { items, holidayRanges };
+  const teacherAbsenceDates = Array.from(taDatesMap.keys()).sort();
+  return { items, holidayRanges, teacherAbsenceDates };
 }
 
 // ====================================================
-// WhatsApp Report
+// WhatsApp / Text Weekly & Monthly Report Builder
 // ====================================================
-function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
+function buildWeeklyReportText(studentId, classId, fromDate, toDate) {
   const data        = dbLoad();
   const student     = data.students.find(s => s.id === studentId);
-  if (!student) return;
+  if (!student) return '';
   const halaqah     = classId ? data.halaqah.find(h => h.id === classId) : null;
   const className   = halaqah ? halaqah.name : '';
   const teacherName = halaqah ? (halaqah.teacher || '') : '';
   const course      = student.course || 'hifdh';
   const skipTahfidh = course !== 'hifdh';
   const records     = _getRecords(studentId, fromDate, toDate, classId);
-  const timeline    = _buildReportTimeline(records, halaqah, fromDate, toDate).items;
+  const tlInfo      = _buildReportTimeline(records, halaqah, fromDate, toDate);
+  const timeline    = tlInfo.items;
+  const taDates     = tlInfo.teacherAbsenceDates;
   const isAr        = getLang() === 'ar';
   const locale      = isAr ? 'ar-SA' : 'en-US';
   const fromLabel   = new Date(fromDate + 'T00:00:00').toLocaleDateString(locale);
   const toLabel     = new Date(toDate   + 'T00:00:00').toLocaleDateString(locale);
 
-  // Active records only (not absent, section on, sub-object exists)
-  const hifdhActive    = records.filter(r => !isAbsent(r) && !isExcused(r) && !tahfidhOff(r) && !skipTahfidh && r.tahfidh);
-  const murajaahActive = records.filter(r => !isAbsent(r) && !isExcused(r) && !murajaahOff(r) && (course === 'hifdh' || course === 'murajaah') && r.murajaah);
+  // Active records only (exclude absent, excused, and teacher_absent so averages stay accurate)
+  const hifdhActive    = records.filter(r => !isAbsent(r) && !isExcused(r) && !isTeacherAbsent(r) && !tahfidhOff(r) && !skipTahfidh && r.tahfidh);
+  const murajaahActive = records.filter(r => !isAbsent(r) && !isExcused(r) && !isTeacherAbsent(r) && !murajaahOff(r) && (course === 'hifdh' || course === 'murajaah') && r.murajaah);
 
   const totalTErr  = hifdhActive.reduce((a, r) => a + (r.tahfidh.errors || 0), 0);
   const tScores    = hifdhActive.map(r => ratingToScore(r.tahfidh.rating)).filter(s => s > 0);
@@ -462,7 +520,7 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     text += 'الطالب: ' + student.name + '\n';
     text += 'الفترة: ' + fromLabel + ' – ' + toLabel + '\n\n';
     if (periodExams.length) {
-      text += '🏆 الاختبارات خلال الفترة:\n';
+      text += 'الاختبارات خلال الفترة:\n';
       periodExams.forEach(ex => {
         text += '• ' + _formatExamScope(ex, true) + ' — ' + ex.percentage + '% (' + (ex.gradeAr || '') + ')' + (ex.note ? ' — ' + ex.note : '') + '\n';
       });
@@ -473,7 +531,9 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     } else {
       timeline.forEach(item => {
         if (item.kind === 'holiday') {
-          text += '🏖️ ' + formatHolidayRangeText(item.range, true) + '\n\n';
+          text += formatHolidayRangeText(item.range, true) + '\n\n';
+        } else if (item.kind === 'teacher_absent') {
+          text += getDayName(item.date) + ' – ' + fmtDate(item.date) + '\n' + _taCellLabel(true, false) + ' (معذور)\n\n';
         } else {
           text += renderRecordBlock(item.record, course, true, periodExams);
         }
@@ -486,6 +546,12 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
         text += t('rptWeeklyRating') + ' ' + weekRating + '\n\n';
       }
     }
+    if (taDates.length) {
+      taDates.forEach(d => {
+        text += _taFormalFooterNote(d, true) + '\n';
+      });
+      text += _taLegendText(true) + '\n\n';
+    }
     text += t('rptClosing') + '\n\n' + t('rptBarakallah') + '\n\n';
     if (className)   text += '— ' + className + '\n';
     if (teacherName) text += '— ' + teacherName + '\n';
@@ -496,7 +562,7 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     text += 'Student: ' + student.name + '\n';
     text += 'Period: ' + fromLabel + ' – ' + toLabel + '\n\n';
     if (periodExams.length) {
-      text += '🏆 Exams Taken During Period:\n';
+      text += 'Exams Taken During Period:\n';
       periodExams.forEach(ex => {
         text += '• ' + _formatExamScope(ex, false) + ' — ' + ex.percentage + '% (' + (ex.gradeEn || '') + ')' + (ex.note ? ' — ' + ex.note : '') + '\n';
       });
@@ -507,7 +573,9 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
     } else {
       timeline.forEach(item => {
         if (item.kind === 'holiday') {
-          text += '🏖️ ' + formatHolidayRangeText(item.range, false) + '\n\n';
+          text += formatHolidayRangeText(item.range, false) + '\n\n';
+        } else if (item.kind === 'teacher_absent') {
+          text += getDayName(item.date) + ' – ' + fmtDate(item.date) + '\n' + _taCellLabel(false, false) + ' (Excused)\n\n';
         } else {
           text += renderRecordBlock(item.record, course, false, periodExams);
         }
@@ -520,12 +588,25 @@ function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
         text += t('rptWeeklyRating') + ' ' + weekRating + '\n\n';
       }
     }
+    if (taDates.length) {
+      taDates.forEach(d => {
+        text += _taFormalFooterNote(d, false) + '\n';
+      });
+      text += _taLegendText(false) + '\n\n';
+    }
     text += t('rptClosing') + '\n\n' + t('rptBarakallah') + '\n\n';
     if (className)   text += '— ' + className + '\n';
     if (teacherName) text += '— ' + teacherName + '\n';
   }
+  return text;
+}
 
-  const phone = (student.phone || '').replace(/\D/g, '');
+function _generateWhatsAppReport(studentId, classId, fromDate, toDate) {
+  const data    = dbLoad();
+  const student = data.students.find(s => s.id === studentId);
+  if (!student) return;
+  const text    = buildWeeklyReportText(studentId, classId, fromDate, toDate);
+  const phone   = (student.phone || '').replace(/\D/g, '');
   window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text));
 }
 
@@ -573,14 +654,18 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   const teacherName = halaqah ? (halaqah.teacher || '') : '';
   const logoSrc     = halaqah && halaqah.teacherPhoto   ? safePhotoUrl(halaqah.teacherPhoto) : '';
   const appName     = isAr ? 'متتبع التحفيظ | Tahfidh Tracker' : 'Tahfidh Tracker | متتبع التحفيظ';
-  const absentCount  = records.filter(r => r.attendance === 'absent').length;
-  const lateCount    = records.filter(r => r.attendance === 'late').length;
-  const excusedCount = records.filter(r => r.attendance === 'excused').length;
+  const attSummary   = typeof computeAttendanceSummary === 'function' ? computeAttendanceSummary(records) : null;
+  const absentCount  = attSummary ? attSummary.absentCount  : records.filter(r => r.attendance === 'absent').length;
+  const lateCount    = attSummary ? attSummary.lateCount    : records.filter(r => r.attendance === 'late').length;
+  const excusedCount = attSummary ? attSummary.excusedCount : records.filter(r => r.attendance === 'excused').length;
+  const heldDays     = attSummary ? attSummary.heldSessions : records.filter(r => !isTeacherAbsent(r)).length;
   const notTaken    = isAr ? 'لم يؤدِ' : 'Not taken';
   const absentLbl   = isAr ? 'غائب'    : 'Absent';
   const excusedLbl  = isAr ? 'معذور'   : 'Excused';
   const noRecLbl    = isAr ? 'لا يوجد سجل' : 'No record';
-  const timeline    = _buildReportTimeline(records, halaqah, fromDate, toDate).items;
+  const tlInfo      = _buildReportTimeline(records, halaqah, fromDate, toDate);
+  const timeline    = tlInfo.items;
+  const taDates     = tlInfo.teacherAbsenceDates;
 
   function renderHolidayRow(range, spanCols) {
     const holidayLabel = formatHolidayRangeText(range, isAr);
@@ -594,11 +679,28 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
       + '</tr>';
   }
 
+  function renderTeacherAbsenceRow(dateStr, spanCols) {
+    const fullLbl    = _taCellLabel(isAr, false);
+    const compactLbl = _taCellLabel(isAr, true);
+    const shieldSvg  = typeof ttIcon === 'function' ? ttIcon('shield', { size: 14 }) : '';
+    return '<tr class="ta-absence-row">'
+      + '<td style="background:#F8F5EC;color:#132B47;font-weight:700;">' + escapeHtml(getDayName(dateStr)) + '</td>'
+      + '<td style="background:#F8F5EC;color:#132B47;font-weight:700;">' + escapeHtml(fmtDate(dateStr)) + '</td>'
+      + '<td colspan="' + spanCols + '" style="background:#F8F5EC;text-align:center;color:#132B47;font-weight:800;">'
+        + '<span class="ta-pill">'
+          + shieldSvg + ' '
+          + '<span class="ta-label-full">' + escapeHtml(fullLbl) + '</span>'
+          + '<span class="ta-label-compact">' + escapeHtml(compactLbl) + '</span>'
+        + '</span>'
+      + '</td>'
+      + '</tr>';
+  }
+
   const _dotSvg = typeof ttIcon === 'function' ? ttIcon('dot', { size: 12 }) : '';
 
-  // ── Summary calculations (active records only, null-safe) ───────────────
-  const hifdhActive    = records.filter(r => !isAbsent(r) && !isExcused(r) && !tahfidhOff(r) && !skipTahfidh && r.tahfidh);
-  const murajaahActive = records.filter(r => !isAbsent(r) && !isExcused(r) && !murajaahOff(r) && isQuranTrack && r.murajaah);
+  // ── Summary calculations (active records only, excluding absent, excused, and teacher_absent) ──
+  const hifdhActive    = records.filter(r => !isAbsent(r) && !isExcused(r) && !isTeacherAbsent(r) && !tahfidhOff(r) && !skipTahfidh && r.tahfidh);
+  const murajaahActive = records.filter(r => !isAbsent(r) && !isExcused(r) && !isTeacherAbsent(r) && !murajaahOff(r) && isQuranTrack && r.murajaah);
 
   const totalTErrors = hifdhActive.reduce((a, r) => a + (r.tahfidh.errors || 0), 0);
   const hifdhScores  = hifdhActive.map(r => ratingToScore(r.tahfidh.rating)).filter(s => s > 0);
@@ -631,6 +733,10 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     timeline.forEach(function(item) {
       if (item.kind === 'holiday') {
         hifdhRows += renderHolidayRow(item.range, 5);
+        return;
+      }
+      if (item.kind === 'teacher_absent') {
+        hifdhRows += renderTeacherAbsenceRow(item.date, 5);
         return;
       }
       const r = item.record;
@@ -699,6 +805,10 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         mRows += renderHolidayRow(item.range, 5);
         return;
       }
+      if (item.kind === 'teacher_absent') {
+        mRows += renderTeacherAbsenceRow(item.date, 5);
+        return;
+      }
       const r = item.record;
       const noteText = (r.murajaah && r.murajaah.notes) || r.teacherComments || '';
       const safeComments = noteText
@@ -762,6 +872,10 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         tqRows += renderHolidayRow(item.range, 4);
         return;
       }
+      if (item.kind === 'teacher_absent') {
+        tqRows += renderTeacherAbsenceRow(item.date, 4);
+        return;
+      }
       const r = item.record;
       const safeComments = r.teacherComments
         ? '<img src="icons/comments icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;"> ' + escapeHtml(r.teacherComments)
@@ -799,6 +913,10 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     timeline.forEach(function(item) {
       if (item.kind === 'holiday') {
         qdRows += renderHolidayRow(item.range, 4);
+        return;
+      }
+      if (item.kind === 'teacher_absent') {
+        qdRows += renderTeacherAbsenceRow(item.date, 4);
         return;
       }
       const r = item.record;
@@ -853,7 +971,9 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     : "async function shareReport(){var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent='...';try{var canvas=await html2canvas(document.querySelector('.page'),{scale:2,useCORS:true,backgroundColor:'#F8FAFC'});canvas.toBlob(async function(blob){var file=new File([blob],'tahfidh-report.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tahfidh-report.png';a.click();}btn.disabled=false;btn.innerHTML=orig;},'image/png');}catch(e){alert(e.message);btn.disabled=false;btn.innerHTML=orig;}}";
 
   const periodExamsHtml = (function() {
-    const pExams = typeof getStudentExams === 'function' ? getStudentExams(studentId, fromDate, toDate) : [];
+    const pExams = (student && student.id && typeof getStudentExams === 'function')
+      ? getStudentExams(student.id, fromDate, toDate)
+      : [];
     if (!pExams.length) return '';
     return '<div style="margin:12px 0 18px;padding:12px 14px;border-radius:12px;background:rgba(183,144,46,0.12);border:1.5px solid #B7902E;">'
       + '<div style="font-weight:900;font-size:0.9rem;color:#0C2D54;margin-bottom:6px;display:flex;align-items:center;gap:6px;">' + trophySvg + '<span>' + escapeHtml(isAr ? 'الاختبارات خلال الفترة' : 'Exams Taken During Period') + '</span></div>'
@@ -867,14 +987,25 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
       + '</div>';
   })();
 
-  // Legend HTML
+  // Legend HTML (distinguishes Teacher Absence from Class Holiday)
   const legendHtml = periodExamsHtml
     + '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;font-size:0.8rem;">'
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEE2E2;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'غائب' : 'Absent') + '</span>'
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#F3E8FF;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'معذور' : 'Excused') + '</span>'
     + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEFCE8;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'لم يؤدِ / لا سجل' : 'Not taken / No record') + '</span>'
-    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:rgba(183,144,46,0.14);border:1px solid #B7902E;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'إجازة' : 'Holiday') + '</span>'
+    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:rgba(183,144,46,0.14);border:1px solid #B7902E;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'إجازة الحلقة' : 'Class Holiday') + '</span>'
+    + (taDates.length
+        ? '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#F8F5EC;border:1.5px solid #D4AF4A;border-radius:3px;display:inline-block;"></span> ' + escapeHtml(_taLegendText(isAr)) + '</span>'
+        : '')
     + '</div>';
+
+  const taFooterNotesHtml = taDates.length
+    ? '<div class="ta-footer-notice">'
+        + '<div class="ta-footer-notice-title">' + (typeof ttIcon === 'function' ? ttIcon('shield', { size: 15 }) : '') + ' <span>' + escapeHtml(isAr ? 'إشعار اعتذار المعلم' : "Teacher's Absence Notice") + '</span></div>'
+        + taDates.map(d => '<div class="ta-footer-notice-item">' + escapeHtml(_taFormalFooterNote(d, isAr)) + '</div>').join('')
+        + '<div class="ta-footer-legend">' + escapeHtml(_taLegendText(isAr)) + '</div>'
+      + '</div>'
+    : '';
 
   const fontOrigin = (typeof location !== 'undefined' && location.origin && location.origin !== 'null') ? location.origin : '';
   const amiriCss =
@@ -904,6 +1035,13 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '.action-bar button{padding:8px 22px;border:none;border-radius:8px;font-size:0.9rem;cursor:pointer;font-family:inherit;font-weight:700;}'
     + '.btn-print{background:linear-gradient(135deg,#0C2D54 0%,#17466F 100%);color:#fff;}'
     + '.btn-close{background:#F8FAFC;color:#0C2D54;border:1px solid #E2E8F0;}'
+    + '.ta-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:#F5EFE0;border:1px solid #D4AF4A;color:#132B47;font-size:0.8rem;font-weight:800;}'
+    + '.ta-label-compact{display:none;}'
+    + '@media (max-width:480px){.ta-label-full{display:none;}.ta-label-compact{display:inline;}}'
+    + '.ta-footer-notice{margin:16px 0;padding:12px 14px;border-radius:12px;background:#FAF8F3;border:1.5px solid #D4AF4A;color:#132B47;font-size:0.84rem;line-height:1.65;}'
+    + '.ta-footer-notice-title{font-weight:900;display:flex;align-items:center;gap:6px;margin-bottom:6px;color:#132B47;}'
+    + '.ta-footer-notice-item{margin-top:4px;}'
+    + '.ta-footer-legend{margin-top:8px;padding-top:6px;border-top:1px solid rgba(212,175,74,0.4);font-size:0.76rem;font-weight:700;color:#5A6B7F;}'
     + '</style></head><body>'
     + '<div class="action-bar no-print">'
     + '<button id="shareBtn" class="btn-print" onclick="shareReport()">' + shareLabel + '</button>'
@@ -919,7 +1057,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;">'
     + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'اسم الطالب' : 'Student Name') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;color:#0C2D54;">' + escapeHtml(student.name) + '</div></div>'
     + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'الفترة' : 'Period') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;color:#0C2D54;">' + escapeHtml(periodLabel) + '</div></div>'
-    + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'أيام التسجيل' : 'Days Recorded') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;color:#0C2D54;">' + records.length + '</div></div>'
+    + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'أيام التسجيل' : 'Days Recorded') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;color:#0C2D54;">' + heldDays + '</div></div>'
     + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'الغياب / التأخر / العذر' : 'Absent / Late / Excused') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;color:#0C2D54;">' + absentCount + ' / ' + lateCount + ' / ' + excusedCount + '</div></div>'
     + '</div>'
     + legendHtml
@@ -958,6 +1096,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         + '<div class="summary-item"><div class="val" style="color:' + overallColor + ';text-shadow:0 0 8px rgba(255,255,255,0.3);"><img src="icons/star icon.svg" style="width:28px;height:28px;vertical-align:middle;margin-bottom:4px;filter:drop-shadow(0 0 4px rgba(255,255,255,0.4));"><br>' + escapeHtml(overallRating) + '</div><div class="lbl">' + (isAr ? 'التقييم الإجمالي' : 'Overall Rating') + '</div></div>'
         + '</div>'
       ) : '')
+    + taFooterNotesHtml
     + '<div style="text-align:center;margin:24px 0;padding:16px;background:#FFFFFF;border-radius:12px;border:1px solid #B7902E;box-shadow:0 2px 8px rgba(12,45,84,0.06);">'
     + '<div style="font-size:1.1rem;font-weight:700;color:#0C2D54;">' + (isAr ? 'جزاكم الله خيرًا' : 'Barak Allahu feek') + '</div>'
     + '<div style="color:#5A6B7F;font-size:0.85rem;margin-top:4px;">' + (isAr ? 'نسأل الله التوفيق والسداد' : 'May Allah grant you success') + '</div>'

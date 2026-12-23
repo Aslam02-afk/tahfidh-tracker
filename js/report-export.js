@@ -48,10 +48,31 @@
           })
           .sort((a, b) => b.date.localeCompare(a.date));
 
-    const presentCount = records.filter(r => !r.attendance || r.attendance === 'present').length;
-    const absentCount  = records.filter(r => r.attendance === 'absent').length;
-    const lateCount    = records.filter(r => r.attendance === 'late').length;
-    const excusedCount = records.filter(r => r.attendance === 'excused').length;
+    const attSummary = typeof computeAttendanceSummary === 'function'
+      ? computeAttendanceSummary(records)
+      : {
+          heldSessions: records.filter(r => r.attendance !== 'teacher_absent' && r.status !== 'teacher_absent').length,
+          presentCount: records.filter(r => !r.attendance || r.attendance === 'present').length,
+          absentCount:  records.filter(r => r.attendance === 'absent').length,
+          lateCount:    records.filter(r => r.attendance === 'late').length,
+          excusedCount: records.filter(r => r.attendance === 'excused').length,
+          teacherAbsentCount: records.filter(r => r.attendance === 'teacher_absent' || r.status === 'teacher_absent').length,
+          attendanceRate: 0
+        };
+
+    const taDatesSet = new Set(
+      records
+        .filter(r => r.attendance === 'teacher_absent' || r.status === 'teacher_absent')
+        .map(r => r.date)
+    );
+    if (halaqah && typeof getTeacherAbsencesInPeriod === 'function' && scope !== 'exams') {
+      const startBound = fromDate || (records.length ? records[records.length - 1].date : '');
+      const endBound   = toDate   || (records.length ? records[0].date : '');
+      if (startBound && endBound) {
+        getTeacherAbsencesInPeriod(halaqah, startBound, endBound).forEach(n => taDatesSet.add(n.date));
+      }
+    }
+    const teacherAbsenceDates = Array.from(taDatesSet).sort();
 
     const avgExamPct = exams.length
       ? Math.round((exams.reduce((sum, e) => sum + (Number(e.percentage) || 0), 0) / exams.length) * 10) / 10
@@ -66,12 +87,16 @@
       exams: exams,
       lessons: scope === 'exams' ? [] : lessons,
       records: records,
+      teacherAbsenceDates: teacherAbsenceDates,
       stats: {
-        totalRecords: records.length,
-        presentCount: presentCount,
-        absentCount: absentCount,
-        lateCount: lateCount,
-        excusedCount: excusedCount,
+        totalRecords: attSummary.heldSessions,
+        heldSessions: attSummary.heldSessions,
+        presentCount: attSummary.presentCount,
+        absentCount: attSummary.absentCount,
+        lateCount: attSummary.lateCount,
+        excusedCount: attSummary.excusedCount,
+        teacherAbsentCount: attSummary.teacherAbsentCount,
+        attendanceRate: attSummary.attendanceRate,
         totalExams: exams.length,
         avgExamPct: avgExamPct
       }
@@ -161,12 +186,16 @@
         lines.push(isAr ? '📘 السجلات اليومية:' : '📘 Daily Records:');
         recentRecs.forEach(r => {
           const d = fmtDateShort(r.date, isAr);
+          if (r.attendance === 'teacher_absent' || r.status === 'teacher_absent') {
+            lines.push('• [' + d + '] ' + (isAr ? 'اعتذار المعلم (معذور)' : 'Teacher Absence (Excused)'));
+            return;
+          }
           if (r.attendance === 'absent') {
-            lines.push('• [' + d + '] ' + (isAr ? '🔴 غائب' : '🔴 Absent'));
+            lines.push('• [' + d + '] ' + (isAr ? 'غائب' : 'Absent'));
             return;
           }
           if (r.attendance === 'excused') {
-            lines.push('• [' + d + '] ' + (isAr ? '🟣 معذور' : '🟣 Excused'));
+            lines.push('• [' + d + '] ' + (isAr ? 'معذور' : 'Excused'));
             return;
           }
           if (r.sessionType === 'exam' && r.examSummary) {
@@ -205,6 +234,21 @@
           ].map(n => String(n || '').trim()).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i);
           if (noteParts.length) lines.push('  📝 ' + noteParts.join(' · '));
         });
+        lines.push('');
+      }
+      if (Array.isArray(report.teacherAbsenceDates) && report.teacherAbsenceDates.length) {
+        report.teacherAbsenceDates.forEach(d => {
+          const noteLine = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
+            ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(d, isAr)
+            : (isAr
+                ? ('إشعار اعتذار المعلم — ' + fmtDateShort(d, true) + ': لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.')
+                : ("Teacher's Absence Notice — " + fmtDateShort(d, false) + ': Session not held. Students are excused and not marked absent.'));
+          lines.push(noteLine);
+        });
+        const legendLine = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend === 'function')
+          ? globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend(isAr)
+          : (isAr ? 'ع.م = إشعار اعتذار المعلم (معذور)' : "T.A. = Teacher's Absence Notice (Excused)");
+        lines.push(legendLine);
         lines.push('');
       }
     }
@@ -302,7 +346,14 @@
         report.records.slice(0, 60).forEach(r => {
           let summary = '';
           let tag = '';
-          if (r.attendance === 'absent') {
+          let isTaRow = false;
+          if (r.attendance === 'teacher_absent' || r.status === 'teacher_absent') {
+            isTaRow = true;
+            tag = isAr ? 'اعتذار المعلم' : 'Teacher Absence';
+            summary = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
+              ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(r.date, isAr)
+              : (isAr ? 'لم تُعقد الحلقة — الطلاب معذورون دون احتساب غياب.' : 'Session not held — students are excused and not marked absent.');
+          } else if (r.attendance === 'absent') {
             tag = isAr ? 'غائب' : 'Absent';
             summary = r.teacherComments || (isAr ? 'غياب' : 'Absent');
           } else if (r.attendance === 'excused') {
@@ -346,10 +397,30 @@
           }
           blocks.push({
             kind: 'record',
+            isTaRow: isTaRow,
             date: fmtDateShort(r.date, isAr),
             tag: tag,
             summary: summary
           });
+        });
+      }
+      if (Array.isArray(report.teacherAbsenceDates) && report.teacherAbsenceDates.length) {
+        report.teacherAbsenceDates.forEach(d => {
+          const noteLine = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
+            ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(d, isAr)
+            : (isAr
+                ? ('إشعار اعتذار المعلم — ' + fmtDateShort(d, true) + ': لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.')
+                : ("Teacher's Absence Notice — " + fmtDateShort(d, false) + ': Session not held. Students are excused and not marked absent.'));
+          blocks.push({
+            kind: 'ta_footer',
+            text: noteLine
+          });
+        });
+        blocks.push({
+          kind: 'ta_legend',
+          text: (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend === 'function')
+            ? globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend(isAr)
+            : (isAr ? 'ع.م = إشعار اعتذار المعلم (معذور)' : "T.A. = Teacher's Absence Notice (Excused)")
         });
       }
     }
@@ -358,6 +429,8 @@
       if (b.kind === 'section') return 58;
       if (b.kind === 'empty') return 64;
       if (b.kind === 'exam') return b.note ? 136 : 104;
+      if (b.kind === 'ta_footer') return 68;
+      if (b.kind === 'ta_legend') return 42;
       return 74;
     }
 
@@ -506,14 +579,36 @@
         return h + 12;
       }
 
-      // Daily record row
-      ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = '#E2E8F0';
+      if (b.kind === 'ta_footer') {
+        ctx.fillStyle = '#FAF8F3';
+        ctx.strokeStyle = '#D4AF4A';
+        ctx.lineWidth = 1.8;
+        ctx.fillRect(PAD, y + 6, CONTENT_W, 56);
+        ctx.strokeRect(PAD, y + 6, CONTENT_W, 56);
+        ctx.fillStyle = '#132B47';
+        ctx.font = 'bold 18px ' + fontFamily;
+        ctx.textAlign = alignStart;
+        const ln = wrapCanvasText(ctx, b.text, CONTENT_W - 36)[0];
+        ctx.fillText(ln, isAr ? (W - PAD - 18) : (PAD + 18), y + 40);
+        return 68;
+      }
+
+      if (b.kind === 'ta_legend') {
+        ctx.fillStyle = '#5A6B7F';
+        ctx.font = 'bold 17px ' + fontFamily;
+        ctx.textAlign = alignStart;
+        ctx.fillText(b.text, isAr ? (W - PAD - 8) : (PAD + 8), y + 26);
+        return 42;
+      }
+
+      // Daily record row (calm ivory/gold for Teacher's Absence, never red)
+      ctx.fillStyle = b.isTaRow ? '#F8F5EC' : '#FFFFFF';
+      ctx.strokeStyle = b.isTaRow ? '#D4AF4A' : '#E2E8F0';
       ctx.lineWidth = 1.5;
       ctx.fillRect(PAD, y + 4, CONTENT_W, 64);
       ctx.strokeRect(PAD, y + 4, CONTENT_W, 64);
 
-      ctx.fillStyle = '#0C2D54';
+      ctx.fillStyle = '#132B47';
       ctx.font = 'bold 19px ' + fontFamily;
       ctx.textAlign = alignStart;
       ctx.fillText(b.date + '  [' + b.tag + ']', isAr ? (W - PAD - 16) : (PAD + 16), y + 30);

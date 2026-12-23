@@ -4097,3 +4097,150 @@ html.dark .hn-preview-stage {
 .hn-delivery-bar .hn-action-primary {
   flex: 1.4 1 170px;
 }
+
+/* ── Teacher's Absence Notice Protection & Daily Record Status Card ──────── */
+.tan-protect-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(19, 43, 71, 0.05);
+  border: 1.5px solid rgba(212, 175, 74, 0.55);
+  margin-bottom: 12px;
+}
+
+html.dark .tan-protect-box {
+  background: rgba(19, 43, 71, 0.36);
+  border-color: rgba(212, 175, 74, 0.45);
+}
+
+.tan-protect-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.86rem;
+  color: var(--color-primary);
+  line-height: 1.5;
+  min-height: 44px;
+}
+
+html.dark .tan-protect-label {
+  color: #F7F0E7;
+}
+
+.tan-protect-label input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: #132B47;
+}
+
+.tan-protect-hint {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+  padding-inline-start: 30px;
+  line-height: 1.5;
+}
+
+.tan-sub-hint-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(19, 43, 71, 0.05);
+  border: 1px solid rgba(19, 43, 71, 0.16);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  line-height: 1.55;
+}
+
+.tan-warn-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(180, 83, 9, 0.09);
+  border: 1px solid rgba(180, 83, 9, 0.35);
+  color: #92400E;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+  line-height: 1.55;
+}
+
+html.dark .tan-warn-box {
+  background: rgba(217, 119, 6, 0.18);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #FDE68A;
+}
+
+.tan-daily-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 6px 4px;
+}
+
+.tan-daily-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: rgba(19, 43, 71, 0.08);
+  border: 2px solid #D4AF4A;
+  color: #132B47;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+html.dark .tan-daily-icon {
+  background: rgba(212, 175, 74, 0.14);
+  color: #D4AF4A;
+}
+
+.tan-daily-title {
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #132B47;
+}
+
+html.dark .tan-daily-title {
+  color: #F7F0E7;
+}
+
+.tan-daily-desc {
+  font-size: 0.88rem;
+  color: var(--text-main);
+  margin-top: 8px;
+  line-height: 1.65;
+  max-width: 440px;
+}
+
+.tan-daily-note {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(212, 175, 74, 0.12);
+  border: 1px solid rgba(212, 175, 74, 0.42);
+  font-size: 0.82rem;
+  color: var(--text-main);
+  line-height: 1.6;
+  max-width: 440px;
+  width: 100%;
+}
+
+.tan-daily-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  margin-top: 16px;
+}

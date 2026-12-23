@@ -82,6 +82,30 @@
             </button>
           </div>
         </section>`;
+    } else if (typeof getTeacherAbsenceForDate === 'function' && isTeacherAbsenceProtectedDate(halaqah, todayStr)) {
+      const ta = getTeacherAbsenceForDate(halaqah, todayStr);
+      const formalTxt = (window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
+        ? window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(todayStr, isAr)
+        : (isAr ? 'لم تُعقد الحلقة — الطلاب معذورون دون غياب.' : 'Session not held — students are excused.');
+      banner.innerHTML = `
+        <section class="card" style="background:linear-gradient(135deg, rgba(19,43,71,0.06), rgba(212,175,74,0.14)); border:1.5px solid rgba(212,175,74,0.48); margin-bottom:1rem;">
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div style="flex:1; min-width:180px;">
+              <div style="font-weight:900; font-size:0.95rem; color:var(--color-primary); display:flex; align-items:center; gap:6px;">
+                ${iconSvg('shield', { size: 17 })}
+                <span>${escapeHtml(t('teacherAbsenceDailyTitle'))}</span>
+              </div>
+              <div style="font-size:0.8rem; color:var(--text-main); margin-top:4px; line-height:1.55;">
+                ${escapeHtml(formalTxt)}
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary" style="min-height:44px; font-size:0.78rem; padding:0 12px; flex-shrink:0; display:inline-flex; align-items:center; gap:5px;"
+              onclick="location.href='class-settings.html?classId=${encodeURIComponent(classId || '')}&openAbsenceNoticeId=${encodeURIComponent(ta && ta.id ? ta.id : '')}'">
+              ${iconSvg('send', { size: 14 })}
+              <span>${escapeHtml(t('viewResendNoticeBtn'))}</span>
+            </button>
+          </div>
+        </section>`;
     } else {
       banner.innerHTML = '';
     }
@@ -193,16 +217,24 @@
           </button>`;
       }
 
-      // Pause/hide "not recorded today" warning nudges during holidays and weekends
+      // Pause/hide "not recorded today" warning nudges during holidays, weekends, and protected Teacher's Absence dates
+      const isTaToday = Boolean(
+        (todayRec && (todayRec.attendance === 'teacher_absent' || todayRec.status === 'teacher_absent')) ||
+        (typeof isTeacherAbsenceProtectedDate === 'function' && isTeacherAbsenceProtectedDate(halaqah, tzToday))
+      );
       const dailyStatusHtml = todayOff.isOff
         ? `<div style="margin-top:4px; font-size:0.8rem; color:var(--color-primary-mid); font-weight:700;">
              ${escapeHtml(todayOff.type === 'holiday'
                ? (getLang() === 'ar' ? 'إجازة' : 'Holiday')
                : (getLang() === 'ar' ? 'عطلة أسبوعية' : 'Weekend'))}
            </div>`
-        : `<div style="margin-top:4px; font-size:0.82rem; color:${hasRecord ? '#16A34A' : 'var(--text-muted)'}; font-weight:700;">
-             ${escapeHtml(hasRecord ? t('recordedToday') : t('notRecorded'))}
-           </div>`;
+        : isTaToday && (!todayRec || todayRec.attendance === 'teacher_absent' || todayRec.status === 'teacher_absent')
+          ? `<div style="margin-top:4px; font-size:0.8rem; color:var(--color-primary); font-weight:700;">
+               ${escapeHtml(getLang() === 'ar' ? 'اعتذار المعلم (معذور)' : 'Teacher Absence (Excused)')}
+             </div>`
+          : `<div style="margin-top:4px; font-size:0.82rem; color:${hasRecord ? '#16A34A' : 'var(--text-muted)'}; font-weight:700;">
+               ${escapeHtml(hasRecord ? t('recordedToday') : t('notRecorded'))}
+             </div>`;
 
       const isArCard = getLang() !== 'en';
       const isStarred = Boolean(s.starred);

@@ -125,7 +125,7 @@
       .filter(function(r) {
         if (r.studentId !== studentId) return false;
         if (beforeDate && r.date >= beforeDate) return false;
-        if (r.attendance === 'absent' || r.attendance === 'excused') return false;
+        if (r.attendance === 'absent' || r.attendance === 'excused' || r.attendance === 'teacher_absent' || r.status === 'teacher_absent') return false;
         if (r.sessionType === 'exam' || r.sessionType === 'dars') return false;
         if (secType === 'tahfidh') {
           return r.tahfidhEnabled !== false && !r.noHifdh && r.tahfidh && (r.tahfidh.surahTo || r.tahfidh.surahFrom);
@@ -1020,12 +1020,21 @@
     if (typeof applyLang === 'function') applyLang();
   }
 
-  // --- Holiday / Weekend Switch-Off UI ---
+  // --- Holiday / Weekend / Teacher's Absence Switch-Off UI ---
   var overrideOffDates = new Set();
 
   function applyOffDayState(dateStr, existingRec) {
     halaqah = getHalaqahById(classId) || halaqah;
     var off = halaqah ? getOffDayInfo(halaqah, dateStr) : { isOff: false };
+    var taNotice = (halaqah && typeof getTeacherAbsenceForDate === 'function')
+      ? getTeacherAbsenceForDate(halaqah, dateStr)
+      : null;
+    var isTaProtected = Boolean(taNotice && taNotice.protectAttendance);
+    var isRealExisting = Boolean(
+      existingRec &&
+      !existingRec.autoAbsent &&
+      !(typeof isTeacherAbsentRecord === 'function' ? isTeacherAbsentRecord(existingRec) : (existingRec.attendance === 'teacher_absent' || existingRec.status === 'teacher_absent'))
+    );
     var offCard     = qs('offDayCard');
     var attCard     = qs('attendanceCard');
     var courseSec   = qs('courseSection');
@@ -1038,13 +1047,64 @@
       dateInput.readOnly = false;
     }
 
+    // 1. Protected Teacher's Absence Notice date (distinct from Class Holiday / Weekend)
+    if (isTaProtected && !overrideOffDates.has(dateStr) && !paramExamId && !isRealExisting) {
+      if (attCard)   attCard.style.display   = 'none';
+      if (courseSec) courseSec.style.display = 'none';
+      if (saveCard)  saveCard.style.display  = 'none';
+
+      var isArTa = getLang() !== 'en';
+      var taShieldIcon = typeof ttIcon === 'function' ? ttIcon('shield', { size: 34 }) : '';
+      var taSendIcon   = typeof ttIcon === 'function' ? ttIcon('send', { size: 16 }) : '';
+      var taNoteText = taNotice.note
+        ? '<div class="tan-daily-note">' + escapeHtml(taNotice.note) + '</div>'
+        : '';
+      var formalLine = (window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
+        ? window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(dateStr, isArTa)
+        : t('teacherAbsenceDailyDesc');
+
+      if (offCard) {
+        offCard.innerHTML =
+          '<div class="tan-daily-card">' +
+            '<div class="tan-daily-icon" aria-hidden="true">' + taShieldIcon + '</div>' +
+            '<div class="tan-daily-title">' + escapeHtml(t('teacherAbsenceDailyTitle')) + '</div>' +
+            '<div class="tan-daily-desc">' + escapeHtml(formalLine) + '</div>' +
+            taNoteText +
+            '<div class="tan-daily-actions">' +
+              '<button type="button" id="taViewResendBtn" class="btn btn-primary" style="flex:1; min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:6px;">' +
+                taSendIcon + '<span>' + escapeHtml(t('viewResendNoticeBtn')) + '</span>' +
+              '</button>' +
+              '<button type="button" id="taOverrideOpenBtn" class="btn btn-secondary" style="flex:1; min-height:44px;">' +
+                escapeHtml(t('teacherAbsenceOverrideBtn')) +
+              '</button>' +
+            '</div>' +
+          '</div>';
+        offCard.style.display = 'block';
+
+        var viewBtn = qs('taViewResendBtn');
+        if (viewBtn) {
+          viewBtn.onclick = function () {
+            location.href = 'class-settings.html?classId=' + encodeURIComponent(classId || '') + '&openAbsenceNoticeId=' + encodeURIComponent(taNotice.id || '');
+          };
+        }
+        var ovBtn = qs('taOverrideOpenBtn');
+        if (ovBtn) {
+          ovBtn.onclick = function () {
+            overrideOffDates.add(dateStr);
+            loadRecord(getDailyRecord(studentId, dateStr));
+          };
+        }
+      }
+      return true;
+    }
+
     var isBlocked = typeof shouldBlockRecordDate === 'function'
       ? shouldBlockRecordDate(halaqah, dateStr, {
           allowOverride: overrideOffDates.has(dateStr),
           hasExistingExam: Boolean(paramExamId),
-          hasExistingRecord: Boolean(existingRec && !existingRec.autoAbsent)
+          hasExistingRecord: isRealExisting
         })
-      : Boolean(off.isOff && !paramExamId && !overrideOffDates.has(dateStr) && !(existingRec && !existingRec.autoAbsent));
+      : Boolean(off.isOff && !paramExamId && !overrideOffDates.has(dateStr) && isRealExisting === false);
 
     if (isBlocked) {
       if (attCard)     attCard.style.display     = 'none';

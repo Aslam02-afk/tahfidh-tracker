@@ -81,11 +81,14 @@ function exportClassToExcel(classId) {
       mr && mr.notes
     ].filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i).join(' | ');
 
+    const attVal = (r.attendance === 'teacher_absent' || r.status === 'teacher_absent')
+      ? (isAr ? 'اعتذار المعلم (معذور)' : 'Teacher Absence (Excused)')
+      : (r.attendance || 'present');
     rows.push([
       student.name || '',
       student.course || 'hifdh',
       r.date || '',
-      r.attendance || 'present',
+      attVal,
       sessionLabel,
       tahfidhFrom,
       tahfidhTo,

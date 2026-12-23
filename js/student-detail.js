@@ -32,6 +32,9 @@
   };
 
   function attBadge(att) {
+    if (att === 'teacher_absent') {
+      return `<span style="background:#F8F5EC; color:#132B47; border:1px solid rgba(212,175,74,0.6); padding:3px 10px; border-radius:6px; font-size:0.78rem; font-weight:800;">${escapeHtml(t('teacherAbsenceCellLabel'))}</span>`;
+    }
     var bg    = att === 'absent'  ? '#FEE2E2' : att === 'late' ? '#FEF3C7' : att === 'excused' ? '#EFF6FF' : att === 'present' ? '#F0FDF4' : 'var(--bg)';
     var color = att === 'absent'  ? '#B91C1C' : att === 'late' ? '#B45309' : att === 'excused' ? '#1D4ED8' : att === 'present' ? '#15803D' : 'var(--text)';
     var text  = att === 'absent'  ? t('absent') : att === 'late' ? t('lateLabel') : att === 'excused' ? t('excused') : att === 'present' ? t('present') : '—';
@@ -260,8 +263,9 @@
         </div>
       </section>`;
 
-    const ovAbsentCount = allRecords.filter(r => r.attendance === 'absent').length;
-    const ovLateCount   = allRecords.filter(r => r.attendance === 'late').length;
+    const attSummary    = typeof computeAttendanceSummary === 'function' ? computeAttendanceSummary(allRecords) : null;
+    const ovAbsentCount = attSummary ? attSummary.absentCount : allRecords.filter(r => r.attendance === 'absent').length;
+    const ovLateCount   = attSummary ? attSummary.lateCount   : allRecords.filter(r => r.attendance === 'late').length;
 
     ov += `
       <section class="card">
@@ -329,11 +333,17 @@
         const dayName = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { weekday: 'long', calendar: 'gregory' });
         const dateStr = new Date(r.date + 'T00:00:00').toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric', calendar: 'gregory' });
         const hijriStr = typeof formatHijriDate === 'function' ? formatHijriDate(r.date, { lang: isAr ? 'ar' : 'en' }) : '';
-        const isAway  = (r.attendance === 'absent' || r.attendance === 'excused');
+        const isTaRec = (r.attendance === 'teacher_absent' || r.status === 'teacher_absent');
+        const isAway  = (r.attendance === 'absent' || r.attendance === 'excused' || isTaRec);
         let sessionBadge = '';
         let body = '';
 
-        if (!isAway && r.sessionType === 'exam' && (r.examSummary || r.examMode === 'topic')) {
+        if (isTaRec) {
+          const formalTxt = (window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
+            ? window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(r.date, isAr)
+            : t('teacherAbsenceDailyDesc');
+          body += `<div style="color:var(--text-muted); font-size:0.82rem;">${escapeHtml(formalTxt)}</div>`;
+        } else if (!isAway && r.sessionType === 'exam' && (r.examSummary || r.examMode === 'topic')) {
           const ex = Object.assign(
             {
               _examId: r.examId,
@@ -467,11 +477,22 @@
     // ========================
     let prog = '';
 
-    const totalDays    = allRecords.length;
-    const presentCount = allRecords.filter(r => !r.attendance || r.attendance === 'present').length;
-    const absentCount  = allRecords.filter(r => r.attendance === 'absent').length;
-    const lateCount    = allRecords.filter(r => r.attendance === 'late').length;
-    const excusedCount = allRecords.filter(r => r.attendance === 'excused').length;
+    const progSummary  = typeof computeAttendanceSummary === 'function'
+      ? computeAttendanceSummary(allRecords)
+      : {
+          heldSessions: allRecords.filter(r => r.attendance !== 'teacher_absent' && r.status !== 'teacher_absent').length,
+          presentCount: allRecords.filter(r => !r.attendance || r.attendance === 'present').length,
+          absentCount:  allRecords.filter(r => r.attendance === 'absent').length,
+          lateCount:    allRecords.filter(r => r.attendance === 'late').length,
+          excusedCount: allRecords.filter(r => r.attendance === 'excused').length,
+          teacherAbsentCount: allRecords.filter(r => r.attendance === 'teacher_absent' || r.status === 'teacher_absent').length,
+          presentRate: 0
+        };
+    const totalDays    = progSummary.heldSessions;
+    const presentCount = progSummary.presentCount;
+    const absentCount  = progSummary.absentCount;
+    const lateCount    = progSummary.lateCount;
+    const excusedCount = progSummary.excusedCount;
     const presentRate  = totalDays ? Math.round(presentCount / totalDays * 100) : 0;
 
     if (allExams.length) {
