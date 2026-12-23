@@ -412,7 +412,7 @@ function surahSearchInput(id, selected) {
           channel.port1.onmessage = function (ev) {
             const payload = ev.data || {};
             if (payload.ok) {
-              finish({ ok: true, method: 'sw-message', reason: 'ok' });
+              finish({ ok: true, method: 'sw-message', reason: 'ok', displayedAt: payload.displayedAt || Date.now() });
             } else {
               finish({ ok: false, method: 'sw-message', reason: 'sw_message_error', error: payload.error || 'Unknown SW error' });
             }
@@ -454,11 +454,12 @@ function surahSearchInput(id, selected) {
     if (swLookup.reg) {
       try {
         await swLookup.reg.showNotification(cleanTitle, mergedOptions);
+        const displayedAt = Date.now();
         diagLog('info', 'Notification displayed via ServiceWorkerRegistration.showNotification()', {
           title: cleanTitle,
           tag: mergedOptions.tag
         });
-        return { ok: true, method: 'sw-registration', reason: 'ok' };
+        return { ok: true, method: 'sw-registration', reason: 'ok', displayedAt: displayedAt };
       } catch (err) {
         const errMsg = err && err.message ? err.message : String(err);
         diagLog('error', 'ServiceWorkerRegistration.showNotification() threw an error:', errMsg);
@@ -486,8 +487,9 @@ function surahSearchInput(id, selected) {
           n.close();
         };
       }
+      const displayedAt = Date.now();
       diagLog('info', 'Notification displayed via window Notification fallback.', { title: cleanTitle });
-      return { ok: true, method: 'window-notification', reason: 'sw_fallback' };
+      return { ok: true, method: 'window-notification', reason: 'sw_fallback', displayedAt: displayedAt };
     } catch (err) {
       const errMsg = err && err.message ? err.message : String(err);
       diagLog(
@@ -518,12 +520,62 @@ function surahSearchInput(id, selected) {
       ? 'الإشعارات تعمل بنجاح على هذا الجهاز.'
       : 'Notifications are working properly on this device.';
 
-    return show(title, {
+    const triggeredAt = Date.now();
+    const res = await show(title, {
       body: body,
-      tag:  'tahfidh-test-' + Date.now(),
+      tag:  'tahfidh-test-' + triggeredAt,
       renotify: true,
-      data: { url: classUrl, test: true }
+      data: { url: classUrl, test: true, sentAt: triggeredAt }
     });
+    const displayedAt = (res && typeof res.displayedAt === 'number') ? res.displayedAt : Date.now();
+    const delayMs = Math.max(0, displayedAt - triggeredAt);
+    return Object.assign({}, res, {
+      triggeredAt: triggeredAt,
+      displayedAt: displayedAt,
+      delayMs: delayMs,
+      delaySec: Number((delayMs / 1000).toFixed(2))
+    });
+  }
+
+  /**
+   * Pure evaluator for whether a class reminder is currently due based on wall-clock
+   * Date.now() in the class's explicit timezone (never fixed timer ticks or exact minute ===).
+   */
+  function evaluateClassReminderDue(h, nowDate, sentMap, windowMinutes) {
+    const win = typeof windowMinutes === 'number' ? windowMinutes : REMINDER_WINDOW_MINUTES;
+    if (!h || !h.remindersEnabled) return { due: false, reason: 'disabled' };
+    if (typeof getNowInTimezone !== 'function' || typeof getOffDayInfo !== 'function') {
+      return { due: false, reason: 'db_unavailable' };
+    }
+
+    const tzNow = getNowInTimezone(h.timezone, nowDate);
+    const off = getOffDayInfo(h, tzNow.dateStr);
+    if (off.isOff) {
+      return { due: false, reason: off.type || 'off_day', tzNow: tzNow };
+    }
+
+    const reminderTime = h.reminderTime || '16:00';
+    const targetMins = parseReminderMinutes(reminderTime);
+    if (targetMins === null) {
+      return { due: false, reason: 'invalid_time', tzNow: tzNow };
+    }
+
+    const nowMins = typeof tzNow.minutes === 'number' ? tzNow.minutes : parseReminderMinutes(tzNow.timeStr);
+    const diff = nowMins - targetMins;
+    if (diff < 0) {
+      return { due: false, reason: 'before_time', diff: diff, tzNow: tzNow, reminderTime: reminderTime };
+    }
+    if (diff >= win) {
+      return { due: false, reason: 'window_passed', diff: diff, tzNow: tzNow, reminderTime: reminderTime };
+    }
+
+    const map = sentMap || loadSentMap();
+    const prevSent = map[h.id];
+    if (prevSent && prevSent.date === tzNow.dateStr && prevSent.time === reminderTime) {
+      return { due: false, reason: 'already_sent', diff: diff, tzNow: tzNow, reminderTime: reminderTime };
+    }
+
+    return { due: true, reason: 'ok', diff: diff, tzNow: tzNow, reminderTime: reminderTime };
   }
 
   async function checkDueClassReminders(opts) {
@@ -567,41 +619,26 @@ function surahSearchInput(id, selected) {
       const sentMap = loadSentMap();
       let sentMapDirty = false;
       const isAr = typeof getLang === 'function' ? getLang() === 'ar' : true;
+      const nowDate = opts && opts.nowDate ? new Date(opts.nowDate) : new Date();
 
       for (let i = 0; i < enabledClasses.length; i++) {
         const h = enabledClasses[i];
         summary.checked++;
 
-        const tzNow = getNowInTimezone(h.timezone);
-        const off = getOffDayInfo(h, tzNow.dateStr);
-        if (off.isOff) {
-          summary.skipped.push({ classId: h.id, reason: off.type || 'off_day' });
-          diagLog('info', 'Skipping reminder for "' + h.name + '" (' + (off.type || 'off_day') + ' on ' + tzNow.dateStr + ').');
+        const decision = evaluateClassReminderDue(h, nowDate, sentMap, REMINDER_WINDOW_MINUTES);
+        if (!decision.due) {
+          summary.skipped.push({
+            classId: h.id,
+            reason: decision.reason,
+            now: decision.tzNow && decision.tzNow.timeStr,
+            target: decision.reminderTime
+          });
+          diagLog('info', 'Reminder skipped for "' + h.name + '" (' + decision.reason + ')', decision);
           continue;
         }
 
-        const reminderTime = h.reminderTime || '16:00';
-        const targetMins = parseReminderMinutes(reminderTime);
-        if (targetMins === null) {
-          summary.skipped.push({ classId: h.id, reason: 'invalid_time' });
-          diagLog('warn', 'Skipping reminder for "' + h.name + '": invalid reminderTime "' + reminderTime + '".');
-          continue;
-        }
-
-        const nowMins = typeof tzNow.minutes === 'number' ? tzNow.minutes : parseReminderMinutes(tzNow.timeStr);
-        const diff = nowMins - targetMins;
-        if (diff < 0 || diff >= REMINDER_WINDOW_MINUTES) {
-          summary.skipped.push({ classId: h.id, reason: diff < 0 ? 'before_time' : 'window_passed', now: tzNow.timeStr, target: reminderTime });
-          diagLog('info', 'Reminder not due yet/window passed for "' + h.name + '"', { now: tzNow.timeStr, target: reminderTime, diff: diff });
-          continue;
-        }
-
-        const prevSent = sentMap[h.id];
-        if (prevSent && prevSent.date === tzNow.dateStr && prevSent.time === reminderTime) {
-          summary.skipped.push({ classId: h.id, reason: 'already_sent' });
-          continue;
-        }
-
+        const tzNow = decision.tzNow;
+        const reminderTime = decision.reminderTime;
         const title = isAr
           ? 'موعد حلقة ' + h.name
           : 'Class Reminder: ' + h.name;
@@ -613,7 +650,7 @@ function surahSearchInput(id, selected) {
           body: body,
           tag:  'class-reminder-' + h.id + '-' + tzNow.dateStr,
           renotify: true,
-          data: { url: 'class.html?classId=' + encodeURIComponent(h.id) }
+          data: { url: 'class.html?classId=' + encodeURIComponent(h.id), sentAt: Date.now() }
         });
 
         if (result.ok) {
@@ -671,16 +708,35 @@ function surahSearchInput(id, selected) {
   window.TahfidhNotify = {
     show: show,
     sendTestNotification: sendTestNotification,
+    evaluateClassReminderDue: evaluateClassReminderDue,
     checkDueClassReminders: checkDueClassReminders,
     resetClassReminderSent: resetClassReminderSent,
     getReadyServiceWorker: getReadyServiceWorker,
     getDiagnostics: getDiagnostics
   };
 
-  // Run foreground/PWA local reminder checks on startup, visibility resume, and every 30s
-  setTimeout(function () {
+  // Run foreground/PWA local reminder checks immediately on startup/resume,
+  // aligned to the exact minute boundary so reminders never wait for slow intervals.
+  let minuteBoundaryTimer = null;
+  function scheduleNextMinuteCheck() {
+    if (minuteBoundaryTimer) clearTimeout(minuteBoundaryTimer);
+    const msUntilNextMinute = Math.max(250, 60000 - (Date.now() % 60000) + 150);
+    minuteBoundaryTimer = setTimeout(function () {
+      checkDueClassReminders({ source: 'minute-boundary' });
+      scheduleNextMinuteCheck();
+    }, msUntilNextMinute);
+  }
+
+  function runImmediateStartupCheck() {
     checkDueClassReminders({ source: 'startup' });
-  }, 1500);
+    scheduleNextMinuteCheck();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', runImmediateStartupCheck);
+  } else {
+    setTimeout(runImmediateStartupCheck, 100);
+  }
 
   setInterval(function () {
     checkDueClassReminders({ source: 'interval' });
@@ -689,11 +745,17 @@ function surahSearchInput(id, selected) {
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') {
       checkDueClassReminders({ source: 'visibility' });
+      scheduleNextMinuteCheck();
     }
   });
 
   window.addEventListener('focus', function () {
     checkDueClassReminders({ source: 'focus' });
+  });
+
+  window.addEventListener('pageshow', function () {
+    checkDueClassReminders({ source: 'pageshow' });
+    scheduleNextMinuteCheck();
   });
 })();
 

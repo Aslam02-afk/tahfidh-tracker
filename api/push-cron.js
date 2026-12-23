@@ -14,10 +14,17 @@ const { enforcePayloadSize } = require('./_validate');
 const { getRequestId, logEvent, notifyServerAlert } = require('./_logger');
 
 const DEFAULT_BATCH_CONCURRENCY = 16;
+const DEFAULT_WINDOW_MINUTES    = 60;
+const DEFAULT_PUSH_TTL_SECONDS  = 3600;
+const PUSH_SEND_OPTIONS = Object.freeze({
+  TTL: DEFAULT_PUSH_TTL_SECONDS,
+  urgency: 'high',
+  headers: { Urgency: 'high' }
+});
 
 async function runPushCronSweep(options) {
   const opts = options || {};
-  const windowMinutes = typeof opts.windowMinutes === 'number' ? opts.windowMinutes : 15;
+  const windowMinutes = typeof opts.windowMinutes === 'number' ? opts.windowMinutes : DEFAULT_WINDOW_MINUTES;
   const batchConcurrency = Math.max(
     1,
     Math.min(50, Number(opts.batchConcurrency) || DEFAULT_BATCH_CONCURRENCY)
@@ -94,13 +101,17 @@ async function runPushCronSweep(options) {
     const settled = await Promise.allSettled(
       chunk.map(async ({ entry, decision }) => {
         const isAr = entry.lang !== 'en';
+        const sentAt = Date.now();
         const payload = JSON.stringify({
           title: isAr ? `موعد حلقة ${entry.className}` : `Class Reminder: ${entry.className}`,
           body:  isAr ? 'حان وقت الحلقة — اضغط لفتح قائمة الطلاب وتسجيل الحضور.' : 'Class time has started — tap to open your student list.',
           url:   `class.html?classId=${encodeURIComponent(entry.classId)}`,
-          tag:   `class-reminder-${entry.classId}-${decision.zoned.dateStr}`
+          tag:   `class-reminder-${entry.classId}-${decision.zoned.dateStr}`,
+          renotify: true,
+          sentAt,
+          scheduledTime: entry.reminderTime
         });
-        await webpush.sendNotification(entry.subscription, payload);
+        await webpush.sendNotification(entry.subscription, payload, PUSH_SEND_OPTIONS);
         return { entry, sentDateStr: decision.zoned.dateStr };
       })
     );
@@ -208,7 +219,7 @@ const pushCronHandler = async (req, res) => {
     }
   }
 
-  const result = await runPushCronSweep({ windowMinutes: 15 });
+  const result = await runPushCronSweep({ windowMinutes: DEFAULT_WINDOW_MINUTES });
   if (!result.ok) {
     logEvent('error', '/api/push-cron', 'Cron request failed', {
       requestId,
@@ -223,4 +234,7 @@ const pushCronHandler = async (req, res) => {
 
 pushCronHandler.runPushCronSweep = runPushCronSweep;
 pushCronHandler.DEFAULT_BATCH_CONCURRENCY = DEFAULT_BATCH_CONCURRENCY;
+pushCronHandler.DEFAULT_WINDOW_MINUTES = DEFAULT_WINDOW_MINUTES;
+pushCronHandler.DEFAULT_PUSH_TTL_SECONDS = DEFAULT_PUSH_TTL_SECONDS;
+pushCronHandler.PUSH_SEND_OPTIONS = PUSH_SEND_OPTIONS;
 module.exports = pushCronHandler;

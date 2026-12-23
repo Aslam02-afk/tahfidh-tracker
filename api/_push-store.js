@@ -147,6 +147,7 @@ async function upsertSubscription(entry) {
   const nextRecord = Object.assign({}, cleanExisting, entry, {
     deviceToken: entry.deviceToken || cleanExisting.deviceToken || '',
     lastSentDate: scheduleChanged ? null : (cleanExisting.lastSentDate || null),
+    lastSentTime: scheduleChanged ? null : (cleanExisting.lastSentTime || null),
     createdAt: cleanExisting.createdAt || nowIso,
     updatedAt: nowIso
   });
@@ -184,6 +185,7 @@ async function markSubscriptionsSentBatch(items) {
     const fieldKey = entry._fieldKey || makeSubscriptionFieldKey(entry.endpoint, entry.classId);
     const nextRecord = Object.assign({}, entry, {
       lastSentDate: item.sentDateStr,
+      lastSentTime: entry.reminderTime || null,
       updatedAt: nowIso
     });
     delete nextRecord._fieldKey;
@@ -340,7 +342,7 @@ function parseHHMM(hhmm) {
  * Strictly decides whether a class-time notification should be sent right now.
  * Suppresses on configured Weekend Days and inside any active Holiday Range.
  */
-function shouldSendClassReminder(entry, nowDate, windowMinutes = 15) {
+function shouldSendClassReminder(entry, nowDate, windowMinutes = 60) {
   const zoned = getZonedNow(entry.timezone, nowDate);
 
   // 1. Suppress on configured Weekend Days
@@ -357,22 +359,22 @@ function shouldSendClassReminder(entry, nowDate, windowMinutes = 15) {
     }
   }
 
-  // 3. Prevent duplicate sends on the same local date
-  if (entry.lastSentDate === zoned.dateStr) {
+  // 3. Prevent duplicate sends on the same local date for the same scheduled reminder time
+  if (entry.lastSentDate === zoned.dateStr && (!entry.lastSentTime || entry.lastSentTime === entry.reminderTime)) {
     return { send: false, reason: 'already_sent', zoned };
   }
 
-  // 4. Match configured class reminder time (within cron window)
+  // 4. Match configured class reminder time (strictly >= scheduled time and within catch-up window)
   const targetMins = parseHHMM(entry.reminderTime);
   if (targetMins === null) {
     return { send: false, reason: 'invalid_time', zoned };
   }
   const diff = zoned.minutes - targetMins;
   if (diff < 0 || diff >= windowMinutes) {
-    return { send: false, reason: 'time_mismatch', zoned };
+    return { send: false, reason: 'time_mismatch', delayMinutes: diff, zoned };
   }
 
-  return { send: true, reason: 'ok', zoned };
+  return { send: true, reason: 'ok', delayMinutes: diff, zoned };
 }
 
 function getVapidConfig() {

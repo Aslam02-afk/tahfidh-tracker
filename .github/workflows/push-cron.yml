@@ -2,16 +2,23 @@ name: Web Push Class Reminders Cron
 
 on:
   schedule:
-    # Runs every 5 minutes to trigger scheduled class-time Web Push reminders
+    # GitHub Actions minimum interval is every 5 minutes (shared runners may queue 5-20m).
+    # For sub-minute exact delivery when the app is closed, pair with a 1-minute external cron
+    # (e.g., cron-job.org or Upstash QStash) calling GET ${APP_URL}/api/push-cron with Bearer CRON_SECRET.
     - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: push-cron
+  cancel-in-progress: false
+
 jobs:
   trigger-push-cron:
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
       - name: Call /api/push-cron
         env:
@@ -24,11 +31,11 @@ jobs:
           fi
           BASE_URL="${APP_URL%/}"
           if [ -n "$CRON_SECRET" ]; then
-            HTTP_CODE=$(curl -sS -o /tmp/cron_resp.json -w "%{http_code}" \
+            HTTP_CODE=$(curl -sS --max-time 25 -o /tmp/cron_resp.json -w "%{http_code}" \
               -H "Authorization: Bearer ${CRON_SECRET}" \
               "${BASE_URL}/api/push-cron")
           else
-            HTTP_CODE=$(curl -sS -o /tmp/cron_resp.json -w "%{http_code}" \
+            HTTP_CODE=$(curl -sS --max-time 25 -o /tmp/cron_resp.json -w "%{http_code}" \
               "${BASE_URL}/api/push-cron")
           fi
           echo "HTTP $HTTP_CODE"

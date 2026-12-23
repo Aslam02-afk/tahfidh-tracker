@@ -41,6 +41,10 @@
     return REF_PREFIX + 'class:' + String(classId || '');
   }
 
+  function makeMadrasaRef() {
+    return REF_PREFIX + 'madrasa:logo';
+  }
+
   function openDb() {
     if (!isSupported()) return Promise.resolve(null);
     if (dbPromise) return dbPromise;
@@ -268,6 +272,15 @@
       }
     }
 
+    if (data.madrasaProfile && isValidDataUrl(data.madrasaProfile.logo)) {
+      const mRef = makeMadrasaRef();
+      const saved = await putPhoto(mRef, data.madrasaProfile.logo);
+      if (saved) {
+        data.madrasaProfile.logo = mRef;
+        migrated++;
+      }
+    }
+
     if (migrated > 0) {
       dbSave(data);
     }
@@ -285,6 +298,16 @@
       students: Array.isArray(data.students) ? data.students.map(function (s) { return Object.assign({}, s); }) : [],
       records: Array.isArray(data.records) ? data.records.slice() : []
     };
+    if (Array.isArray(data.quranBookmarks)) {
+      clone.quranBookmarks = data.quranBookmarks.map(function (b) { return Object.assign({}, b); });
+    }
+    if (data.madrasaProfile && typeof data.madrasaProfile === 'object') {
+      clone.madrasaProfile = Object.assign({}, data.madrasaProfile);
+      if (isIdbRef(clone.madrasaProfile.logo)) {
+        const resolvedLogo = await getPhoto(clone.madrasaProfile.logo);
+        clone.madrasaProfile.logo = resolvedLogo || '';
+      }
+    }
 
     for (let i = 0; i < clone.students.length; i++) {
       const s = clone.students[i];
@@ -314,6 +337,7 @@
     refToKey: refToKey,
     makeStudentRef: makeStudentRef,
     makeClassRef: makeClassRef,
+    makeMadrasaRef: makeMadrasaRef,
     putPhoto: putPhoto,
     getPhoto: getPhoto,
     getPhotoSync: getPhotoSync,

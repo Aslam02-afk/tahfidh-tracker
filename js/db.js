@@ -152,13 +152,17 @@ function migrateDb(rawData, targetVersion) {
 }
 
 function _stripPhotosForCompactBackup(data) {
-  return {
+  const out = {
     schemaVersion: data.schemaVersion || CURRENT_SCHEMA_VERSION,
     halaqah: data.halaqah.map(h => h && h.teacherPhoto ? Object.assign({}, h, { teacherPhoto: '' }) : h),
     students: data.students.map(s => s && s.studentPhoto ? Object.assign({}, s, { studentPhoto: '' }) : s),
     records: data.records,
     quranBookmarks: Array.isArray(data.quranBookmarks) ? data.quranBookmarks : []
   };
+  if (data.madrasaProfile && typeof data.madrasaProfile === 'object') {
+    out.madrasaProfile = { name: String(data.madrasaProfile.name || ''), logo: '' };
+  }
+  return out;
 }
 
 // ── Core load/save ────────────────────────────────────────────────────────
@@ -397,6 +401,42 @@ if (typeof globalThis !== 'undefined') {
     snoozeBackupReminder,
     shouldShowBackupReminder
   };
+}
+
+// ===== Madrasa / Center Profile (Reused on Official Notices) =====
+function getMadrasaProfile() {
+  try {
+    const data = dbLoad();
+    const mp = (data && data.madrasaProfile && typeof data.madrasaProfile === 'object') ? data.madrasaProfile : {};
+    return {
+      name: String(mp.name || '').trim(),
+      logo: String(mp.logo || '').trim()
+    };
+  } catch (_) {
+    return { name: '', logo: '' };
+  }
+}
+
+function saveMadrasaProfile(profile) {
+  const data = dbLoad();
+  const prev = (data && data.madrasaProfile && typeof data.madrasaProfile === 'object') ? data.madrasaProfile : {};
+  const next = {
+    name: profile && profile.name !== undefined ? String(profile.name || '').trim() : String(prev.name || '').trim(),
+    logo: profile && profile.logo !== undefined ? String(profile.logo || '').trim() : String(prev.logo || '').trim()
+  };
+
+  if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isSupported() && typeof TahfidhPhotoStore.makeMadrasaRef === 'function') {
+    const ref = TahfidhPhotoStore.makeMadrasaRef();
+    if (TahfidhPhotoStore.isValidDataUrl(next.logo)) {
+      TahfidhPhotoStore.putPhoto(ref, next.logo).catch(() => {});
+      next.logo = ref;
+    } else if (!next.logo) {
+      TahfidhPhotoStore.deletePhoto(ref).catch(() => {});
+    }
+  }
+
+  data.madrasaProfile = next;
+  return dbSave(data);
 }
 
 // ===== Halaqah (Classes) =====
@@ -1017,8 +1057,8 @@ function localMonthStr(date) {
 // ===== Class Schedule, Holidays & Auto-Absent Helpers =====
 const SCHEDULE_DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-function getNowInTimezone(tz) {
-  const now = new Date();
+function getNowInTimezone(tz, nowDate) {
+  const now = nowDate ? new Date(nowDate) : new Date();
   try {
     if (tz) {
       const fmt = new Intl.DateTimeFormat('en-CA', {

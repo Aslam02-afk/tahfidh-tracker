@@ -29,12 +29,39 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 10px;
       padding: 12px;
       border-radius: 14px;
       background: var(--surface-subtle);
       border: 1px solid var(--color-border-subtle);
       margin-bottom: 8px;
+    }
+    .cs-holiday-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .cs-holiday-notice-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 12px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      border-radius: 11px;
+    }
+    .cs-holiday-icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .cs-holiday-badge {
       display: inline-block;
@@ -128,6 +155,65 @@
       color: #86EFAC;
       border-color: rgba(134, 239, 172, 0.3);
     }
+    .cs-test-notif-btn {
+      margin-top: 10px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: #132B47;
+      color: #FFFFFF;
+      border: 1px solid #132B47;
+      font-weight: 800;
+    }
+    .cs-test-notif-btn:hover {
+      background: #1B3B60;
+      color: #FFFFFF;
+    }
+    html.dark .cs-test-notif-btn {
+      background: #1D436D;
+      border-color: rgba(212, 175, 74, 0.45);
+      color: #FFFFFF;
+    }
+    .cs-timing-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid rgba(19, 43, 71, 0.16);
+      display: none;
+      font-size: 0.78rem;
+      line-height: 1.55;
+    }
+    .cs-timing-box.show { display: block; }
+    html.dark .cs-timing-box {
+      border-color: rgba(212, 175, 74, 0.28);
+    }
+    .cs-timing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .cs-timing-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cs-timing-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .cs-timing-val {
+      font-weight: 900;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+    .cs-timing-delay-ok { color: #196941; }
+    .cs-timing-delay-warn { color: #B45309; }
+    html.dark .cs-timing-delay-ok { color: #5EE19E; }
+    html.dark .cs-timing-delay-warn { color: #FCD34D; }
   </style>
 </head>
 <body translate="no" class="notranslate">
@@ -248,14 +334,31 @@
 
     <div id="pushStatusPill" class="cs-status-pill"></div>
 
-    <button type="button" id="testNotificationBtn" class="btn btn-secondary btn-full" style="margin-top:10px; display:flex; align-items:center; justify-content:center; gap:8px;">
-      <img src="icons/bell icon.svg" style="width:16px; height:16px;" alt="">
-      <span data-i18n="testNotificationBtn">إرسال إشعار تجريبي الآن</span>
+    <button type="button" id="testNotificationBtn" class="btn btn-full cs-test-notif-btn">
+      <span data-tt-icon="bell" data-tt-size="17"></span>
+      <span data-i18n="testNotificationBtn">إرسال إشعار تجريبي</span>
     </button>
 
     <div id="testNotificationVerifiedBadge" class="cs-verified-badge" style="display:none;" role="status" aria-live="polite">
-      <img src="icons/check-circle icon.svg" style="width:15px; height:15px;" alt="">
+      <span data-tt-icon="check-circle" data-tt-size="15"></span>
       <span data-i18n="notificationsVerifiedBadge">تم التحقق من الإشعارات</span>
+    </div>
+
+    <div id="testNotificationTimingBox" class="cs-timing-box" role="status" aria-live="polite">
+      <div class="cs-timing-grid">
+        <div class="cs-timing-cell">
+          <span class="cs-timing-label" data-i18n="notifTimingTriggeredLabel">وقت الإرسال</span>
+          <span class="cs-timing-val" id="notifTimingTriggered" dir="ltr">--</span>
+        </div>
+        <div class="cs-timing-cell">
+          <span class="cs-timing-label" data-i18n="notifTimingDisplayedLabel">وقت الظهور</span>
+          <span class="cs-timing-val" id="notifTimingDisplayed" dir="ltr">--</span>
+        </div>
+        <div class="cs-timing-cell">
+          <span class="cs-timing-label" data-i18n="notifTimingDelayLabel">زمن التأخير</span>
+          <span class="cs-timing-val" id="notifTimingDelay" dir="ltr">--</span>
+        </div>
+      </div>
     </div>
 
     <div class="cs-ios-hint" style="display:flex; align-items:flex-start; gap:8px;">
@@ -276,6 +379,153 @@
 
 <footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
 
+<!-- ══ Post-Save Holiday Confirmation Modal ═══════════════════════════════ -->
+<div class="tt-modal" id="holidaySavedModal" role="dialog" aria-modal="true" aria-labelledby="holidaySavedTitle" onclick="if(event.target===this) closeHolidaySavedModal()">
+  <div class="tt-modal-box hn-saved-modal-box">
+    <div class="hn-saved-icon-wrap" aria-hidden="true">
+      <span data-tt-icon="check-circle" data-tt-size="28"></span>
+    </div>
+    <div class="tt-modal-title" id="holidaySavedTitle" data-i18n="holidaySavedModalTitle">تم حفظ الإجازة</div>
+    <p class="hn-saved-desc" id="holidaySavedDesc" data-i18n="holidaySavedModalDesc">
+      هل تود إنشاء وإرسال إشعار الإجازة الرسمي للطلاب وأولياء الأمور الآن؟
+    </p>
+    <div class="hn-saved-meta" id="holidaySavedSummary"></div>
+    <div class="hn-saved-actions">
+      <button type="button" id="sendHolidayNoticeNowBtn" class="btn btn-primary btn-full hn-action-btn">
+        <span data-tt-icon="send" data-tt-size="17"></span>
+        <span data-i18n="sendHolidayNoticeNow">إرسال إشعار الإجازة الآن</span>
+      </button>
+      <button type="button" id="sendHolidayNoticeLaterBtn" class="btn btn-secondary btn-full hn-action-btn" data-i18n="sendHolidayNoticeLater">
+        إرسال لاحقاً
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Official Holiday Notice Composer & Preview Modal ═══════════════════ -->
+<div class="tt-modal" id="holidayNoticeModal" role="dialog" aria-modal="true" aria-labelledby="holidayNoticeModalTitle" onclick="if(event.target===this) closeHolidayNoticeModal()">
+  <div class="tt-modal-box hn-composer-modal-box">
+    <div class="tt-modal-header hn-composer-header">
+      <div class="tt-modal-title tt-icon-inline" id="holidayNoticeModalTitle">
+        <span data-tt-icon="file-text" data-tt-size="19" style="color:var(--color-secondary);"></span>
+        <span data-i18n="holidayNoticeComposerTitle">إشعار الإجازة الرسمي</span>
+      </div>
+      <button type="button" class="tt-icon-btn hn-close-btn" id="holidayNoticeCloseBtn" aria-label="Close" title="Close">
+        <span data-tt-icon="x" data-tt-size="18"></span>
+      </button>
+    </div>
+
+    <div class="hn-composer-scroll">
+      <div class="hn-composer-grid">
+
+        <!-- Left / Form Column: Language + Editable Institutional Metadata -->
+        <div class="hn-composer-controls">
+          <div class="hn-control-group">
+            <label class="form-label" data-i18n="noticeLanguageLabel">لغة الإشعار</label>
+            <div class="hn-seg-control" id="hnLangGroup" role="tablist" aria-label="Notice language">
+              <button type="button" class="hn-seg-btn" data-hn-lang="ar" role="tab">العربية</button>
+              <button type="button" class="hn-seg-btn" data-hn-lang="en" role="tab">English</button>
+              <button type="button" class="hn-seg-btn" data-hn-lang="bilingual" role="tab" data-i18n="noticeLangBilingual">عربي + إنجليزي</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="hnMadrasaName" data-i18n="madrasaNameLabel">اسم المدرسة / المركز</label>
+            <input id="hnMadrasaName" type="text" class="form-input" data-i18n-ph="madrasaNamePh" placeholder="مثال: مركز الهدى لتحفيظ القرآن الكريم" />
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="hnClassName" data-i18n="className">اسم الحلقة</label>
+              <input id="hnClassName" type="text" class="form-input" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="hnTeacherName" data-i18n="teacherNameLabel">اسم المعلم</label>
+              <input id="hnTeacherName" type="text" class="form-input" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="hnOccasion" data-i18n="noticeOccasionLabel">المناسبة / عنوان الإجازة</label>
+            <input id="hnOccasion" type="text" class="form-input" data-i18n-ph="holidayLabelPh" placeholder="مثال: إجازة منتصف الفصل" />
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="hnStartDate" data-i18n="holidayStartDate">تاريخ البداية</label>
+              <input id="hnStartDate" type="date" class="form-input" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="hnEndDate" data-i18n="holidayEndDate">تاريخ النهاية</label>
+              <input id="hnEndDate" type="date" class="form-input" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="hnResumeDate" data-i18n="noticeResumeDateLabel">تاريخ العودة للدراسة</label>
+            <input id="hnResumeDate" type="date" class="form-input" />
+          </div>
+
+          <label class="hn-hijri-check-row" for="hnIncludeHijri">
+            <input id="hnIncludeHijri" type="checkbox" checked />
+            <span data-i18n="noticeIncludeHijriLabel">إظهار التاريخ الهجري بجانب الميلادي</span>
+          </label>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="hnNote" data-i18n="noticeFormalNoteLabel">ملاحظة رسمية (اختياري)</label>
+            <textarea id="hnNote" class="form-input" rows="3"></textarea>
+          </div>
+        </div>
+
+        <!-- Right / Live Preview Column: Card (Image) vs Text Message -->
+        <div class="hn-composer-preview-col">
+          <div class="hn-preview-bar">
+            <span class="form-label" style="margin:0;" data-i18n="noticePreviewLabel">معاينة الإشعار</span>
+            <div class="hn-seg-control hn-seg-compact" id="hnPreviewModeGroup" role="tablist" aria-label="Preview format">
+              <button type="button" class="hn-seg-btn active" data-hn-preview="card" role="tab">
+                <span data-tt-icon="image" data-tt-size="14"></span>
+                <span data-i18n="noticeFormatCard">بطاقة (صورة)</span>
+              </button>
+              <button type="button" class="hn-seg-btn" data-hn-preview="text" role="tab">
+                <span data-tt-icon="message" data-tt-size="14"></span>
+                <span data-i18n="noticeFormatText">رسالة نصية</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="hnCardPreviewWrap" class="hn-preview-stage"></div>
+          <pre id="hnTextPreviewWrap" class="hn-text-preview" style="display:none;"></pre>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Bottom Delivery Actions Bar (3 Formats: Picture Share, PNG Download, Copy Image, Text Share & Copy) -->
+    <div class="hn-delivery-bar">
+      <button type="button" id="hnSharePicBtn" class="btn btn-primary hn-action-btn hn-action-primary">
+        <span data-tt-icon="share" data-tt-size="16"></span>
+        <span data-i18n="noticeSharePicture">مشاركة كصورة</span>
+      </button>
+      <button type="button" id="hnDownloadPngBtn" class="btn btn-secondary hn-action-btn">
+        <span data-tt-icon="download" data-tt-size="16"></span>
+        <span data-i18n="noticeDownloadPng">تحميل PNG</span>
+      </button>
+      <button type="button" id="hnCopyImgBtn" class="btn btn-secondary hn-action-btn" style="display:none;">
+        <span data-tt-icon="image" data-tt-size="16"></span>
+        <span data-i18n="noticeCopyImage">نسخ الصورة</span>
+      </button>
+      <button type="button" id="hnShareTextBtn" class="btn btn-secondary hn-action-btn">
+        <span data-tt-icon="send" data-tt-size="16"></span>
+        <span data-i18n="noticeShareText">مشاركة النص</span>
+      </button>
+      <button type="button" id="hnCopyTextBtn" class="btn btn-secondary hn-action-btn">
+        <span data-tt-icon="copy" data-tt-size="16"></span>
+        <span data-i18n="noticeCopyMessage">نسخ الرسالة</span>
+      </button>
+    </div>
+  </div>
+</div>
+
 <script src="js/icons.js"></script>
 <script src="js/photo-store.js"></script>
 <script src="js/db.js"></script>
@@ -283,6 +533,7 @@
 <script src="js/ui.js"></script>
 <script src="js/app-lock.js"></script>
 <script src="js/nav.js"></script>
+<script src="js/holiday-notice.js"></script>
 <script src="js/class-settings.js"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "71f9ed97099f494188baa74934972078"}'></script><!-- End Cloudflare Web Analytics -->
 </body>

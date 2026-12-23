@@ -1,5 +1,5 @@
-// Service Worker – Tahfidh Tracker v134
-const CACHE = 'tahfidh-v134';
+// Service Worker – Tahfidh Tracker v136
+const CACHE = 'tahfidh-v136';
 const AUDIO_CACHE_NAME = 'tahfidh-quran-audio-v1';
 
 // ── ESSENTIAL files only — must exist on server ───────────────────────────
@@ -32,6 +32,7 @@ const PRECACHE = [
   'js/nav.js',
   'js/home.js',
   'js/class.js',
+  'js/holiday-notice.js',
   'js/class-settings.js',
   'js/add-class.js',
   'js/add-student.js',
@@ -46,14 +47,14 @@ const PRECACHE = [
   'js/report-export.js',
   'js/reports.js',
   'js/export.js',
+  'assets_icons/appicon-192.png',
+  'assets_icons/appicon-64.png',
 ];
 
 // ── OPTIONAL files — cached if they exist, ignored if not ─────────────────
 const OPTIONAL = [
   'manifest.json',
   'assets_icons/appicon.svg',
-  'assets_icons/appicon-64.png',
-  'assets_icons/appicon-192.png',
   'assets_icons/appicon-maskable-192.png',
   'assets_icons/appicon-512.png',
   'assets_icons/appicon-maskable-512.png',
@@ -253,15 +254,17 @@ function buildNotificationOptions(payload) {
   const iconUrl  = new URL((payload && payload.icon)  || 'assets_icons/appicon-192.png', self.location.origin).href;
   const badgeUrl = new URL((payload && payload.badge) || 'assets_icons/appicon-64.png',  self.location.origin).href;
   const targetUrl = (payload && payload.data && payload.data.url) || (payload && payload.url) || 'index.html';
+  const sentAt = (payload && typeof payload.sentAt === 'number') ? payload.sentAt : Date.now();
 
   const opts = {
-    body:     (payload && payload.body) || 'حان وقت الحلقة',
-    icon:     iconUrl,
-    badge:    badgeUrl,
-    tag:      (payload && payload.tag)  || 'tahfidh-class-reminder',
-    renotify: payload && typeof payload.renotify === 'boolean' ? payload.renotify : true,
-    silent:   Boolean(payload && payload.silent),
-    data:     Object.assign({}, (payload && payload.data) || {}, { url: targetUrl })
+    body:      (payload && payload.body) || 'حان وقت الحلقة',
+    icon:      iconUrl,
+    badge:     badgeUrl,
+    tag:       (payload && payload.tag)  || 'tahfidh-class-reminder',
+    renotify:  payload && typeof payload.renotify === 'boolean' ? payload.renotify : true,
+    silent:    Boolean(payload && payload.silent),
+    timestamp: sentAt,
+    data:      Object.assign({}, (payload && payload.data) || {}, { url: targetUrl, sentAt: sentAt })
   };
 
   if (payload && payload.requireInteraction) {
@@ -275,7 +278,8 @@ self.addEventListener('push', e => {
     title: 'Tahfidh Tracker',
     body:  'حان وقت الحلقة',
     url:   'index.html',
-    tag:   'tahfidh-class-reminder'
+    tag:   'tahfidh-class-reminder',
+    renotify: true
   };
   if (e.data) {
     try {
@@ -286,6 +290,7 @@ self.addEventListener('push', e => {
     }
   }
 
+  // Call showNotification immediately inside waitUntil without extra network/cache awaits
   e.waitUntil(
     self.registration.showNotification(payload.title, buildNotificationOptions(payload))
       .catch(err => {
@@ -308,7 +313,7 @@ self.addEventListener('message', e => {
     e.waitUntil(
       self.registration.showNotification(title, opts)
         .then(() => {
-          if (replyPort) replyPort.postMessage({ ok: true, method: 'sw-message' });
+          if (replyPort) replyPort.postMessage({ ok: true, method: 'sw-message', displayedAt: Date.now() });
         })
         .catch(err => {
           const errMsg = err && err.message ? err.message : String(err);

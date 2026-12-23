@@ -356,9 +356,87 @@ function syncAppLockUI() {
   }
 }
 
+// ── Madrasa / Center Profile Settings ──────────────────────────────────────
+let _settingsMadrasaLogoData = '';
+
+async function initMadrasaProfileSettings() {
+  const nameInput = qs('settingsMadrasaName');
+  const imgEl = qs('settingsMadrasaLogoPreview');
+  const phEl = qs('settingsMadrasaLogoPlaceholder');
+  const clearBtn = qs('settingsMadrasaLogoClearBtn');
+  if (!nameInput) return;
+
+  const prof = typeof getMadrasaProfile === 'function' ? getMadrasaProfile() : { name: '', logo: '' };
+  nameInput.value = prof.name || '';
+  _settingsMadrasaLogoData = prof.logo || '';
+
+  let resolvedLogo = '';
+  if (prof.logo) {
+    if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(prof.logo)) {
+      resolvedLogo = await TahfidhPhotoStore.getPhoto(prof.logo).catch(() => '');
+    } else if (typeof safePhotoUrl === 'function') {
+      resolvedLogo = safePhotoUrl(prof.logo);
+    }
+  }
+  _renderSettingsMadrasaLogo(resolvedLogo);
+}
+
+function _renderSettingsMadrasaLogo(url) {
+  const imgEl = qs('settingsMadrasaLogoPreview');
+  const phEl = qs('settingsMadrasaLogoPlaceholder');
+  const clearBtn = qs('settingsMadrasaLogoClearBtn');
+  if (!imgEl) return;
+  if (url) {
+    imgEl.src = url;
+    imgEl.style.display = 'block';
+    if (phEl) phEl.style.display = 'none';
+    if (clearBtn) clearBtn.style.display = 'inline-flex';
+  } else {
+    imgEl.removeAttribute('src');
+    imgEl.style.display = 'none';
+    if (phEl) phEl.style.display = 'inline-flex';
+    if (clearBtn) clearBtn.style.display = 'none';
+  }
+}
+
+async function handleSettingsMadrasaLogo(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  try {
+    const dataUrl = typeof compressImageFile === 'function'
+      ? await compressImageFile(file, 360, 0.85)
+      : '';
+    if (!dataUrl) return;
+    _settingsMadrasaLogoData = dataUrl;
+    _renderSettingsMadrasaLogo(dataUrl);
+  } catch (_) {
+    const isAr = getLang() !== 'en';
+    showToast(isAr ? 'تعذّر قراءة الصورة. اختر صورة صالحة.' : 'Could not read image. Please pick a valid image file.', 'warn');
+  } finally {
+    try { input.value = ''; } catch (_) {}
+  }
+}
+window.handleSettingsMadrasaLogo = handleSettingsMadrasaLogo;
+
+function clearSettingsMadrasaLogo() {
+  _settingsMadrasaLogoData = '';
+  _renderSettingsMadrasaLogo('');
+}
+window.clearSettingsMadrasaLogo = clearSettingsMadrasaLogo;
+
+function saveSettingsMadrasaProfile() {
+  const name = (qs('settingsMadrasaName')?.value || '').trim();
+  if (typeof saveMadrasaProfile === 'function') {
+    saveMadrasaProfile({ name, logo: _settingsMadrasaLogoData });
+  }
+  showToast(t('madrasaProfileSavedMsg'), 'ok');
+}
+window.saveSettingsMadrasaProfile = saveSettingsMadrasaProfile;
+
 (function initDeviceAppLockSettings() {
   updateStarsUI();
   syncAppLockUI();
+  initMadrasaProfileSettings();
 
   const toggle = qs('appLockToggle');
   if (!toggle) return;

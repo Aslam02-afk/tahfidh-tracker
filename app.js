@@ -183,12 +183,15 @@ app.listen(PORT, () => {
       if (sweepInFlight) return;
       sweepInFlight = true;
       pushCronHandler
-        .runPushCronSweep({ windowMinutes: 15, silentWhenUnconfigured: true })
+        .runPushCronSweep({
+          windowMinutes: pushCronHandler.DEFAULT_WINDOW_MINUTES || 60,
+          silentWhenUnconfigured: true
+        })
         .catch(err => console.error('[push-cron] periodic sweep error:', err && err.message ? err.message : err))
         .finally(() => { sweepInFlight = false; });
     };
-    const timer = setInterval(triggerSweep, 60 * 1000);
+    const timer = setInterval(triggerSweep, 30 * 1000);
     if (typeof timer.unref === 'function') timer.unref();
-    setTimeout(triggerSweep, 5000).unref?.();
+    setTimeout(triggerSweep, 3000).unref?.();
   }
 });
