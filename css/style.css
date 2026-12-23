@@ -4473,3 +4473,21 @@ html.dark .report-sent-banner--monthly {
     gap: 18px;
   }
 }
+
+/* ── Subtle Anti-Compression PNG Share Tip ─────────────────────────────── */
+.tt-image-quality-tip {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  background: rgba(19, 43, 71, 0.04);
+  border: 1px solid rgba(19, 43, 71, 0.10);
+  border-radius: 10px;
+  padding: 8px 10px;
+  text-align: center;
+}
+
+html.dark .tt-image-quality-tip {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #CBD5E1;
+}

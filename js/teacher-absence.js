@@ -510,7 +510,9 @@
 
   async function renderOfficialAbsenceCanvas(rawPayload) {
     const p = normalizePayload(rawPayload);
-    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+    if (root.TahfidhCanvasExport && typeof root.TahfidhCanvasExport.ensureFontsReady === 'function') {
+      await root.TahfidhCanvasExport.ensureFontsReady('إشعار اعتذار المعلم 0123456789');
+    } else if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
       try { await document.fonts.ready; } catch (_) {}
     }
 
@@ -569,14 +571,24 @@
     const noteHeight = noteLines.length ? (76 + noteLines.length * 38) : 0;
     const excusedHeight = p.protectAttendance ? 124 : 0;
 
-    const H = Math.max(1350, 480 + rowsHeight + excusedHeight + noteHeight + 210);
+    const H = Math.max(1350, Math.ceil(480 + rowsHeight + excusedHeight + noteHeight + 210));
 
-    const scale = 2;
-    const canvas = document.createElement('canvas');
-    canvas.width = W * scale;
-    canvas.height = H * scale;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(scale, scale);
+    let canvas;
+    let ctx;
+    if (root.TahfidhCanvasExport && typeof root.TahfidhCanvasExport.createHiResCanvas === 'function') {
+      const created = root.TahfidhCanvasExport.createHiResCanvas(W, H, 2);
+      canvas = created.canvas;
+      ctx = created.ctx;
+    } else {
+      const scale = 2;
+      canvas = document.createElement('canvas');
+      canvas.width = W * scale;
+      canvas.height = H * scale;
+      ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+      ctx.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+    }
 
     // Formal Ivory Paper
     ctx.fillStyle = '#FAF8F3';
@@ -768,6 +780,9 @@
   }
 
   function canvasToBlob(canvas) {
+    if (root.TahfidhCanvasExport && typeof root.TahfidhCanvasExport.canvasToPngBlob === 'function') {
+      return root.TahfidhCanvasExport.canvasToPngBlob(canvas);
+    }
     return new Promise((resolve, reject) => {
       canvas.toBlob(blob => {
         if (blob) resolve(blob);
@@ -1021,6 +1036,7 @@
           <button type="button" id="stanCopyImgBtn" class="btn btn-secondary hn-action-btn" style="display:${supportsCopyImage() ? 'inline-flex' : 'none'};">${ic('image', 16)}<span>${esc(tt('noticeCopyImage', isArUI ? 'نسخ الصورة' : 'Copy Image'))}</span></button>
           <button type="button" id="stanShareTextBtn" class="btn btn-secondary hn-action-btn">${ic('send', 16)}<span>${esc(tt('noticeShareText', isArUI ? 'مشاركة النص' : 'Share Text'))}</span></button>
           <button type="button" id="stanCopyTextBtn" class="btn btn-secondary hn-action-btn">${ic('copy', 16)}<span>${esc(tt('noticeCopyMessage', isArUI ? 'نسخ الرسالة' : 'Copy Message'))}</span></button>
+          <div class="tt-image-quality-tip" style="flex-basis:100%; margin-top:2px;">${esc(tt('imageQualityTip', isArUI ? 'للطباعة أو الإرسال بدون ضغط في واتساب/تيليجرام، حمّل صورة PNG وأرسلها كملف/مستند.' : 'For print or zero compression on WhatsApp/Telegram, download the PNG and send it as a File/Document.'))}</div>
         </div>
       </div>
     `;

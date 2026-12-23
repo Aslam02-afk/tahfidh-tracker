@@ -298,6 +298,10 @@
   }
 
   async function ensureReportFontsLoaded() {
+    if (globalScope.TahfidhCanvasExport && typeof globalScope.TahfidhCanvasExport.ensureFontsReady === 'function') {
+      await globalScope.TahfidhCanvasExport.ensureFontsReady('متتبع التحفيظ سجل الاختبارات 0123456789');
+      return;
+    }
     if (typeof document === 'undefined' || !document.fonts) return;
     try {
       const sample = 'متتبع التحفيظ سجل الاختبارات 0123456789';
@@ -315,9 +319,50 @@
     }
   }
 
+  function createExportCanvas(logicalW, logicalH, preferredScale) {
+    if (globalScope.TahfidhCanvasExport && typeof globalScope.TahfidhCanvasExport.createHiResCanvas === 'function') {
+      return globalScope.TahfidhCanvasExport.createHiResCanvas(logicalW, logicalH, preferredScale, { document: typeof document !== 'undefined' ? document : null });
+    }
+    const scale = Math.max(1, Number(preferredScale) || 2);
+    const maxEdge = 4096;
+    const maxPixels = 15000000;
+    let s = scale;
+    while (s > 1 && (Math.round(logicalW * s) > maxEdge || Math.round(logicalH * s) > maxEdge || (Math.round(logicalW * s) * Math.round(logicalH * s)) > maxPixels)) {
+      s = Math.max(1, Math.round((s - 0.25) * 100) / 100);
+    }
+    const c = document.createElement('canvas');
+    c.width = Math.min(maxEdge, Math.round(logicalW * s));
+    c.height = Math.min(maxEdge, Math.round(logicalH * s));
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      if (typeof ctx.scale === 'function') ctx.scale(s, s);
+      ctx.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+    }
+    return { canvas: c, ctx: ctx, metrics: { logicalWidth: logicalW, logicalHeight: logicalH, scale: s, pixelWidth: c.width, pixelHeight: c.height } };
+  }
+
+  function exportCanvasToPngBlob(canvas) {
+    if (globalScope.TahfidhCanvasExport && typeof globalScope.TahfidhCanvasExport.canvasToPngBlob === 'function') {
+      return globalScope.TahfidhCanvasExport.canvasToPngBlob(canvas);
+    }
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('PNG render failed'))), 'image/png');
+    });
+  }
+
+  function getAntiCompressionTipText(isAr) {
+    if (globalScope.TahfidhCanvasExport && typeof globalScope.TahfidhCanvasExport.getAntiCompressionTip === 'function') {
+      return globalScope.TahfidhCanvasExport.getAntiCompressionTip(isAr);
+    }
+    return isAr
+      ? 'للطباعة أو الإرسال بدون ضغط في واتساب/تيليجرام، حمّل صورة PNG وأرسلها كملف/مستند.'
+      : 'For print or zero compression on WhatsApp/Telegram, download the PNG and send it as a File/Document.';
+  }
+
   function renderReportToCanvases(report, isAr, singleTallCanvas) {
     const W = 1240;
-    const PAGE_H = 1754; // A4 @ 150 DPI
+    const PAGE_H = 1754; // A4 @ 150 DPI logical; rendered at 2x HiDPI (2480px wide, safely clamped)
     const PAD = 64;
     const CONTENT_W = W - PAD * 2;
     const dir = isAr ? 'rtl' : 'ltr';
@@ -332,7 +377,7 @@
     const title = getScopeTitle(report, isAr);
 
     if (report.exams.length) {
-      blocks.push({ kind: 'section', text: isAr ? '🏆 سجل الاختبارات' : '🏆 Exam Record' });
+      blocks.push({ kind: 'section', text: isAr ? 'سجل الاختبارات' : 'Exam Record' });
       report.exams.forEach(ex => {
         const g = window.TahfidhExam ? window.TahfidhExam.getExamGrade(ex.percentage) : { bg: '#D1FAE5', color: '#047857', ar: ex.gradeAr || '', en: ex.gradeEn || '' };
         const gTxt = window.TahfidhExam ? window.TahfidhExam.formatGradeBadgeText(g, isAr) : (isAr ? ex.gradeAr : ex.gradeEn);
@@ -361,7 +406,7 @@
     }
 
     if (report.scope !== 'exams') {
-      blocks.push({ kind: 'section', text: isAr ? '📘 السجلات اليومية والدروس' : '📘 Daily Records & Lessons' });
+      blocks.push({ kind: 'section', text: isAr ? 'السجلات اليومية والدروس' : 'Daily Records & Lessons' });
       if (!report.records.length) {
         blocks.push({ kind: 'empty', text: isAr ? 'لا توجد سجلات في هذه الفترة' : 'No records in this period' });
       } else {
@@ -463,14 +508,12 @@
     const footerH = 70;
 
     function newPageCanvas(h) {
-      const c = document.createElement('canvas');
-      c.width = W;
-      c.height = h;
-      const ctx = c.getContext('2d');
+      const created = createExportCanvas(W, Math.round(h), 2);
+      const ctx = created.ctx;
       ctx.direction = dir;
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(0, 0, W, h);
-      return { canvas: c, ctx: ctx };
+      return { canvas: created.canvas, ctx: ctx };
     }
 
     function drawHeader(ctx, pageNum) {
@@ -598,7 +641,7 @@
         if (b.note) {
           ctx.fillStyle = '#64748B';
           ctx.font = '400 18px ' + fontFamily;
-          const noteLine = wrapCanvasText(ctx, '📝 ' + b.note, CONTENT_W - 36)[0];
+          const noteLine = wrapCanvasText(ctx, (isAr ? 'ملاحظة: ' : 'Note: ') + b.note, CONTENT_W - 36)[0];
           ctx.fillText(noteLine, isAr ? (W - PAD - 18) : (PAD + 18), y + 110);
         }
         return h + 12;
@@ -779,6 +822,8 @@
           '<textarea id="exportMsgPreview" class="form-input" rows="6" readonly style="font-size:0.78rem; line-height:1.5;"></textarea>' +
         '</div>' +
 
+        '<div id="exportImageTipWrap" class="tt-image-quality-tip" style="display:none;">' + escapeHtml(getAntiCompressionTipText(isAr)) + '</div>' +
+
         '<div class="tt-actions" style="flex-wrap:wrap;">' +
           '<button type="button" class="btn btn-secondary" id="exportCancelBtn">' + escapeHtml(isAr ? 'إغلاق' : 'Close') + '</button>' +
           '<button type="button" class="btn btn-secondary tt-icon-inline" id="exportCopyBtn" style="display:none;">' + ic('copy', 15) + '<span>' + escapeHtml(isAr ? 'نسخ' : 'Copy') + '</span></button>' +
@@ -806,6 +851,8 @@
       modal.querySelector('#exportCustomRangeWrap').style.display = state.scope === 'custom' ? 'block' : 'none';
       const isMsg = state.format === 'message';
       modal.querySelector('#exportMsgPreviewWrap').style.display = isMsg ? 'block' : 'none';
+      const tipEl = modal.querySelector('#exportImageTipWrap');
+      if (tipEl) tipEl.style.display = state.format === 'picture' ? 'block' : 'none';
       modal.querySelector('#exportCopyBtn').style.display = isMsg ? 'inline-flex' : 'none';
 
       const runBtn = modal.querySelector('#exportRunBtn');
@@ -902,7 +949,7 @@
         } else if (state.format === 'picture') {
           await ensureReportFontsLoaded();
           const canvases = renderReportToCanvases(report, isAr, true);
-          const blob = await new Promise(resolve => canvases[0].toBlob(resolve, 'image/png'));
+          const blob = await exportCanvasToPngBlob(canvases[0]);
           if (!blob) throw new Error('PNG render failed');
           const res = await shareOrDownloadBlob(blob, fileBase + '.png', getScopeTitle(report, isAr));
           if (res !== 'cancelled') {
@@ -913,7 +960,7 @@
           if (!window.OfflinePdfWriter) throw new Error('Offline PDF writer unavailable');
           await ensureReportFontsLoaded();
           const canvases = renderReportToCanvases(report, isAr, false);
-          const pdfBlob = window.OfflinePdfWriter.createA4PdfBlobFromCanvases(canvases, 0.92);
+          const pdfBlob = window.OfflinePdfWriter.createA4PdfBlobFromCanvases(canvases, 0.95);
           const res = await shareOrDownloadBlob(pdfBlob, fileBase + '.pdf', getScopeTitle(report, isAr));
           if (res !== 'cancelled') {
             recordModalReportSent(state.scope, state.fromDate, state.toDate);
@@ -1068,29 +1115,63 @@
   function renderSingleExamCanvas(singleReport, isAr) {
     const ex = singleReport.exam;
     const W = 1080;
-    const H = 1350;
     const dir = isAr ? 'rtl' : 'ltr';
     const alignStart = isAr ? 'right' : 'left';
     const fontFamily = isAr ? '"Amiri", Georgia, serif' : '"Segoe UI", Tahoma, Arial, "Amiri", sans-serif';
     const boxX = 80;
     const boxW = W - 160;
 
-    const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d');
+    // Pre-measure dynamic metadata rows so multi-line remarks never clip
+    const isTopic = ex.examMode === 'topic' || ex.scopeMode === 'topic' || ex.mode === 'topic';
+    const scopeTxt = getExamScopeText(ex, isAr, null, singleReport.student, singleReport.halaqah);
+    const hijri = fmtHijriSafe(ex.date, isAr);
+    const metaRows = [
+      { l: isAr ? 'الحلقة' : 'Class / Halaqah', v: singleReport.className || '—' },
+      { l: isAr ? 'المعلم' : 'Teacher', v: singleReport.teacherName || '—' },
+      { l: isAr ? 'نوع الاختبار' : 'Exam Type', v: isTopic ? (isAr ? 'اختبار موضوعي' : 'Topic Exam') : (isAr ? 'اختبار قرآن' : 'Quran Exam') },
+      { l: isAr ? 'المقرر / النطاق' : 'Scope', v: scopeTxt },
+      { l: isAr ? 'تاريخ الاختبار' : 'Exam Date', v: fmtDateShort(ex.date, isAr) + (hijri ? ' (' + hijri + ')' : '') }
+    ];
+
+    const breakdownLines = formatExamMistakeDetails(ex, isAr);
+    breakdownLines.forEach((line, i) => {
+      metaRows.push({ l: i === 0 ? (isAr ? 'تفصيل الدرجات' : 'Score Breakdown') : (isAr ? 'الأخطاء' : 'Mistakes'), v: line });
+    });
+    const noteTxt = String(ex.note || ex.notes || '').trim();
+    if (noteTxt) {
+      metaRows.push({ l: isAr ? 'ملاحظات المعلم' : 'Remarks', v: noteTxt });
+    }
+
+    const measureCanvas = document.createElement('canvas');
+    measureCanvas.width = W;
+    measureCanvas.height = 100;
+    const mctx = measureCanvas.getContext('2d');
+    mctx.font = 'bold 24px ' + fontFamily;
+    let metaTotalH = 0;
+    const measuredRows = metaRows.map(row => {
+      const lines = wrapCanvasText(mctx, row.v, boxW - 48);
+      const rh = Math.max(76, 42 + lines.length * 34);
+      metaTotalH += rh + 12;
+      return { l: row.l, lines: lines, rh: rh };
+    });
+
+    const H = Math.max(1350, Math.ceil(310 + 178 + metaTotalH + 140));
+    // Render at crisp 2x HiDPI (2160 x 2700+ px), safely clamped for mobile browsers
+    const created = createExportCanvas(W, H, 2);
+    const canvas = created.canvas;
+    const ctx = created.ctx;
     ctx.direction = dir;
 
     // Formal light ivory paper
     ctx.fillStyle = '#FAF8F3';
     ctx.fillRect(0, 0, W, H);
 
-    // Double gold border
+    // Pixel-snapped double gold border
     ctx.strokeStyle = '#D4AF4A';
     ctx.lineWidth = 4;
     ctx.strokeRect(30, 30, W - 60, H - 60);
     ctx.strokeStyle = 'rgba(19, 43, 71, 0.2)';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2;
     ctx.strokeRect(44, 44, W - 88, H - 88);
 
     // Deep Navy header
@@ -1137,53 +1218,35 @@
     ctx.fillText((gTxt ? gTxt + '  •  ' : '') + statusTxt, W / 2, y + 124);
     y += 178;
 
-    // Metadata rows
-    const isTopic = ex.examMode === 'topic' || ex.scopeMode === 'topic' || ex.mode === 'topic';
-    const scopeTxt = getExamScopeText(ex, isAr, null, singleReport.student, singleReport.halaqah);
-    const hijri = fmtHijriSafe(ex.date, isAr);
-    const metaRows = [
-      { l: isAr ? 'الحلقة' : 'Class / Halaqah', v: singleReport.className || '—' },
-      { l: isAr ? 'المعلم' : 'Teacher', v: singleReport.teacherName || '—' },
-      { l: isAr ? 'نوع الاختبار' : 'Exam Type', v: isTopic ? (isAr ? 'اختبار موضوعي' : 'Topic Exam') : (isAr ? 'اختبار قرآن' : 'Quran Exam') },
-      { l: isAr ? 'المقرر / النطاق' : 'Scope', v: scopeTxt },
-      { l: isAr ? 'تاريخ الاختبار' : 'Exam Date', v: fmtDateShort(ex.date, isAr) + (hijri ? ' (' + hijri + ')' : '') }
-    ];
-
-    const breakdownLines = formatExamMistakeDetails(ex, isAr);
-    breakdownLines.forEach((line, i) => {
-      metaRows.push({ l: i === 0 ? (isAr ? 'تفصيل الدرجات' : 'Score Breakdown') : (isAr ? 'الأخطاء' : 'Mistakes'), v: line });
-    });
-    const noteTxt = String(ex.note || ex.notes || '').trim();
-    if (noteTxt) {
-      metaRows.push({ l: isAr ? 'ملاحظات المعلم' : 'Remarks', v: noteTxt });
-    }
-
-    metaRows.forEach(row => {
+    measuredRows.forEach(row => {
+      const ry = Math.round(y);
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(boxX, y, boxW, 74);
+      ctx.fillRect(boxX, ry, boxW, row.rh);
       ctx.strokeStyle = 'rgba(19, 43, 71, 0.14)';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(boxX, y, boxW, 74);
+      ctx.strokeRect(boxX, ry, boxW, row.rh);
 
-      const xPos = isAr ? (boxX + boxW - 22) : (boxX + 22);
+      const xPos = isAr ? (boxX + boxW - 24) : (boxX + 24);
       ctx.textAlign = alignStart;
       ctx.fillStyle = '#5A6B7F';
       ctx.font = 'bold 20px ' + fontFamily;
-      ctx.fillText(row.l, xPos, y + 28);
+      ctx.fillText(row.l, xPos, ry + 28);
 
       ctx.fillStyle = '#132B47';
       ctx.font = 'bold 24px ' + fontFamily;
-      const line = wrapCanvasText(ctx, row.v, boxW - 44)[0];
-      ctx.fillText(line, xPos, y + 58);
-      y += 84;
+      row.lines.forEach((ln, idx) => {
+        ctx.fillText(ln, xPos, ry + 60 + idx * 34);
+      });
+      y += row.rh + 12;
     });
 
     // Footer
+    const footY = Math.round(H - 104);
     ctx.strokeStyle = 'rgba(212, 175, 74, 0.6)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(boxX, H - 104);
-    ctx.lineTo(boxX + boxW, H - 104);
+    ctx.moveTo(boxX, footY);
+    ctx.lineTo(boxX + boxW, footY);
     ctx.stroke();
 
     ctx.textAlign = 'center';
@@ -1241,7 +1304,7 @@
       await ensureReportFontsLoaded();
       const canvas = renderSingleExamCanvas(singleReport, isAr);
       const filename = buildSingleExamFilename(singleReport.student, singleReport.exam, 'png');
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const blob = await exportCanvasToPngBlob(canvas);
       if (!blob) throw new Error('PNG render failed');
       const res = await shareOrDownloadBlob(blob, filename, title);
       if (res !== 'cancelled' && typeof markReportSentStatus === 'function') {
@@ -1254,7 +1317,7 @@
       await ensureReportFontsLoaded();
       const canvas = renderSingleExamCanvas(singleReport, isAr);
       const filename = buildSingleExamFilename(singleReport.student, singleReport.exam, 'pdf');
-      const pdfBlob = globalScope.OfflinePdfWriter.createA4PdfBlobFromCanvases([canvas], 0.92);
+      const pdfBlob = globalScope.OfflinePdfWriter.createA4PdfBlobFromCanvases([canvas], 0.95);
       const res = await shareOrDownloadBlob(pdfBlob, filename, title);
       if (res !== 'cancelled' && typeof markReportSentStatus === 'function') {
         markReportSentStatus(studentId, 'exam', { examId: cleanExamId });
@@ -1303,6 +1366,7 @@
             '<button type="button" class="btn btn-secondary" style="min-height:44px; display:flex; align-items:center; justify-content:center; gap:6px;" data-se-fmt="picture">' + ic('image', 16) + '<span>' + escapeHtml(isAr ? 'صورة PNG' : 'PNG Picture') + '</span></button>' +
             '<button type="button" class="btn btn-secondary" style="min-height:44px; display:flex; align-items:center; justify-content:center; gap:6px;" data-se-fmt="pdf">' + ic('file-text', 16) + '<span>' + escapeHtml(isAr ? 'ملف PDF' : 'PDF File') + '</span></button>' +
           '</div>' +
+          '<div class="tt-image-quality-tip">' + escapeHtml(getAntiCompressionTipText(isAr)) + '</div>' +
         '</div>' +
       '</div>';
 

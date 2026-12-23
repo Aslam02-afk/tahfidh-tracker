@@ -1012,9 +1012,37 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   const shareLabel = shareSvg + ' ' + shareTextOnly;
   const overallColor = ratingColor(overallRating);
 
+  const tipText = (typeof window !== 'undefined' && window.TahfidhCanvasExport && typeof window.TahfidhCanvasExport.getAntiCompressionTip === 'function')
+    ? window.TahfidhCanvasExport.getAntiCompressionTip(isAr)
+    : (isAr
+        ? 'للطباعة أو الإرسال بدون ضغط في واتساب/تيليجرام، حمّل صورة PNG وأرسلها كملف/مستند.'
+        : 'For print or zero compression on WhatsApp/Telegram, download the PNG and send it as a File/Document.');
+
+  const captureHelperScript =
+    "async function captureHighResReport(bgColor,prefScale){" +
+      "if(document.fonts){try{await Promise.allSettled([document.fonts.load('400 20px \"Amiri\"'),document.fonts.load('700 28px \"Amiri\"'),document.fonts.ready]);}catch(_){}}" +
+      "var src=document.querySelector('.page');" +
+      "var wrap=document.createElement('div');" +
+      "wrap.style.cssText='position:fixed;left:-99999px;top:0;width:1280px;margin:0;padding:0;background:'+bgColor+';transform:none;z-index:-1;';" +
+      "var clone=src.cloneNode(true);" +
+      "clone.style.cssText='width:1280px;max-width:1280px;margin:0;padding:36px 44px;box-sizing:border-box;background:'+bgColor+';transform:none;';" +
+      "clone.querySelectorAll('.ta-label-full').forEach(function(el){el.style.display='inline';});" +
+      "clone.querySelectorAll('.ta-label-compact').forEach(function(el){el.style.display='none';});" +
+      "wrap.appendChild(clone);document.body.appendChild(wrap);" +
+      "try{" +
+        "var lw=1280,lh=Math.max(600,Math.ceil(clone.scrollHeight));" +
+        "var maxE=4096,maxP=15000000,steps=[prefScale||2,2.5,2,1.75,1.5,1.25,1],sc=1;" +
+        "for(var i=0;i<steps.length;i++){var s=steps[i];if(s>(prefScale||2))continue;var pw=Math.round(lw*s),ph=Math.round(lh*s);if(pw<=maxE&&ph<=maxE&&(pw*ph)<=maxP){sc=s;break;}}" +
+        "if(Math.round(lw*sc)>maxE||Math.round(lh*sc)>maxE||(Math.round(lw*sc)*Math.round(lh*sc))>maxP){sc=Math.max(0.5,Math.floor(Math.min(maxE/lw,maxE/lh,Math.sqrt(maxP/(lw*lh)))*100)/100);}" +
+        "return await html2canvas(clone,{scale:sc,width:lw,height:lh,windowWidth:lw,windowHeight:lh,scrollX:0,scrollY:0,useCORS:true,logging:false,backgroundColor:bgColor});" +
+      "}finally{wrap.remove();}" +
+    "}";
+
   const shareScript = format === 'pdf'
-    ? "async function shareReport(){var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent='...';try{var canvas=await html2canvas(document.querySelector('.page'),{scale:2,useCORS:true,backgroundColor:'#fff'});var imgData=canvas.toDataURL('image/jpeg',0.92);var pdf=new window.jspdf.jsPDF({orientation:'p',unit:'mm',format:'a4'});var pw=pdf.internal.pageSize.getWidth();var ph=pdf.internal.pageSize.getHeight();var ih=(canvas.height*pw)/canvas.width;var y=0;while(y<ih){if(y>0)pdf.addPage();pdf.addImage(imgData,'JPEG',0,-y,pw,ih);y+=ph;}var blob=pdf.output('blob');var file=new File([blob],'tahfidh-report.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{pdf.save('tahfidh-report.pdf');}}catch(e){alert(e.message);}finally{btn.disabled=false;btn.innerHTML=orig;}}"
-    : "async function shareReport(){var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent='...';try{var canvas=await html2canvas(document.querySelector('.page'),{scale:2,useCORS:true,backgroundColor:'#F8FAFC'});canvas.toBlob(async function(blob){var file=new File([blob],'tahfidh-report.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tahfidh-report.png';a.click();}btn.disabled=false;btn.innerHTML=orig;},'image/png');}catch(e){alert(e.message);btn.disabled=false;btn.innerHTML=orig;}}";
+    ? captureHelperScript +
+      "async function shareReport(){var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent='...';try{var canvas=await captureHighResReport('#FFFFFF',2);var imgData=canvas.toDataURL('image/jpeg',0.95);var pdf=new window.jspdf.jsPDF({orientation:'p',unit:'mm',format:'a4'});var pw=pdf.internal.pageSize.getWidth();var ph=pdf.internal.pageSize.getHeight();var ih=(canvas.height*pw)/canvas.width;var y=0;while(y<ih){if(y>0)pdf.addPage();pdf.addImage(imgData,'JPEG',0,-y,pw,ih);y+=ph;}var blob=pdf.output('blob');var file=new File([blob],'tahfidh-report.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{pdf.save('tahfidh-report.pdf');}}catch(e){if(!e||e.name!=='AbortError')alert(e&&e.message?e.message:String(e));}finally{btn.disabled=false;btn.innerHTML=orig;}}"
+    : captureHelperScript +
+      "async function shareReport(){var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent='...';try{var canvas=await captureHighResReport('#FFFFFF',2);var blob=await new Promise(function(res,rej){canvas.toBlob(function(b){if(b)res(b);else rej(new Error('PNG export failed'));},'image/png');});var file=new File([blob],'tahfidh-report.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tahfidh-report.png';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},3000);}}catch(e){if(!e||e.name!=='AbortError')alert(e&&e.message?e.message:String(e));}finally{btn.disabled=false;btn.innerHTML=orig;}}";
 
   const periodExamsHtml = (function() {
     const pExams = (student && student.id && typeof getStudentExams === 'function')
@@ -1077,7 +1105,9 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '.summary-item .val{font-size:1.6rem;font-weight:900;}'
     + '.summary-item .lbl{font-size:0.75rem;opacity:0.88;margin-top:4px;}'
     + 'h2{color:#0C2D54;border-bottom:3px solid #B7902E;padding-bottom:6px;font-size:1rem;margin-top:24px;}'
-    + '.action-bar{position:sticky;top:0;background:rgba(255,255,255,0.96);backdrop-filter:blur(4px);padding:10px 20px;display:flex;gap:10px;justify-content:center;box-shadow:0 2px 8px rgba(12,45,84,0.1);z-index:100;}'
+    + '.action-bar{position:sticky;top:0;background:rgba(255,255,255,0.96);backdrop-filter:blur(4px);padding:10px 20px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(12,45,84,0.1);z-index:100;}'
+    + '.action-bar-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}'
+    + '.action-bar-tip{font-size:0.74rem;color:#5A6B7F;text-align:center;max-width:640px;line-height:1.45;}'
     + '.action-bar button{padding:8px 22px;border:none;border-radius:8px;font-size:0.9rem;cursor:pointer;font-family:inherit;font-weight:700;}'
     + '.btn-print{background:linear-gradient(135deg,#0C2D54 0%,#17466F 100%);color:#fff;}'
     + '.btn-close{background:#F8FAFC;color:#0C2D54;border:1px solid #E2E8F0;}'
@@ -1090,8 +1120,11 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '.ta-footer-legend{margin-top:8px;padding-top:6px;border-top:1px solid rgba(212,175,74,0.4);font-size:0.76rem;font-weight:700;color:#5A6B7F;}'
     + '</style></head><body>'
     + '<div class="action-bar no-print">'
+    + '<div class="action-bar-row">'
     + '<button id="shareBtn" class="btn-print" onclick="shareReport()">' + shareLabel + '</button>'
     + '<button class="btn-close" onclick="window.close()">' + closeSvg + ' ' + (isAr ? 'إغلاق' : 'Close') + '</button>'
+    + '</div>'
+    + (format !== 'pdf' ? '<div class="action-bar-tip">' + escapeHtml(tipText) + '</div>' : '')
     + '</div>'
     + '<div class="page">'
     + '<div style="text-align:center;padding:24px 0 16px;">'

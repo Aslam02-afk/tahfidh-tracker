@@ -527,7 +527,9 @@
     const isAr = n.lang === 'ar';
 
     // Wait for Amiri Arabic font so ligatures & shaping render crisply on canvas
-    if (typeof document !== 'undefined' && document.fonts) {
+    if (root.TahfidhCanvasExport && typeof root.TahfidhCanvasExport.ensureFontsReady === 'function') {
+      await root.TahfidhCanvasExport.ensureFontsReady('إشعار إجازة رسمي 0123456789');
+    } else if (typeof document !== 'undefined' && document.fonts) {
       try {
         await Promise.all([
           document.fonts.load('400 28px "Amiri"').catch(() => {}),
@@ -598,13 +600,23 @@
     const neededH = INNER_PAD * 2 + headerH + 34 + greetingH + totalMetaH + (noteBoxH ? noteBoxH + 28 : 0) + 28 + footerH + 24;
     const H = Math.max(BASE_H, Math.ceil(neededH));
 
-    // Render crisp high-resolution canvas (DPR = 2 for razor-sharp WhatsApp/print PNG, capped safely at 2160px wide)
-    const SCALE = 2;
-    const canvas = document.createElement('canvas');
-    canvas.width = W * SCALE;
-    canvas.height = H * SCALE;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(SCALE, SCALE);
+    // Render crisp high-resolution canvas (2x HiDPI = 2160px wide, safely clamped <= 4096px / 15M px)
+    let canvas;
+    let ctx;
+    if (root.TahfidhCanvasExport && typeof root.TahfidhCanvasExport.createHiResCanvas === 'function') {
+      const created = root.TahfidhCanvasExport.createHiResCanvas(W, H, 2);
+      canvas = created.canvas;
+      ctx = created.ctx;
+    } else {
+      const SCALE = 2;
+      canvas = document.createElement('canvas');
+      canvas.width = W * SCALE;
+      canvas.height = H * SCALE;
+      ctx = canvas.getContext('2d');
+      ctx.scale(SCALE, SCALE);
+      ctx.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+    }
     ctx.textBaseline = 'top';
 
     // 1. Crisp Ivory Paper Background (Always light paper, even in app Dark Mode)
@@ -971,13 +983,16 @@
   }
 
   function canvasToPngBlob(canvas) {
+    if (root.TahfidhCanvasExport && typeof root.TahfidhCanvasExport.canvasToPngBlob === 'function') {
+      return root.TahfidhCanvasExport.canvasToPngBlob(canvas);
+    }
     return new Promise(function (resolve, reject) {
       if (!canvas) { reject(new Error('missing_canvas')); return; }
       if (typeof canvas.toBlob === 'function') {
         canvas.toBlob(function (blob) {
           if (blob) resolve(blob);
           else reject(new Error('blob_failed'));
-        }, 'image/png', 1.0);
+        }, 'image/png');
         return;
       }
       try {

@@ -404,7 +404,7 @@ async function handleSettingsMadrasaLogo(input) {
   if (!file) return;
   try {
     const dataUrl = typeof compressImageFile === 'function'
-      ? await compressImageFile(file, 360, 0.85)
+      ? await compressImageFile(file, 640, 0.95, 'image/png')
       : '';
     if (!dataUrl) return;
     _settingsMadrasaLogoData = dataUrl;

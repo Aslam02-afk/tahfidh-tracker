@@ -25,9 +25,12 @@ function safePhotoUrl(url) {
   return '';
 }
 
-function compressImageFile(file, maxSize, quality) {
+function compressImageFile(file, maxSize, quality, mimeType) {
   const limit = maxSize || 256;
   const q = quality || 0.75;
+  const outMime = (mimeType === 'image/png' || mimeType === 'image/webp' || mimeType === 'image/jpeg')
+    ? mimeType
+    : 'image/jpeg';
   return new Promise((resolve, reject) => {
     if (!file || !file.type || !file.type.startsWith('image/')) {
       reject(new Error('invalid_image'));
@@ -55,9 +58,11 @@ function compressImageFile(file, maxSize, quality) {
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, w, h);
         try {
-          resolve(canvas.toDataURL('image/jpeg', q));
+          resolve(outMime === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL(outMime, q));
         } catch (err) {
           reject(err);
         }

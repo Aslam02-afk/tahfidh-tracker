@@ -565,6 +565,7 @@ thankMsg: "شكرًا لتقييمك.",
     teacherAbsenceRowSub: 'إنشاء وإرسال إشعارات اعتذار المعلم وحماية سجل الحضور',
     noClasses: 'لا توجد حلقات بعد',
     addClass: 'إضافة حلقة جديدة',
+    imageQualityTip: 'للطباعة أو الإرسال بدون ضغط في واتساب/تيليجرام، حمّل صورة PNG وأرسلها كملف/مستند.',
 },
 
   en: {
@@ -1131,6 +1132,7 @@ thankMsg: "Thank you for your rating.",
     teacherAbsenceRowSub: 'Create and resend absence notices with student attendance protection',
     noClasses: 'No classes added yet',
     addClass: 'Add New Class',
+    imageQualityTip: 'For print or zero compression on WhatsApp/Telegram, download the PNG and send it as a File/Document.',
 }
 
 };
