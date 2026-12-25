@@ -566,6 +566,17 @@ thankMsg: "شكرًا لتقييمك.",
     noClasses: 'لا توجد حلقات بعد',
     addClass: 'إضافة حلقة جديدة',
     imageQualityTip: 'للطباعة أو الإرسال بدون ضغط في واتساب/تيليجرام، حمّل صورة PNG وأرسلها كملف/مستند.',
+    teacherGenderPrefLabel: 'صيغة الخطاب (جنس المعلم)',
+    teacherGenderPrefHint: 'تُضبط تلقائياً صيغ التقارير والإشعارات الرسمية في العربية دون استخدام صيغ مزدوجة.',
+    teacherGenderConfirmPrompt: 'يرجى تأكيد اختيار الصيغة المفضلة (ذكر / أنثى) لتخصيص الإشعارات والتقارير العربية تلقائياً.',
+    genderMaleBtn: 'ذكر (المعلم)',
+    genderFemaleBtn: 'أنثى (المعلمة)',
+    classStudentGenderLabel: 'فئة طلاب الحلقة',
+    classStudentGenderMale: 'الطلاب (ذكور)',
+    classStudentGenderFemale: 'الطالبات (إناث)',
+    classStudentGenderMixed: 'الطلاب والطالبات (مختلط)',
+    substituteGenderLabel: 'جنس البديل',
+    teacherGenderSavedMsg: 'تم تحديث صيغة الخطاب بنجاح',
 },
 
   en: {
@@ -1133,12 +1144,55 @@ thankMsg: "Thank you for your rating.",
     noClasses: 'No classes added yet',
     addClass: 'Add New Class',
     imageQualityTip: 'For print or zero compression on WhatsApp/Telegram, download the PNG and send it as a File/Document.',
+    teacherGenderPrefLabel: 'Teacher Gender (Arabic Wording)',
+    teacherGenderPrefHint: 'Automatically adjusts Arabic notices, reports, and labels without slash forms.',
+    teacherGenderConfirmPrompt: 'Please confirm your preference (Male / Female) to personalize Arabic notices and reports.',
+    genderMaleBtn: 'Male',
+    genderFemaleBtn: 'Female',
+    classStudentGenderLabel: 'Class Student Group',
+    classStudentGenderMale: 'Male Students',
+    classStudentGenderFemale: 'Female Students',
+    classStudentGenderMixed: 'Mixed Group',
+    substituteGenderLabel: 'Substitute Gender',
+    teacherGenderSavedMsg: 'Gender wording preference saved',
 }
 
 };
 
+const ARABIC_FEMALE_UI_OVERRIDES = {
+  teacher: 'المعلمة',
+  teacherLabel: 'المعلمة:',
+  teacherName: 'اسم المعلمة',
+  teacherNameLabel: 'اسم المعلمة',
+  teacherNameOptional: 'اسم المعلمة (اختياري)',
+  teacherNotes: 'ملاحظات المعلمة',
+  teacherAbsenceSectionTitle: 'إشعار اعتذار المعلمة',
+  teacherAbsenceSectionDesc: 'أرسلي إشعار اعتذار رسمي للحلقة مع حماية سجل الحضور حتى لا يُحتسب غياب في الجلسات الملغاة.',
+  teacherAbsenceRowSub: 'إنشاء وإرسال إشعارات اعتذار المعلمة وحماية سجل الحضور',
+  teacherAbsenceComposerTitle: 'إشعار اعتذار المعلمة',
+  teacherAbsenceSubLabel: 'اسم المعلمة البديلة',
+  teacherAbsenceSubPh: 'اكتب اسم المعلمة البديلة',
+  teacherAbsenceModeSubstitute: 'تعيين معلمة بديلة',
+  teacherAbsenceProtectToggle: 'عدم احتساب الطالبات غائبات (معذورات — إشعار اعتذار المعلمة)',
+  teacherAbsenceProtectHint: 'يحمي نسبة الحضور ويُظهر إشعار اعتذار المعلمة بوضوح في التقرير الأسبوعي.',
+  teacherAbsenceSubAttHint: 'سيبقى تسجيل الحضور المعتاد مفعّلاً لتتمكن المعلمة البديلة من تسجيل الحضور بشكل طبيعي.',
+  teacherAbsenceDailyTitle: 'إشعار اعتذار المعلمة',
+  teacherAbsenceCellLabel: 'اعتذار المعلمة',
+  teacherAbsenceResumeDateLabel: 'تاريخ عودة المعلمة / استئناف الحلقة',
+  teacherGenderPrefLabel: 'صيغة الخطاب (جنس المعلمة)'
+};
+
 function getLang() { return localStorage.getItem('appLang') || 'ar'; }
-function t(key) { return (LANG[getLang()] || LANG.ar)[key] || (LANG.ar)[key] || key; }
+function t(key) {
+  const lang = getLang();
+  if (lang === 'ar' && ARABIC_FEMALE_UI_OVERRIDES[key]) {
+    const g = (typeof TahfidhGenderTerms !== 'undefined' && TahfidhGenderTerms && typeof TahfidhGenderTerms.resolveTeacherGender === 'function')
+      ? TahfidhGenderTerms.resolveTeacherGender()
+      : (typeof getTeacherGenderPreference === 'function' ? getTeacherGenderPreference() : '');
+    if (g === 'female') return ARABIC_FEMALE_UI_OVERRIDES[key];
+  }
+  return (LANG[lang] || LANG.ar)[key] || (LANG.ar)[key] || key;
+}
 
 // ── Deterministic Hijri (Islamic) Date Formatter ──────────────────────────
 // Extracts numeric day/month/year via Intl islamic-umalqura (with islamic fallback)

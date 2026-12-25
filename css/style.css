@@ -3823,92 +3823,103 @@ html.dark .hn-preview-stage {
   border-color: rgba(212, 175, 74, 0.22);
 }
 
-/* Crisp Ivory Institutional Notice Card (Always Light Paper) */
+/* Minimalist Corporate Notice Card (Always Pure #FFFFFF Paper, Single Hairline Frame) */
 .hn-paper-card {
-  background: linear-gradient(180deg, #FFFFFF 0%, #FAF8F3 58%, #F5F0E4 100%);
-  color: #132B47;
-  border-radius: 14px;
-  padding: 10px;
-  box-shadow: 0 10px 26px rgba(19, 43, 71, 0.16);
-  max-width: 520px;
-  margin: 0 auto;
-}
-
-.hn-paper-frame-outer {
-  border: 2px solid #D4AF4A;
-  border-radius: 11px;
-  padding: 5px;
-}
-
-.hn-paper-frame-inner {
-  border: 1px solid rgba(212, 175, 74, 0.6);
+  background: #FFFFFF;
+  color: #1F2933;
   border-radius: 8px;
+  padding: 0;
+  border: 1px solid #DCE2E8;
+  max-width: 540px;
+  margin: 0 auto;
   overflow: hidden;
-  background: transparent;
 }
 
-.hn-card-header {
-  background: linear-gradient(135deg, #132B47 0%, #1D3E63 50%, #132B47 100%);
+.hn-paper-frame-outer,
+.hn-paper-outer-frame {
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+
+.hn-paper-frame-inner,
+.hn-paper-inner-frame {
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+  background: #FFFFFF;
+}
+
+.hn-card-header,
+.hn-paper-header {
+  background: #132B47;
   color: #FFFFFF;
   text-align: center;
-  padding: 16px 14px 14px;
-  border-bottom: 3px solid #D4AF4A;
+  padding: 18px 16px 14px;
+  border-bottom: 2px solid #D4AF4A;
 }
 
-.hn-card-logo-wrap {
-  width: 54px;
-  height: 54px;
+.hn-card-logo-wrap,
+.hn-paper-logo-img,
+.hn-paper-monogram {
+  width: 48px;
+  height: 48px;
   margin: 0 auto 8px;
-  border-radius: 13px;
+  border-radius: 8px;
   background: #FFFFFF;
-  border: 1.5px solid #D4AF4A;
+  border: 1px solid #DCE2E8;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding: 4px;
+  padding: 3px;
 }
 
-.hn-card-logo-wrap.hn-card-logo-monogram {
+.hn-card-logo-wrap.hn-card-logo-monogram,
+.hn-paper-monogram {
   background: transparent;
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.28);
   padding: 0;
 }
 
-.hn-card-logo-img {
-  width: 100%;
-  height: 100%;
+.hn-card-logo-img,
+.hn-paper-logo-img {
+  width: 48px;
+  height: 48px;
   object-fit: contain;
 }
 
-.hn-card-madrasa {
-  font-size: 1.05rem;
-  font-weight: 900;
-  color: #F3D98B;
+.hn-card-madrasa,
+.hn-paper-madrasa {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #FFFFFF;
   line-height: 1.4;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   overflow-wrap: anywhere;
 }
 
 .hn-card-gold-rule {
-  width: 110px;
+  width: 64px;
   height: 1.5px;
   margin: 6px auto 8px;
-  background: rgba(212, 175, 74, 0.65);
+  background: #D4AF4A;
 }
 
-.hn-card-heading-ar {
-  font-family: 'Amiri', serif;
-  font-size: 1.24rem;
+.hn-card-heading-ar,
+.hn-paper-title {
+  font-family: 'Amiri', Georgia, serif;
+  font-size: 1.2rem;
   font-weight: 700;
   color: #FFFFFF;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
-.hn-card-heading-en {
-  font-family: "Roboto", "Segoe UI", Tahoma, sans-serif;
+.hn-card-heading-en,
+.hn-paper-subtitle {
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   color: rgba(255, 255, 255, 0.9);
   margin-top: 3px;
@@ -3920,46 +3931,57 @@ html.dark .hn-preview-stage {
 }
 
 .hn-card-body {
-  padding: 14px 14px 10px;
+  padding: 16px 18px 10px;
 }
 
-.hn-greeting {
+.hn-greeting,
+.hn-paper-greeting {
   text-align: center;
-  font-size: 0.88rem;
-  font-weight: 800;
+  font-size: 0.86rem;
+  font-weight: 700;
   color: #132B47;
-  margin-bottom: 10px;
+  margin: 12px 18px 10px;
 }
 
-.hn-meta-table {
+.hn-card-body .hn-greeting {
+  margin: 0 0 12px;
+}
+
+.hn-meta-table,
+.hn-paper-meta-grid {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  border-top: 1px solid #DCE2E8;
+  margin: 0 18px;
 }
 
-.hn-meta-row {
+.hn-card-body .hn-meta-table {
+  margin: 0;
+}
+
+.hn-meta-row,
+.hn-paper-meta-row {
   display: grid;
-  grid-template-columns: minmax(96px, 0.38fr) 1fr;
+  grid-template-columns: minmax(104px, 0.38fr) 1fr;
   gap: 8px;
-  align-items: center;
-  padding: 8px 10px;
-  border-radius: 9px;
+  align-items: baseline;
+  padding: 9px 6px;
   background: #FFFFFF;
-  border: 1px solid rgba(19, 43, 71, 0.11);
-  border-inline-start: 3.5px solid #D4AF4A;
+  border-bottom: 1px solid #DCE2E8;
 }
 
 .hn-meta-row-bi {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: 3px;
 }
 
-.hn-meta-label {
+.hn-meta-label,
+.hn-paper-meta-lbl {
   font-size: 0.76rem;
-  font-weight: 800;
-  color: #54667B;
+  font-weight: 700;
+  color: #5B6675;
 }
 
 .hn-meta-label-pair {
@@ -3968,80 +3990,116 @@ html.dark .hn-preview-stage {
   justify-content: space-between;
   gap: 6px;
   font-size: 0.7rem;
-  font-weight: 800;
-  color: #64748B;
+  font-weight: 700;
+  color: #5B6675;
 }
 
 .hn-meta-label-sep {
-  opacity: 0.4;
+  opacity: 0.45;
 }
 
-.hn-meta-val {
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: #132B47;
-  line-height: 1.45;
+.hn-meta-val,
+.hn-paper-meta-val {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #1F2933;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .hn-meta-val-en {
-  font-family: "Roboto", "Segoe UI", Tahoma, sans-serif;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
   font-size: 0.76rem;
   font-weight: 600;
-  color: #2B486B;
+  color: #1F2933;
   text-align: left;
 }
 
-.hn-card-note {
-  margin-top: 10px;
+.hn-paper-resume-box {
+  margin: 12px 18px 0;
   padding: 10px 12px;
-  border-radius: 10px;
-  background: rgba(212, 175, 74, 0.12);
-  border: 1px solid rgba(212, 175, 74, 0.52);
+  background: #FFFFFF;
+  border: 1px solid #DCE2E8;
+  border-inline-start: 3px solid #132B47;
 }
 
-.hn-card-note-label {
+.hn-paper-resume-label {
   font-size: 0.72rem;
-  font-weight: 900;
-  color: #8C6A1B;
+  font-weight: 700;
+  color: #5B6675;
   margin-bottom: 3px;
 }
 
-.hn-card-note-text {
+.hn-paper-resume-val {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #132B47;
+  line-height: 1.5;
+}
+
+.hn-card-note,
+.hn-paper-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #FFFFFF;
+  border: 1px solid #DCE2E8;
+  border-inline-start: 3px solid #D4AF4A;
+}
+
+.hn-paper-note {
+  margin: 12px 18px 0;
+}
+
+.hn-card-note-label,
+.hn-paper-note-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #132B47;
+  margin-bottom: 3px;
+}
+
+.hn-card-note-text,
+.hn-paper-note-body {
   font-size: 0.84rem;
   line-height: 1.65;
-  color: #132B47;
+  color: #1F2933;
   overflow-wrap: anywhere;
 }
 
-.hn-card-footer {
+.hn-card-footer,
+.hn-paper-footer {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px 14px;
-  border-top: 1px solid rgba(212, 175, 74, 0.55);
-  margin-top: 4px;
+  padding: 12px 18px 10px;
+  border-top: 1px solid #DCE2E8;
+  margin-top: 12px;
 }
 
-.hn-foot-col {
+.hn-foot-col,
+.hn-paper-footer-col {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .hn-foot-sig {
   text-align: end;
 }
 
-.hn-foot-label {
+.hn-foot-label,
+.hn-paper-footer-lbl {
   font-size: 0.68rem;
-  font-weight: 800;
-  color: #64748B;
+  font-weight: 700;
+  color: #5B6675;
 }
 
-.hn-foot-val {
+.hn-foot-val,
+.hn-paper-footer-val {
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: 700;
   color: #132B47;
   margin-top: 2px;
   overflow-wrap: anywhere;
@@ -4049,18 +4107,20 @@ html.dark .hn-preview-stage {
 
 .hn-foot-sub {
   font-size: 0.72rem;
-  color: #54667B;
+  color: #5B6675;
   margin-top: 1px;
   overflow-wrap: anywhere;
 }
 
-.hn-sig-line {
-  width: 92px;
-  max-width: 100%;
-  height: 1px;
-  background: rgba(19, 43, 71, 0.35);
-  margin-top: 14px;
-  margin-inline-start: auto;
+.hn-doc-meta-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 18px 12px;
+  border-top: 1px solid #DCE2E8;
+  font-size: 0.66rem;
+  color: #5B6675;
 }
 
 .hn-text-preview {

@@ -1,5 +1,5 @@
-// Service Worker – Tahfidh Tracker v141
-const CACHE = 'tahfidh-v141';
+// Service Worker – Tahfidh Tracker v143
+const CACHE = 'tahfidh-v143';
 const AUDIO_CACHE_NAME = 'tahfidh-quran-audio-v1';
 
 // ── ESSENTIAL files only — must exist on server ───────────────────────────
@@ -20,6 +20,7 @@ const PRECACHE = [
   'contact.html',
   'privacy.html',
   'css/style.css',
+  'css/doc-print.css',
   'css/quran.css',
   'assets/fonts/Amiri-Regular.woff2',
   'assets/fonts/Amiri-Bold.woff2',
@@ -28,6 +29,7 @@ const PRECACHE = [
   'js/icons.js',
   'js/photo-store.js',
   'js/db.js',
+  'js/gender-terms.js',
   'js/i18n.js',
   'js/ui.js',
   'js/canvas-export.js',

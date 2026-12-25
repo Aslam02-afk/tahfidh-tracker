@@ -48,7 +48,8 @@ test('Official Holiday Notice text builder formats ar, en, and bilingual modes w
   assert.ok(arText.includes('إشعار إجازة رسمي'), 'Arabic heading missing');
   assert.ok(arText.includes('مركز الهدى لتحفيظ القرآن الكريم'), 'Arabic madrasa name missing');
   assert.ok(arText.includes('الفصل / الحلقة: حلقة أبي بكر الصديق'), 'Arabic class name missing');
-  assert.ok(arText.includes('المعلم / المعلمة: الأستاذ عبدالله'), 'Arabic teacher name missing');
+  assert.ok(arText.includes('المعلم: الأستاذ عبدالله'), 'Arabic teacher name missing');
+  assert.equal(arText.includes('المعلم / المعلمة'), false, 'Arabic holiday notice must not contain slash-gender form');
   assert.ok(arText.includes('المناسبة: إجازة عيد الفطر المبارك'), 'Arabic occasion missing');
   assert.ok(arText.includes('بداية الإجازة:') && arText.includes('نهاية الإجازة:'), 'Arabic date range missing');
   assert.ok(arText.includes('تاريخ العودة للدراسة:'), 'Arabic resume date missing');

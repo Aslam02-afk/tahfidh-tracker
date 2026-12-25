@@ -356,10 +356,39 @@ function syncAppLockUI() {
   }
 }
 
-// ── Madrasa / Center Profile Settings ──────────────────────────────────────
+// ── Madrasa / Center Profile & Teacher Gender Settings ─────────────────────
 let _settingsMadrasaLogoData = '';
 
+function syncSettingsTeacherGenderUI() {
+  const maleBtn   = qs('settingsTeacherGenderMale');
+  const femaleBtn = qs('settingsTeacherGenderFemale');
+  const promptEl  = qs('settingsTeacherGenderPrompt');
+  if (!maleBtn || !femaleBtn) return;
+
+  const savedRaw = typeof getTeacherGenderPreference === 'function' ? getTeacherGenderPreference() : '';
+  const active = savedRaw === 'female' ? 'female' : 'male';
+  maleBtn.className   = active === 'male'   ? 'btn btn-primary' : 'btn btn-secondary';
+  femaleBtn.className = active === 'female' ? 'btn btn-primary' : 'btn btn-secondary';
+  maleBtn.setAttribute('aria-pressed', active === 'male' ? 'true' : 'false');
+  femaleBtn.setAttribute('aria-pressed', active === 'female' ? 'true' : 'false');
+  if (promptEl) {
+    promptEl.style.display = (savedRaw === 'male' || savedRaw === 'female') ? 'none' : 'block';
+  }
+}
+
+function selectSettingsTeacherGender(val) {
+  const clean = val === 'female' ? 'female' : 'male';
+  if (typeof setTeacherGenderPreference === 'function') {
+    setTeacherGenderPreference(clean, true);
+  }
+  syncSettingsTeacherGenderUI();
+  if (typeof applyLang === 'function') applyLang();
+  showToast(t('teacherGenderSavedMsg'), 'ok');
+}
+window.selectSettingsTeacherGender = selectSettingsTeacherGender;
+
 async function initMadrasaProfileSettings() {
+  syncSettingsTeacherGenderUI();
   const nameInput = qs('settingsMadrasaName');
   const imgEl = qs('settingsMadrasaLogoPreview');
   const phEl = qs('settingsMadrasaLogoPlaceholder');

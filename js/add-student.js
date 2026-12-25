@@ -106,6 +106,14 @@
 
   qs("lastSurahWrap").innerHTML = surahSelect("lastSurah", "");
 
+  if (!isEdit && halaqah) {
+    const grp = typeof TahfidhGenderTerms !== 'undefined' && TahfidhGenderTerms && typeof TahfidhGenderTerms.resolveClassGroupGender === 'function'
+      ? TahfidhGenderTerms.resolveClassGroupGender(halaqah)
+      : (halaqah.classStudentGender || halaqah.teacherGender || 'male');
+    if (grp === 'female') selectStudentGender('female');
+    else selectStudentGender('male');
+  }
+
   if (isEdit) {
     const s = existingStudent;
     if (s) {

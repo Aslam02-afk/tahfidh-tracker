@@ -439,6 +439,36 @@ function saveMadrasaProfile(profile) {
   return dbSave(data);
 }
 
+// ===== Teacher Gender Preference (Global Default + Live Sync) =====
+const TEACHER_GENDER_STORAGE_KEY = 'tahfidh_teacher_gender_v1';
+
+function getTeacherGenderPreference() {
+  try {
+    const raw = localStorage.getItem(TEACHER_GENDER_STORAGE_KEY);
+    if (raw === 'male' || raw === 'female') return raw;
+    const data = dbLoad();
+    if (data && (data.teacherGender === 'male' || data.teacherGender === 'female')) {
+      return data.teacherGender;
+    }
+  } catch (_) {}
+  return '';
+}
+
+function setTeacherGenderPreference(gender, syncClasses) {
+  const val = gender === 'female' ? 'female' : 'male';
+  try { localStorage.setItem(TEACHER_GENDER_STORAGE_KEY, val); } catch (_) {}
+  const data = dbLoad();
+  data.teacherGender = val;
+  if (syncClasses !== false && Array.isArray(data.halaqah)) {
+    data.halaqah.forEach(h => {
+      if (h && typeof h === 'object') {
+        h.teacherGender = val;
+      }
+    });
+  }
+  return dbSave(data);
+}
+
 // ===== Halaqah (Classes) =====
 function getHalaqahById(classId) {
   return dbLoad().halaqah.find(h => h.id === classId) || null;

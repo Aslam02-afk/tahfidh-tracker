@@ -39,29 +39,47 @@ function murajaahOff(r)      { return r.murajaahEnabled === false; }
 function noTahfidhRating(r)  { return !r.tahfidh || !r.tahfidh.rating; }
 function noMurajaahRating(r) { return !r.murajaah || !r.murajaah.rating; }
 
-function _taCellLabel(isAr, compact) {
+function _resolveReportGenderTerms(student, halaqah) {
+  const GT = typeof window !== 'undefined' ? window.TahfidhGenderTerms : null;
+  const tg = GT ? GT.resolveTeacherGender(null, halaqah) : ((halaqah && halaqah.teacherGender === 'female') ? 'female' : 'male');
+  const gg = GT ? GT.resolveClassGroupGender(halaqah) : ((halaqah && halaqah.classStudentGender) || tg);
+  const sg = GT ? GT.resolveStudentGender(student, halaqah) : ((student && (student.gender === 'أنثى' || student.gender === 'female' || student.gender === 'Female')) ? 'female' : (gg === 'female' ? 'female' : 'male'));
+  return {
+    teacherGender: tg,
+    classStudentGender: gg,
+    studentGender: sg,
+    teacher: GT ? GT.getTeacherTerms(tg) : { role: tg === 'female' ? 'المعلمة' : 'المعلم', notesLabel: tg === 'female' ? 'ملاحظات المعلمة' : 'ملاحظات المعلم', preparedByHeader: tg === 'female' ? 'إعداد / المعلمة' : 'إعداد / المعلم', absence: tg === 'female' ? 'اعتذار المعلمة' : 'اعتذار المعلم', absenceNotice: tg === 'female' ? 'إشعار اعتذار المعلمة' : 'إشعار اعتذار المعلم' },
+    group: GT ? GT.getClassGroupTerms(gg) : { excused: gg === 'female' ? 'معذورات' : 'معذورون', excusedFullClause: gg === 'female' ? 'وتُعدّ الطالبات معذورات دون احتساب غياب.' : 'ويُعدّ الطلاب معذورين دون احتساب غياب.' },
+    student: GT ? GT.getStudentTerms(sg) : { label: sg === 'female' ? 'الطالبة' : 'الطالب', nameLabel: sg === 'female' ? 'اسم الطالبة' : 'اسم الطالب', absent: sg === 'female' ? 'غائبة' : 'غائب', excused: sg === 'female' ? 'معذورة' : 'معذور', notTaken: sg === 'female' ? 'لم تؤدِّ' : 'لم يؤدِ' }
+  };
+}
+
+function _taCellLabel(isAr, compact, halaqah) {
   if (typeof window !== 'undefined' && window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.getWeeklyAbsenceCellLabel === 'function') {
-    return window.TahfidhTeacherAbsence.getWeeklyAbsenceCellLabel(isAr, compact);
+    return window.TahfidhTeacherAbsence.getWeeklyAbsenceCellLabel(isAr, compact, { halaqah });
   }
   if (compact) return isAr ? 'ع.م' : 'T.A.';
-  return isAr ? 'اعتذار المعلم' : 'Teacher Absence';
+  if (!isAr) return 'Teacher Absence';
+  return _resolveReportGenderTerms(null, halaqah).teacher.absence;
 }
 
-function _taLegendText(isAr) {
+function _taLegendText(isAr, halaqah) {
   if (typeof window !== 'undefined' && window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.getWeeklyAbsenceLegend === 'function') {
-    return window.TahfidhTeacherAbsence.getWeeklyAbsenceLegend(isAr);
+    return window.TahfidhTeacherAbsence.getWeeklyAbsenceLegend(isAr, { halaqah });
   }
-  return isAr ? 'ع.م = إشعار اعتذار المعلم (معذور)' : "T.A. = Teacher's Absence Notice (Excused)";
+  if (!isAr) return "T.A. = Teacher's Absence Notice (Excused)";
+  const g = _resolveReportGenderTerms(null, halaqah);
+  return `ع.م = ${g.teacher.absenceNotice} (${g.group.excused})`;
 }
 
-function _taFormalFooterNote(dateStr, isAr) {
+function _taFormalFooterNote(dateStr, isAr, halaqah) {
   if (typeof window !== 'undefined' && window.TahfidhTeacherAbsence && typeof window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function') {
-    return window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(dateStr, isAr);
+    return window.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(dateStr, isAr, { halaqah });
   }
   const formatted = fmtDate(dateStr);
-  return isAr
-    ? `إشعار اعتذار المعلم — ${formatted}: لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.`
-    : `Teacher's Absence Notice — ${formatted}: Session not held. Students are excused and not marked absent.`;
+  if (!isAr) return `Teacher's Absence Notice — ${formatted}: Session not held. Students are excused and not marked absent.`;
+  const g = _resolveReportGenderTerms(null, halaqah);
+  return `${g.teacher.absenceNotice} — ${formatted}: لم تُعقد الحلقة، ${g.group.excusedFullClause}`;
 }
 
 function _formatExamScope(examObj, isAr, fallbackExams, studentObj, classObj) {
@@ -81,21 +99,22 @@ function _formatExamScope(examObj, isAr, fallbackExams, studentObj, classObj) {
 }
 
 // ── WhatsApp text block per day ────────────────────────────────────────────
-function renderRecordBlock(r, course, isAr, studentExams) {
+function renderRecordBlock(r, course, isAr, studentExams, genderCtx) {
   const absent      = isAbsent(r);
   const excused     = isExcused(r);
   const taAbsent    = isTeacherAbsent(r);
   const dayName     = getDayName(r.date);
   const dateLabel   = fmtDate(r.date);
-  const absentLbl   = isAr ? 'غائب'            : 'Absent';
-  const excusedLbl  = isAr ? 'معذور'           : 'Excused';
-  const notTaken    = isAr ? 'لم يؤدِ'         : 'Not taken';
+  const gCtx        = genderCtx || _resolveReportGenderTerms(null, null);
+  const absentLbl   = isAr ? gCtx.student.absent   : 'Absent';
+  const excusedLbl  = isAr ? gCtx.student.excused  : 'Excused';
+  const notTaken    = isAr ? gCtx.student.notTaken : 'Not taken';
   const skipTahfidh = course !== 'hifdh';
 
   let block = dayName + ' – ' + dateLabel + '\n';
 
   if (taAbsent) {
-    block += _taCellLabel(isAr, false) + ' (' + (isAr ? 'معذور' : 'Excused') + ')\n\n';
+    block += _taCellLabel(isAr, false, gCtx.halaqah) + ' (' + (isAr ? gCtx.student.excused : 'Excused') + ')\n\n';
     return block;
   }
 
@@ -116,16 +135,16 @@ function renderRecordBlock(r, course, isAr, studentExams) {
   if (r.sessionType === 'exam' && r.examSummary) {
     const ex = Object.assign({ _examId: r.examId }, r.examSummary);
     const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
-    block += (isAr ? '🏆 اختبار: ' : '🏆 Exam: ') + _formatExamScope(ex, isAr, studentExams) + ' — ' + ex.percentage + '% (' + gTxt + ')\n';
-    if (r.teacherComments) block += '📝 ' + (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
+    block += (isAr ? 'اختبار: ' : 'Exam: ') + _formatExamScope(ex, isAr, studentExams) + ' — ' + ex.percentage + '% (' + gTxt + ')\n';
+    if (r.teacherComments) block += (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
     block += '\n';
     return block;
   }
 
   if ((r.sessionType === 'dars' || r.sessionType === 'lecture') && (r.lecture || r.dars)) {
     const lec = r.lecture || r.dars;
-    block += (isAr ? '📖 درس / محاضرة: ' : '📖 Lecture: ') + (lec.topic || '—') + '\n';
-    if (lec.note || r.teacherComments) block += '📝 ' + (lec.note || r.teacherComments) + '\n';
+    block += (isAr ? 'درس / محاضرة: ' : 'Lecture: ') + (lec.topic || '—') + '\n';
+    if (lec.note || r.teacherComments) block += (isAr ? 'ملاحظة: ' : 'Note: ') + (lec.note || r.teacherComments) + '\n';
     block += '\n';
     return block;
   }
@@ -133,7 +152,7 @@ function renderRecordBlock(r, course, isAr, studentExams) {
   if (r.tilawah && (r.tilawah.surahFrom || r.tilawah.surahTo)) {
     const ti = r.tilawah;
     block += t('courseTilawah') + ': ' + (ti.surahFrom || '—') + (ti.ayahFrom ? ' (' + ti.ayahFrom + '–' + (ti.ayahTo || '') + ')' : '') + ' → ' + (ti.surahTo || ti.surahFrom || '—') + (ti.score != null ? ' [' + ti.score + '/100]' : '') + '\n';
-    if (ti.notes || r.teacherComments) block += '📝 ' + (ti.notes || r.teacherComments) + '\n';
+    if (ti.notes || r.teacherComments) block += (isAr ? 'ملاحظة: ' : 'Note: ') + (ti.notes || r.teacherComments) + '\n';
     block += '\n';
     return block;
   }
@@ -142,11 +161,11 @@ function renderRecordBlock(r, course, isAr, studentExams) {
     const tq = r.talqin || {};
     if (tq.startedFrom || tq.endedAt) {
       block += t('courseTalqin') + ': ' + (tq.startedFrom || '—') + ' → ' + (tq.endedAt || '—') + '\n';
-      if (tq.notes) block += '📝 ' + tq.notes + '\n';
+      if (tq.notes) block += (isAr ? 'ملاحظة: ' : 'Note: ') + tq.notes + '\n';
     } else {
       block += t('courseTalqin') + ': ' + notTaken + '\n';
     }
-    if (r.teacherComments) block += '📝 ' + (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
+    if (r.teacherComments) block += (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
     block += '\n';
     return block;
   }
@@ -159,7 +178,7 @@ function renderRecordBlock(r, course, isAr, studentExams) {
     } else {
       block += t('courseQaida') + ': ' + notTaken + '\n';
     }
-    if (r.teacherComments) block += '📝 ' + (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
+    if (r.teacherComments) block += (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
     block += '\n';
     return block;
   }
@@ -187,7 +206,7 @@ function renderRecordBlock(r, course, isAr, studentExams) {
   }
 
   block += '\n';
-  if (r.teacherComments) block += '📝 ' + (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
+  if (r.teacherComments) block += (isAr ? 'ملاحظة: ' : 'Note: ') + r.teacherComments + '\n';
   block += '\n';
   return block;
 }
@@ -553,12 +572,14 @@ function buildWeeklyReportText(studentId, classId, fromDate, toDate) {
 
   const periodExams = typeof getStudentExams === 'function' ? getStudentExams(studentId, fromDate, toDate) : [];
 
+  const gCtx = Object.assign(_resolveReportGenderTerms(student, halaqah), { halaqah });
+
   let text = '';
   if (isAr) {
     text += 'تقرير الحفظ\n\n';
     text += t('rptGreeting') + '\n\n';
     text += t('rptIntro') + '\n\n';
-    text += 'الطالب: ' + student.name + '\n';
+    text += gCtx.student.label + ': ' + student.name + '\n';
     text += 'الفترة: ' + fromLabel + ' – ' + toLabel + '\n\n';
     if (periodExams.length) {
       text += 'الاختبارات خلال الفترة:\n';
@@ -574,9 +595,9 @@ function buildWeeklyReportText(studentId, classId, fromDate, toDate) {
         if (item.kind === 'holiday') {
           text += formatHolidayRangeText(item.range, true) + '\n\n';
         } else if (item.kind === 'teacher_absent') {
-          text += getDayName(item.date) + ' – ' + fmtDate(item.date) + '\n' + _taCellLabel(true, false) + ' (معذور)\n\n';
+          text += getDayName(item.date) + ' – ' + fmtDate(item.date) + '\n' + _taCellLabel(true, false, halaqah) + ' (' + gCtx.student.excused + ')\n\n';
         } else {
-          text += renderRecordBlock(item.record, course, true, periodExams);
+          text += renderRecordBlock(item.record, course, true, periodExams, gCtx);
         }
       });
       if (course === 'hifdh' && tScores.length) {
@@ -589,9 +610,9 @@ function buildWeeklyReportText(studentId, classId, fromDate, toDate) {
     }
     if (taNotices.length) {
       taNotices.forEach(n => {
-        text += _taFormalFooterNote(n, true) + '\n';
+        text += _taFormalFooterNote(n, true, halaqah) + '\n';
       });
-      text += _taLegendText(true) + '\n\n';
+      text += _taLegendText(true, halaqah) + '\n\n';
     }
     text += t('rptClosing') + '\n\n' + t('rptBarakallah') + '\n\n';
     if (className)   text += '— ' + className + '\n';
@@ -704,9 +725,10 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   const lateCount    = attSummary ? attSummary.lateCount    : records.filter(r => r.attendance === 'late').length;
   const excusedCount = attSummary ? attSummary.excusedCount : records.filter(r => r.attendance === 'excused').length;
   const heldDays     = attSummary ? attSummary.heldSessions : records.filter(r => !isTeacherAbsent(r)).length;
-  const notTaken    = isAr ? 'لم يؤدِ' : 'Not taken';
-  const absentLbl   = isAr ? 'غائب'    : 'Absent';
-  const excusedLbl  = isAr ? 'معذور'   : 'Excused';
+  const gCtx        = _resolveReportGenderTerms(student, halaqah);
+  const notTaken    = isAr ? gCtx.student.notTaken : 'Not taken';
+  const absentLbl   = isAr ? gCtx.student.absent   : 'Absent';
+  const excusedLbl  = isAr ? gCtx.student.excused  : 'Excused';
   const noRecLbl    = isAr ? 'لا يوجد سجل' : 'No record';
   const tlInfo      = _buildReportTimeline(records, halaqah, fromDate, toDate);
   const timeline    = tlInfo.items;
@@ -719,15 +741,15 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     const dateCol = formatHolidayDateCol(range, isAr);
     const sunSvg = typeof ttIcon === 'function' ? ttIcon('sun', { size: 14 }) : '';
     return '<tr>'
-      + '<td style="background:#F8FAFC;color:#0C2D54;font-weight:700;">' + escapeHtml(dayCol) + '</td>'
-      + '<td style="background:#F8FAFC;color:#0C2D54;font-weight:700;">' + escapeHtml(dateCol) + '</td>'
-      + '<td colspan="' + spanCols + '" style="background:rgba(183,144,46,0.12);text-align:center;color:#0C2D54;font-weight:800;">' + sunSvg + ' ' + escapeHtml(holidayLabel) + '</td>'
+      + '<td style="background:#FFFFFF;color:#132B47;font-weight:700;">' + escapeHtml(dayCol) + '</td>'
+      + '<td style="background:#FFFFFF;color:#132B47;font-weight:700;">' + escapeHtml(dateCol) + '</td>'
+      + '<td colspan="' + spanCols + '" style="background:#FFFFFF;border-inline-start:3px solid #D4AF4A;text-align:center;color:#132B47;font-weight:700;">' + sunSvg + ' ' + escapeHtml(holidayLabel) + '</td>'
       + '</tr>';
   }
 
   function renderTeacherAbsenceRow(dateStr, spanCols) {
-    const fullLbl    = _taCellLabel(isAr, false);
-    const compactLbl = _taCellLabel(isAr, true);
+    const fullLbl    = _taCellLabel(isAr, false, halaqah);
+    const compactLbl = _taCellLabel(isAr, true, halaqah);
     const shieldSvg  = typeof ttIcon === 'function' ? ttIcon('shield', { size: 14 }) : '';
     return '<tr class="ta-absence-row">'
       + '<td style="background:#F8F5EC;color:#132B47;font-weight:700;">' + escapeHtml(getDayName(dateStr)) + '</td>'
@@ -771,7 +793,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     return '#FF0000';
   }
 
-  const thStyle = 'background:#0C2D54;color:#fff;padding:10px 8px;font-size:0.82rem;font-weight:700;border-bottom:2px solid #B7902E;';
+  const thStyle = 'background:#132B47;color:#FFFFFF;padding:10px 8px;font-size:0.82rem;font-weight:700;border-bottom:2px solid #D4AF4A;';
 
   // ── Tahfidh rows ──────────────────────────────────────────────────────────
   var hifdhRows = '';
@@ -950,7 +972,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
       + '<th style="' + thStyle + '">' + escapeHtml(t('startedFrom')) + '</th>'
       + '<th style="' + thStyle + '">' + escapeHtml(t('endedAt')) + '</th>'
       + '<th style="' + thStyle + '">' + (isAr ? 'ملاحظات التلقين' : 'Talqin Notes') + '</th>'
-      + '<th style="' + thStyle + '">' + (isAr ? 'ملاحظات المعلم' : 'Teacher Notes') + '</th>'
+      + '<th style="' + thStyle + '">' + (isAr ? gCtx.teacher.notesLabel : 'Teacher Notes') + '</th>'
       + '</tr></thead><tbody>'
       + (tqRows || '<tr><td colspan="6" style="text-align:center;padding:16px;color:#6B7280;">' + (isAr ? 'لا توجد سجلات' : 'No records') + '</td></tr>')
       + '</tbody></table>';
@@ -1005,8 +1027,8 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   const trophySvg = typeof ttIcon === 'function' ? ttIcon('trophy', { size: 15 }) : '';
 
   const logoHtml = logoSrc
-    ? '<img src="' + logoSrc + '" alt="" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:4px solid #B7902E;display:block;margin:0 auto 10px;">'
-    : '<div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#0C2D54 0%,#164875 50%,#0C2D54 100%);border:3px solid #B7902E;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;color:#fff;">' + bookLogoSvg + '</div>';
+    ? '<img src="' + logoSrc + '" alt="" style="width:68px;height:68px;border-radius:8px;object-fit:contain;border:1px solid #DCE2E8;display:block;margin:0 auto 10px;background:#FFFFFF;padding:3px;">'
+    : '<div style="width:64px;height:64px;border-radius:8px;background:#132B47;border:1px solid #DCE2E8;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;color:#FFFFFF;">' + bookLogoSvg + '</div>';
 
   const shareTextOnly = isAr ? 'مشاركة' : 'Share';
   const shareLabel = shareSvg + ' ' + shareTextOnly;
@@ -1131,8 +1153,8 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
       ? getStudentExams(student.id, fromDate, toDate)
       : [];
     if (!pExams.length) return '';
-    return '<div style="margin:12px 0 18px;padding:12px 14px;border-radius:12px;background:rgba(183,144,46,0.12);border:1.5px solid #B7902E;">'
-      + '<div style="font-weight:900;font-size:0.9rem;color:#0C2D54;margin-bottom:6px;display:flex;align-items:center;gap:6px;">' + trophySvg + '<span>' + escapeHtml(isAr ? 'الاختبارات خلال الفترة' : 'Exams Taken During Period') + '</span></div>'
+    return '<div style="margin:12px 0 18px;padding:12px 14px;background:#FFFFFF;border:1px solid #DCE2E8;border-inline-start:3px solid #D4AF4A;">'
+      + '<div style="font-weight:800;font-size:0.9rem;color:#132B47;margin-bottom:6px;display:flex;align-items:center;gap:6px;">' + trophySvg + '<span>' + escapeHtml(isAr ? 'الاختبارات خلال الفترة' : 'Exams Taken During Period') + '</span></div>'
       + pExams.map(ex => {
           const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
           return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:0.84rem;border-top:1px solid rgba(183,144,46,0.22);">'
@@ -1146,20 +1168,20 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
   // Legend HTML (distinguishes Teacher Absence from Class Holiday)
   const legendHtml = periodExamsHtml
     + '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:16px;font-size:0.8rem;">'
-    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEE2E2;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'غائب' : 'Absent') + '</span>'
-    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#F3E8FF;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'معذور' : 'Excused') + '</span>'
-    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEFCE8;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'لم يؤدِ / لا سجل' : 'Not taken / No record') + '</span>'
-    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:rgba(183,144,46,0.14);border:1px solid #B7902E;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'إجازة الحلقة' : 'Class Holiday') + '</span>'
+    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEE2E2;border-radius:3px;display:inline-block;"></span> ' + escapeHtml(absentLbl) + '</span>'
+    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#F3E8FF;border-radius:3px;display:inline-block;"></span> ' + escapeHtml(excusedLbl) + '</span>'
+    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FEFCE8;border-radius:3px;display:inline-block;"></span> ' + (isAr ? (gCtx.student.notTaken + ' / لا سجل') : 'Not taken / No record') + '</span>'
+    + '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#FFFFFF;border:1.5px solid #D4AF4A;border-radius:3px;display:inline-block;"></span> ' + (isAr ? 'إجازة الحلقة' : 'Class Holiday') + '</span>'
     + (taDates.length
-        ? '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#F8F5EC;border:1.5px solid #D4AF4A;border-radius:3px;display:inline-block;"></span> ' + escapeHtml(_taLegendText(isAr)) + '</span>'
+        ? '<span style="display:flex;align-items:center;gap:4px;"><span style="width:14px;height:14px;background:#F8F5EC;border:1.5px solid #D4AF4A;border-radius:3px;display:inline-block;"></span> ' + escapeHtml(_taLegendText(isAr, halaqah)) + '</span>'
         : '')
     + '</div>';
 
   const taFooterNotesHtml = taNotices.length
     ? '<div class="ta-footer-notice">'
-        + '<div class="ta-footer-notice-title">' + (typeof ttIcon === 'function' ? ttIcon('shield', { size: 15 }) : '') + ' <span>' + escapeHtml(isAr ? 'إشعار اعتذار المعلم' : "Teacher's Absence Notice") + '</span></div>'
-        + taNotices.map(n => '<div class="ta-footer-notice-item">' + escapeHtml(_taFormalFooterNote(n, isAr)) + '</div>').join('')
-        + '<div class="ta-footer-legend">' + escapeHtml(_taLegendText(isAr)) + '</div>'
+        + '<div class="ta-footer-notice-title">' + (typeof ttIcon === 'function' ? ttIcon('shield', { size: 15 }) : '') + ' <span>' + escapeHtml(isAr ? gCtx.teacher.absenceNotice : "Teacher's Absence Notice") + '</span></div>'
+        + taNotices.map(n => '<div class="ta-footer-notice-item">' + escapeHtml(_taFormalFooterNote(n, isAr, halaqah)) + '</div>').join('')
+        + '<div class="ta-footer-legend">' + escapeHtml(_taLegendText(isAr, halaqah)) + '</div>'
       + '</div>'
     : '';
 
@@ -1177,30 +1199,33 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '<title>' + escapeHtml(title) + ' – ' + escapeHtml(student.name) + '</title>'
     + '<style>'
     + amiriCss
-    + 'body{margin:0;padding:0;font-family:' + reportFontFamily + ';line-height:1.5;background:#FFFFFF;color:#0C2D54;direction:' + dir + ';}'
-    + '@page{margin:1.5cm;size:A4;}'
-    + '@media print{.no-print{display:none!important;}body{background:#fff;}tr{page-break-inside:avoid;}}'
-    + '.page{max-width:800px;margin:0 auto;padding:20px;background:#FFFFFF;}'
+    + 'body{margin:0;padding:0;font-family:' + reportFontFamily + ';line-height:1.55;background:#FFFFFF;color:#1F2933;direction:' + dir + ';}'
+    + '@page{margin:22mm;size:A4;}'
+    + '@media print{.no-print{display:none!important;}body{background:#FFFFFF;}thead{display:table-header-group;}tr,.summary-box,.ta-footer-notice{break-inside:avoid;page-break-inside:avoid;}h1,h2,h3{break-after:avoid;page-break-after:avoid;}}'
+    + '.page{max-width:860px;margin:0 auto;padding:24px;background:#FFFFFF;border:1px solid #DCE2E8;}'
+    + '@media print{.page{border:none;padding:0;max-width:none;}}'
     + 'table{width:100%;border-collapse:collapse;margin-bottom:20px;}'
-    + 'tr:nth-child(even) td{background:#F8FAFC;}'
-    + 'td{padding:9px 8px;font-size:0.82rem;border-bottom:1px solid #E2E8F0;}'
-    + '.summary-box{background:linear-gradient(135deg,#0C2D54 0%,#164875 50%,#0C2D54 100%);color:#fff;border-radius:14px;padding:20px;margin:20px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center;border:1px solid #B7902E;print-color-adjust:exact;-webkit-print-color-adjust:exact;}'
-    + '.summary-item .val{font-size:1.6rem;font-weight:900;}'
+    + 'thead{display:table-header-group;}'
+    + 'tr{break-inside:avoid;page-break-inside:avoid;}'
+    + 'td{padding:9px 8px;font-size:0.82rem;border-bottom:1px solid #DCE2E8;color:#1F2933;}'
+    + '.summary-box{background:#132B47;color:#FFFFFF;border-radius:6px;padding:18px;margin:20px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center;border-top:3px solid #D4AF4A;print-color-adjust:exact;-webkit-print-color-adjust:exact;}'
+    + '.summary-item .val{font-size:1.5rem;font-weight:900;}'
     + '.summary-item .lbl{font-size:0.75rem;opacity:0.88;margin-top:4px;}'
-    + 'h2{color:#0C2D54;border-bottom:3px solid #B7902E;padding-bottom:6px;font-size:1rem;margin-top:24px;}'
-    + '.action-bar{position:sticky;top:0;background:rgba(255,255,255,0.96);backdrop-filter:blur(4px);padding:10px 20px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(12,45,84,0.1);z-index:100;}'
+    + 'h2{color:#132B47;border-bottom:1.5px solid #D4AF4A;padding-bottom:6px;font-size:1rem;margin-top:24px;break-after:avoid;page-break-after:avoid;}'
+    + '.action-bar{position:sticky;top:0;background:#FFFFFF;padding:10px 20px;display:flex;flex-direction:column;align-items:center;gap:6px;border-bottom:1px solid #DCE2E8;z-index:100;}'
     + '.action-bar-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}'
-    + '.action-bar-tip{font-size:0.74rem;color:#5A6B7F;text-align:center;max-width:640px;line-height:1.45;}'
-    + '.action-bar button{padding:8px 22px;border:none;border-radius:8px;font-size:0.9rem;cursor:pointer;font-family:inherit;font-weight:700;}'
-    + '.btn-print{background:linear-gradient(135deg,#0C2D54 0%,#17466F 100%);color:#fff;}'
-    + '.btn-close{background:#F8FAFC;color:#0C2D54;border:1px solid #E2E8F0;}'
-    + '.ta-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:#F5EFE0;border:1px solid #D4AF4A;color:#132B47;font-size:0.8rem;font-weight:800;}'
+    + '.action-bar-tip{font-size:0.74rem;color:#5B6675;text-align:center;max-width:640px;line-height:1.45;}'
+    + '.action-bar button{padding:8px 22px;border:none;border-radius:6px;font-size:0.88rem;cursor:pointer;font-family:inherit;font-weight:700;}'
+    + '.btn-print{background:#132B47;color:#FFFFFF;}'
+    + '.btn-close{background:#FFFFFF;color:#132B47;border:1px solid #DCE2E8;}'
+    + '.ta-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:4px;background:#FFFFFF;border:1px solid #D4AF4A;color:#132B47;font-size:0.8rem;font-weight:700;}'
     + '.ta-label-compact{display:none;}'
     + '@media (max-width:480px){.ta-label-full{display:none;}.ta-label-compact{display:inline;}}'
-    + '.ta-footer-notice{margin:16px 0;padding:12px 14px;border-radius:12px;background:#FAF8F3;border:1.5px solid #D4AF4A;color:#132B47;font-size:0.84rem;line-height:1.65;}'
-    + '.ta-footer-notice-title{font-weight:900;display:flex;align-items:center;gap:6px;margin-bottom:6px;color:#132B47;}'
+    + '.ta-footer-notice{margin:16px 0;padding:12px 14px;background:#FFFFFF;border:1px solid #DCE2E8;border-inline-start:3px solid #D4AF4A;color:#1F2933;font-size:0.84rem;line-height:1.65;}'
+    + '.ta-footer-notice-title{font-weight:800;display:flex;align-items:center;gap:6px;margin-bottom:6px;color:#132B47;}'
     + '.ta-footer-notice-item{margin-top:4px;}'
-    + '.ta-footer-legend{margin-top:8px;padding-top:6px;border-top:1px solid rgba(212,175,74,0.4);font-size:0.76rem;font-weight:700;color:#5A6B7F;}'
+    + '.ta-footer-legend{margin-top:8px;padding-top:6px;border-top:1px solid #DCE2E8;font-size:0.76rem;font-weight:700;color:#5B6675;}'
+    + '.report-doc-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid #DCE2E8;font-size:0.74rem;color:#5B6675;}'
     + '</style></head><body>'
     + '<div class="action-bar no-print">'
     + '<div class="action-bar-row">'
@@ -1211,17 +1236,19 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '<div id="reportErrBanner" role="alert" style="display:none;width:100%;max-width:640px;padding:8px 12px;border-radius:8px;background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;font-size:0.8rem;font-weight:700;text-align:center;"></div>'
     + '</div>'
     + '<div class="page">'
-    + '<div style="text-align:center;padding:24px 0 16px;">'
+    + '<div style="text-align:center;padding:18px 0 14px;border-bottom:1.5px solid #132B47;margin-bottom:18px;">'
     + logoHtml
-    + '<h1 style="margin:0;font-size:1.5rem;color:#0C2D54;font-weight:900;">' + escapeHtml(title) + '</h1>'
-    + (className   ? '<div style="color:#164875;font-weight:700;font-size:0.95rem;margin-top:4px;">' + escapeHtml(className) + '</div>' : '')
-    + (teacherName ? '<div style="color:#5A6B7F;font-size:0.88rem;margin-top:2px;">' + (isAr ? 'المعلم: ' : 'Teacher: ') + escapeHtml(teacherName) + '</div>' : '')
+    + '<div style="font-size:0.78rem;font-weight:700;color:#5B6675;margin-bottom:4px;">' + escapeHtml(isAr ? 'متتبع التحفيظ — Tahfidh Tracker' : 'Tahfidh Tracker') + '</div>'
+    + '<h1 style="margin:0;font-size:1.45rem;color:#132B47;font-weight:900;">' + escapeHtml(title) + '</h1>'
+    + '<div style="width:64px;height:2px;background:#D4AF4A;margin:8px auto;"></div>'
+    + (className   ? '<div style="color:#132B47;font-weight:700;font-size:0.95rem;margin-top:4px;">' + escapeHtml(className) + '</div>' : '')
+    + (teacherName ? '<div style="color:#5B6675;font-size:0.86rem;margin-top:2px;">' + (isAr ? (gCtx.teacher.preparedByHeader + ': ') : 'Prepared By: ') + escapeHtml(teacherName) + '</div>' : '')
     + '</div>'
-    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;">'
-    + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'اسم الطالب' : 'Student Name') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;color:#0C2D54;">' + escapeHtml(student.name) + '</div></div>'
-    + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'الفترة' : 'Period') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;color:#0C2D54;">' + escapeHtml(periodLabel) + '</div></div>'
-    + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'أيام التسجيل' : 'Days Recorded') + '</div><div style="font-weight:900;font-size:1rem;margin-top:3px;color:#0C2D54;">' + heldDays + '</div></div>'
-    + '<div style="background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 2px 8px rgba(12,45,84,0.06);padding:12px;border-radius:10px;"><div style="color:#5A6B7F;font-size:0.78rem;">' + (isAr ? 'الغياب / التأخر / العذر' : 'Absent / Late / Excused') + '</div><div style="font-weight:700;font-size:0.88rem;margin-top:3px;color:#0C2D54;">' + absentCount + ' / ' + lateCount + ' / ' + excusedCount + '</div></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px;">'
+    + '<div style="background:#FFFFFF;border:1px solid #DCE2E8;padding:11px 12px;border-radius:6px;"><div style="color:#5B6675;font-size:0.76rem;">' + (isAr ? gCtx.student.nameLabel : 'Student Name') + '</div><div style="font-weight:800;font-size:0.98rem;margin-top:3px;color:#132B47;">' + escapeHtml(student.name) + '</div></div>'
+    + '<div style="background:#FFFFFF;border:1px solid #DCE2E8;padding:11px 12px;border-radius:6px;"><div style="color:#5B6675;font-size:0.76rem;">' + (isAr ? 'الفترة' : 'Period') + '</div><div style="font-weight:700;font-size:0.86rem;margin-top:3px;color:#1F2933;">' + escapeHtml(periodLabel) + '</div></div>'
+    + '<div style="background:#FFFFFF;border:1px solid #DCE2E8;padding:11px 12px;border-radius:6px;"><div style="color:#5B6675;font-size:0.76rem;">' + (isAr ? 'أيام التسجيل' : 'Days Recorded') + '</div><div style="font-weight:800;font-size:0.98rem;margin-top:3px;color:#132B47;">' + heldDays + '</div></div>'
+    + '<div style="background:#FFFFFF;border:1px solid #DCE2E8;padding:11px 12px;border-radius:6px;"><div style="color:#5B6675;font-size:0.76rem;">' + (isAr ? 'الغياب / التأخر / العذر' : 'Absent / Late / Excused') + '</div><div style="font-weight:700;font-size:0.86rem;margin-top:3px;color:#1F2933;">' + absentCount + ' / ' + lateCount + ' / ' + excusedCount + '</div></div>'
     + '</div>'
     + legendHtml
     + (!skipTahfidh ? (
@@ -1260,12 +1287,13 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         + '</div>'
       ) : '')
     + taFooterNotesHtml
-    + '<div style="text-align:center;margin:24px 0;padding:16px;background:#FFFFFF;border-radius:12px;border:1px solid #B7902E;box-shadow:0 2px 8px rgba(12,45,84,0.06);">'
-    + '<div style="font-size:1.1rem;font-weight:700;color:#0C2D54;">' + (isAr ? 'جزاكم الله خيرًا' : 'Barak Allahu feek') + '</div>'
-    + '<div style="color:#5A6B7F;font-size:0.85rem;margin-top:4px;">' + (isAr ? 'نسأل الله التوفيق والسداد' : 'May Allah grant you success') + '</div>'
+    + '<div style="text-align:center;margin:20px 0 8px;padding:14px;background:#FFFFFF;border:1px solid #DCE2E8;border-top:2px solid #D4AF4A;">'
+    + '<div style="font-size:1rem;font-weight:700;color:#132B47;">' + (isAr ? 'جزاكم الله خيرًا' : 'Barak Allahu feek') + '</div>'
+    + '<div style="color:#5B6675;font-size:0.84rem;margin-top:3px;">' + (isAr ? 'نسأل الله التوفيق والسداد' : 'May Allah grant you success') + '</div>'
     + '</div>'
-    + '<div style="text-align:center;color:#9CA3AF;font-size:0.78rem;padding:16px 0;border-top:1px solid #E5E7EB;margin-top:8px;">'
-    + (isAr ? 'صُنع بواسطة ' : 'Made by ') + escapeHtml(appName)
+    + '<div class="report-doc-footer">'
+    + '<span style="font-weight:700;color:#132B47;">Tahfidh Tracker | Official Documentation</span>'
+    + '<span>' + escapeHtml(toDate || '') + ' &bull; ' + (isAr ? 'صفحة 1 من 1' : 'Page 1 of 1') + '</span>'
     + '</div>'
     + '</div>'
     + '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous"><\/script>'

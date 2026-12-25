@@ -133,79 +133,156 @@
     return `absence-notice-${slug}-${fromPart}.png`;
   }
 
+  function _resolveTGender(raw, halaqah) {
+    if (root.TahfidhGenderTerms && typeof root.TahfidhGenderTerms.resolveTeacherGender === 'function') {
+      return root.TahfidhGenderTerms.resolveTeacherGender(raw, halaqah);
+    }
+    if (raw === 'female') return 'female';
+    if (raw === 'male') return 'male';
+    if (halaqah && halaqah.teacherGender === 'female') return 'female';
+    return 'male';
+  }
+
+  function _resolveGroupGender(rawGroup, teacherGender, halaqah) {
+    if (root.TahfidhGenderTerms && typeof root.TahfidhGenderTerms.normalizeGroupGender === 'function') {
+      const fallback = (halaqah && halaqah.classStudentGender) || teacherGender || 'male';
+      return root.TahfidhGenderTerms.normalizeGroupGender(rawGroup, fallback);
+    }
+    if (rawGroup === 'female' || rawGroup === 'mixed' || rawGroup === 'male') return rawGroup;
+    if (halaqah && halaqah.classStudentGender) return halaqah.classStudentGender;
+    return teacherGender === 'female' ? 'female' : 'male';
+  }
+
+  function _getGenderLexicon(teacherGender, subGender, groupGender) {
+    const tg = _resolveTGender(teacherGender);
+    const gg = _resolveGroupGender(groupGender, tg);
+    const sg = _resolveTGender(subGender || tg);
+    if (root.TahfidhGenderTerms) {
+      return {
+        teacher: root.TahfidhGenderTerms.getTeacherTerms(tg),
+        sub: root.TahfidhGenderTerms.getSubstituteTerms(tg, sg),
+        group: root.TahfidhGenderTerms.getClassGroupTerms(gg)
+      };
+    }
+    return {
+      teacher: {
+        gender: tg,
+        role: tg === 'female' ? 'المعلمة' : 'المعلم',
+        absence: tg === 'female' ? 'اعتذار المعلمة' : 'اعتذار المعلم',
+        absenceNotice: tg === 'female' ? 'إشعار اعتذار المعلمة' : 'إشعار اعتذار المعلم',
+        returnDateLabel: tg === 'female' ? 'تاريخ عودة المعلمة / استئناف الحلقة' : 'تاريخ عودة المعلم / استئناف الحلقة'
+      },
+      sub: {
+        gender: sg,
+        def: sg === 'female' ? 'المعلمة البديلة' : 'المعلم البديل',
+        assignedAction: sg === 'female' ? 'تعيين معلمة بديلة' : 'تعيين معلم بديل'
+      },
+      group: {
+        gender: gg,
+        students: gg === 'female' ? 'الطالبات' : (gg === 'mixed' ? 'الطلاب والطالبات' : 'الطلاب'),
+        excused: gg === 'female' ? 'معذورات' : 'معذورون',
+        excusedLine: gg === 'female' ? 'الطالبات معذورات — لا يُحتسب غياب في سجل الحضور.' : (gg === 'mixed' ? 'الطلاب والطالبات معذورون — لا يُحتسب غياب في سجل الحضور.' : 'الطلاب معذورون — لا يُحتسب غياب في سجل الحضور.'),
+        excusedShort: gg === 'female' ? 'الطالبات معذورات ولا يُحتسب عليهن غياب.' : (gg === 'mixed' ? 'الطلاب والطالبات معذورون ولا يُحتسب عليهم غياب.' : 'الطلاب معذورون ولا يُحتسب عليهم غياب.'),
+        excusedFullClause: gg === 'female' ? 'وتُعدّ الطالبات معذورات دون احتساب غياب.' : (gg === 'mixed' ? 'ويُعدّ الطلاب والطالبات معذورين دون احتساب غياب.' : 'ويُعدّ الطلاب معذورين دون احتساب غياب.')
+      }
+    };
+  }
+
   // ── Weekly Report Standardized Labels, Legend & Formal Footer Note ────────
-  function getWeeklyAbsenceCellLabel(isAr, compact) {
+  function getWeeklyAbsenceCellLabel(isAr, compact, opts) {
     if (compact) return isAr ? 'ع.م' : 'T.A.';
-    return isAr ? 'اعتذار المعلم' : 'Teacher Absence';
+    if (!isAr) return 'Teacher Absence';
+    const o = opts || {};
+    const lex = _getGenderLexicon(o.teacherGender || (o.halaqah && o.halaqah.teacherGender), null, o.classStudentGender || (o.halaqah && o.halaqah.classStudentGender));
+    return lex.teacher.absence;
   }
 
-  function getWeeklyAbsenceLegend(isAr) {
-    return isAr
-      ? 'ع.م = إشعار اعتذار المعلم (معذور)'
-      : "T.A. = Teacher's Absence Notice (Excused)";
+  function getWeeklyAbsenceLegend(isAr, opts) {
+    if (!isAr) return "T.A. = Teacher's Absence Notice (Excused)";
+    const o = opts || {};
+    const lex = _getGenderLexicon(o.teacherGender || (o.halaqah && o.halaqah.teacherGender), null, o.classStudentGender || (o.halaqah && o.halaqah.classStudentGender));
+    const excWord = lex.group.gender === 'female' ? 'معذورات' : 'معذور';
+    return `ع.م = ${lex.teacher.absenceNotice} (${excWord})`;
   }
 
-  function formatWeeklyAbsenceNote(dateOrNotice, isAr) {
+  function formatWeeklyAbsenceNote(dateOrNotice, isAr, opts) {
     let fromDate = '';
     let toDate = '';
+    let noticeTGender = '';
+    let noticeGroupGender = '';
     if (dateOrNotice && typeof dateOrNotice === 'object') {
       fromDate = cleanStr(dateOrNotice.fromDate || dateOrNotice.date);
       toDate = cleanStr(dateOrNotice.toDate || fromDate);
+      noticeTGender = dateOrNotice.teacherGender || '';
+      noticeGroupGender = dateOrNotice.classStudentGender || '';
     } else {
       fromDate = cleanStr(dateOrNotice);
       toDate = fromDate;
     }
+    const o = opts || {};
+    const lex = _getGenderLexicon(
+      o.teacherGender || noticeTGender || (o.halaqah && o.halaqah.teacherGender),
+      null,
+      o.classStudentGender || noticeGroupGender || (o.halaqah && o.halaqah.classStudentGender)
+    );
     if (toDate && fromDate && toDate > fromDate) {
       const fFmt = formatShortGregorian(fromDate, isAr) || fromDate;
       const tFmt = formatShortGregorian(toDate, isAr) || toDate;
       if (isAr) {
-        return `إشعار اعتذار المعلم — من ${fFmt} إلى ${tFmt}: لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.`;
+        return `${lex.teacher.absenceNotice} — من ${fFmt} إلى ${tFmt}: لم تُعقد الحلقة، ${lex.group.excusedFullClause}`;
       }
       return `Teacher's Absence Notice — From ${fFmt} to ${tFmt}: Sessions not held. Students are excused and not marked absent.`;
     }
     const formatted = formatShortGregorian(fromDate, isAr) || fromDate;
     if (isAr) {
-      return `إشعار اعتذار المعلم — ${formatted}: لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.`;
+      return `${lex.teacher.absenceNotice} — ${formatted}: لم تُعقد الحلقة، ${lex.group.excusedFullClause}`;
     }
     return `Teacher's Absence Notice — ${formatted}: Session not held. Students are excused and not marked absent.`;
   }
 
-  function getDefaultAbsenceNote(lang, mode) {
+  function getDefaultAbsenceNote(lang, mode, genderOpts) {
+    const g = genderOpts || {};
+    const lex = _getGenderLexicon(g.teacherGender, g.substituteGender, g.classStudentGender);
     if (mode === 'self_study') {
       if (lang === 'en') {
         return 'Students are kindly requested to revise their memorized portions at home during this period. No absence will be recorded.';
       }
+      const arSelf = `يُرجى من ${lex.group.students} مراجعة المحفوظ في المنزل خلال هذه الفترة، ${lex.group.excusedFullClause}`;
       if (lang === 'bilingual') {
-        return 'يُرجى من الطلاب مراجعة محفوظهم في المنزل خلال هذه الفترة دون احتساب غياب.\nStudents are kindly requested to revise their memorized portions at home during this period. No absence will be recorded.';
+        return arSelf + '\nStudents are kindly requested to revise their memorized portions at home during this period. No absence will be recorded.';
       }
-      return 'يُرجى من الطلاب مراجعة محفوظهم في المنزل خلال هذه الفترة، ويُعدّ الجميع معذورين دون احتساب غياب.';
+      return arSelf;
     }
     if (mode === 'substitute') {
       if (lang === 'en') {
         return 'The class will be held as scheduled under the supervision of the substitute teacher. Normal attendance will be recorded.';
       }
+      const arSub = `ستُعقد الحلقة في موعدها بإشراف ${lex.sub.def} مع تسجيل الحضور المعتاد.`;
       if (lang === 'bilingual') {
-        return 'ستُعقد الحلقة في موعدها بإشراف المعلم البديل مع تسجيل الحضور المعتاد.\nThe class will be held as scheduled under the supervision of the substitute teacher. Normal attendance will be recorded.';
+        return arSub + '\nThe class will be held as scheduled under the supervision of the substitute teacher. Normal attendance will be recorded.';
       }
-      return 'ستُعقد الحلقة في موعدها بإشراف المعلم البديل مع تسجيل الحضور المعتاد.';
+      return arSub;
     }
     if (lang === 'en') {
       return 'Sessions will not be held during this period due to the teacher\'s absence. Students are excused and will not be marked absent. Please keep up daily revision at home.';
     }
+    const arCancel = `تُعتذر الحلقة خلال هذه الفترة بسبب ${lex.teacher.absence}، ${lex.group.excusedFullClause} ويُرجى الاستمرار في المراجعة المنزلية.`;
     if (lang === 'bilingual') {
-      return 'تُعتذر الحلقة خلال هذه الفترة بسبب اعتذار المعلم، ويُعدّ الطلاب معذورين دون احتساب غياب.\nSessions will not be held during this period due to the teacher\'s absence. Students are excused and will not be marked absent.';
+      return arCancel + '\nSessions will not be held during this period due to the teacher\'s absence. Students are excused and will not be marked absent.';
     }
-    return 'تُعتذر الحلقة خلال هذه الفترة بسبب ظرف طارئ للمعلم، ويُعدّ جميع الطلاب معذورين دون احتساب غياب، ويُرجى الاستمرار في المراجعة المنزلية.';
+    return arCancel;
   }
 
-  function getModeLabel(mode, lang) {
+  function getModeLabel(mode, lang, genderOpts) {
+    const g = genderOpts || {};
+    const lex = _getGenderLexicon(g.teacherGender, g.substituteGender, g.classStudentGender);
     if (mode === 'self_study') {
       return lang === 'en' ? 'Self-Study / Home Revision' : 'مراجعة ذاتية في المنزل';
     }
     if (mode === 'substitute') {
-      return lang === 'en' ? 'Substitute Teacher Assigned' : 'تعيين معلم بديل';
+      return lang === 'en' ? 'Substitute Teacher Assigned' : lex.sub.assignedAction;
     }
-    return lang === 'en' ? 'Session Cancelled (Excused)' : 'إلغاء الجلسة (الطلاب معذورون)';
+    return lang === 'en' ? 'Session Cancelled (Excused)' : `إلغاء الجلسة (${lex.group.students} ${lex.group.excused})`;
   }
 
   function normalizePayload(raw) {
@@ -213,6 +290,9 @@
     const lang = (p.lang === 'en' || p.lang === 'bilingual') ? p.lang : 'ar';
     const mode = (p.mode === 'self_study' || p.mode === 'substitute') ? p.mode : 'cancelled';
     const protectAttendance = mode === 'substitute' ? false : Boolean(p.protectAttendance !== false);
+    const teacherGender = _resolveTGender(p.teacherGender);
+    const substituteGender = _resolveTGender(p.substituteGender || teacherGender);
+    const classStudentGender = _resolveGroupGender(p.classStudentGender, teacherGender);
     const fromDate = cleanStr(p.fromDate || p.date);
     const rawTo = cleanStr(p.toDate || fromDate);
     const toDate = (rawTo && fromDate && rawTo >= fromDate) ? rawTo : fromDate;
@@ -222,6 +302,9 @@
       lang,
       mode,
       protectAttendance,
+      teacherGender,
+      substituteGender,
+      classStudentGender,
       madrasaName: cleanStr(p.madrasaName),
       className: cleanStr(p.className),
       teacherName: cleanStr(p.teacherName),
@@ -265,16 +348,17 @@
     const lines = [];
 
     function pushArSection() {
+      const lex = _getGenderLexicon(p.teacherGender, p.substituteGender, p.classStudentGender);
       if (p.madrasaName) lines.push(p.madrasaName);
-      lines.push('إشعار اعتذار المعلم');
+      lines.push(lex.teacher.absenceNotice);
       lines.push('────────────────────');
       lines.push('السلام عليكم ورحمة الله وبركاته،');
       lines.push('');
       if (p.className) lines.push(`الحلقة: ${p.className}`);
-      if (p.teacherName) lines.push(`المعلم: ${p.teacherName}`);
-      lines.push(`حالة الجلسة: ${getModeLabel(p.mode, 'ar')}`);
+      if (p.teacherName) lines.push(`${lex.teacher.role}: ${p.teacherName}`);
+      lines.push(`حالة الجلسة: ${getModeLabel(p.mode, 'ar', p)}`);
       if (p.mode === 'substitute' && p.substituteName) {
-        lines.push(`المعلم البديل: ${p.substituteName}`);
+        lines.push(`${lex.sub.def}: ${p.substituteName}`);
       }
       if (p.fromDate) {
         lines.push(`${p.isMultiDay ? 'فترة الاعتذار' : 'التاريخ'}: ${formatDatePeriodDisplay(p, 'ar')}`);
@@ -282,10 +366,10 @@
       if (p.resumeDate) {
         const rg = formatGregorian(p.resumeDate, 'ar');
         const rh = p.includeHijri ? formatHijri(p.resumeDate, 'ar') : '';
-        lines.push(`تاريخ عودة المعلم / استئناف الحلقة: ${rg}${rh ? ' (' + rh + ')' : ''}`);
+        lines.push(`${lex.teacher.returnDateLabel}: ${rg}${rh ? ' (' + rh + ')' : ''}`);
       }
       if (p.protectAttendance) {
-        lines.push('حالة الحضور: الطلاب معذورون — لا يُحتسب غياب في سجل الحضور.');
+        lines.push(`حالة الحضور: ${lex.group.excusedLine}`);
       }
       if (p.note) {
         lines.push('');
@@ -345,11 +429,12 @@
 
   function renderOfficialAbsenceCardHtml(rawPayload) {
     const p = normalizePayload(rawPayload);
+    const lex = _getGenderLexicon(p.teacherGender, p.substituteGender, p.classStudentGender);
     const isEn = p.lang === 'en';
     const isBi = p.lang === 'bilingual';
     const dir = isEn ? 'ltr' : 'rtl';
 
-    const titleAr = 'إشعار اعتذار المعلم';
+    const titleAr = lex.teacher.absenceNotice;
     const titleEn = "OFFICIAL TEACHER'S ABSENCE NOTICE";
 
     const logoBlock = p.logoUrl
@@ -370,17 +455,17 @@
     }
     if (p.teacherName) {
       metaRows.push({
-        label: isBi ? 'المعلم / Teacher' : (isEn ? 'Teacher' : 'المعلم'),
+        label: isBi ? `${lex.teacher.role} / Teacher` : (isEn ? 'Teacher' : lex.teacher.role),
         value: p.teacherName
       });
     }
     metaRows.push({
       label: isBi ? 'حالة الجلسة / Session Status' : (isEn ? 'Session Status' : 'حالة الجلسة'),
-      value: isBi ? `${getModeLabel(p.mode, 'ar')} — ${getModeLabel(p.mode, 'en')}` : getModeLabel(p.mode, isEn ? 'en' : 'ar')
+      value: isBi ? `${getModeLabel(p.mode, 'ar', p)} — ${getModeLabel(p.mode, 'en', p)}` : getModeLabel(p.mode, isEn ? 'en' : 'ar', p)
     });
     if (p.mode === 'substitute' && p.substituteName) {
       metaRows.push({
-        label: isBi ? 'المعلم البديل / Substitute' : (isEn ? 'Substitute Teacher' : 'المعلم البديل'),
+        label: isBi ? `${lex.sub.def} / Substitute` : (isEn ? 'Substitute Teacher' : lex.sub.def),
         value: p.substituteName
       });
     }
@@ -409,8 +494,8 @@
            <div class="hn-paper-resume-label">${esc(isBi ? 'حماية سجل الحضور / Attendance Protection' : (isEn ? 'Attendance Protection' : 'حماية سجل الحضور'))}</div>
            <div class="hn-paper-resume-val" style="font-size:0.86rem;">
              ${esc(isBi
-               ? 'الطلاب معذورون — لا يُحتسب غياب • Students are excused — not marked absent'
-               : (isEn ? 'Students are excused and not marked absent.' : 'الطلاب معذورون ولا يُحتسب عليهم غياب.'))}
+               ? `${lex.group.students} ${lex.group.excused} — لا يُحتسب غياب • Students are excused — not marked absent`
+               : (isEn ? 'Students are excused and not marked absent.' : lex.group.excusedShort))}
            </div>
          </div>`
       : '';
@@ -467,6 +552,7 @@
                 <span class="hn-paper-footer-val">${esc(issueText)}</span>
               </div>
             </div>
+            <div class="hn-doc-meta-footer"><span>Tahfidh Tracker | Official Documentation</span><span>${esc(isEn ? 'Page 1 of 1' : 'صفحة 1 من 1')}</span></div>
           </div>
         </div>
       </div>
@@ -528,15 +614,16 @@
     measureCanvas.height = 100;
     const mctx = measureCanvas.getContext('2d');
 
+    const lex = _getGenderLexicon(p.teacherGender, p.substituteGender, p.classStudentGender);
     const rows = [];
     if (p.className) rows.push({ lbl: isBi ? 'الحلقة / Class' : (isEn ? 'Class / Halaqah' : 'الحلقة'), val: p.className });
-    if (p.teacherName) rows.push({ lbl: isBi ? 'المعلم / Teacher' : (isEn ? 'Teacher' : 'المعلم'), val: p.teacherName });
+    if (p.teacherName) rows.push({ lbl: isBi ? `${lex.teacher.role} / Teacher` : (isEn ? 'Teacher' : lex.teacher.role), val: p.teacherName });
     rows.push({
       lbl: isBi ? 'حالة الجلسة / Status' : (isEn ? 'Session Status' : 'حالة الجلسة'),
-      val: isBi ? `${getModeLabel(p.mode, 'ar')} — ${getModeLabel(p.mode, 'en')}` : getModeLabel(p.mode, isEn ? 'en' : 'ar')
+      val: isBi ? `${getModeLabel(p.mode, 'ar', p)} — ${getModeLabel(p.mode, 'en', p)}` : getModeLabel(p.mode, isEn ? 'en' : 'ar', p)
     });
     if (p.mode === 'substitute' && p.substituteName) {
-      rows.push({ lbl: isBi ? 'المعلم البديل / Substitute' : (isEn ? 'Substitute Teacher' : 'المعلم البديل'), val: p.substituteName });
+      rows.push({ lbl: isBi ? `${lex.sub.def} / Substitute` : (isEn ? 'Substitute Teacher' : lex.sub.def), val: p.substituteName });
     }
     if (p.fromDate) {
       rows.push({
@@ -590,24 +677,21 @@
       if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
     }
 
-    // Formal Ivory Paper
-    ctx.fillStyle = '#FAF8F3';
+    // Pure White Corporate Surface (#FFFFFF)
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
 
-    // Double Gold Frame
-    ctx.strokeStyle = '#D4AF4A';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(32, 32, W - 64, H - 64);
-    ctx.strokeStyle = 'rgba(19, 43, 71, 0.22)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(46, 46, W - 92, H - 92);
+    // Single Hairline Corporate Frame (#DCE2E8) — zero double borders
+    ctx.strokeStyle = '#DCE2E8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(42, 42, W - 84, H - 84);
 
-    // Deep Navy Header Banner
-    const hdrX = 64, hdrY = 64, hdrW = W - 128, hdrH = 264;
+    // Solid Deep Navy Header Band (#132B47) + Thin Single Gold Accent Rule (#D4AF4A)
+    const hdrX = 43, hdrY = 43, hdrW = W - 86, hdrH = 264;
     ctx.fillStyle = '#132B47';
     ctx.fillRect(hdrX, hdrY, hdrW, hdrH);
     ctx.fillStyle = '#D4AF4A';
-    ctx.fillRect(hdrX, hdrY + hdrH - 6, hdrW, 6);
+    ctx.fillRect(hdrX, hdrY + hdrH - 3, hdrW, 3);
 
     const logoImg = await loadImgSafe(p.logoUrl);
     let cy = hdrY + 34;
@@ -649,7 +733,7 @@
 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = `700 40px ${bodyFont}`;
-    ctx.fillText(isEn ? "OFFICIAL TEACHER'S ABSENCE NOTICE" : 'إشعار اعتذار المعلم', W / 2, cy + 28);
+    ctx.fillText(isEn ? "OFFICIAL TEACHER'S ABSENCE NOTICE" : lex.teacher.absenceNotice, W / 2, cy + 28);
     if (isBi) {
       ctx.fillStyle = '#D4AF4A';
       ctx.font = `700 22px ${fontEn}`;
@@ -671,23 +755,23 @@
     );
     y += 40;
 
-    // Metadata Card Rows
+    // Metadata Card Rows (Pure #FFFFFF + #DCE2E8 hairline border)
     rows.forEach(r => {
       const rh = Math.max(78, 42 + r._lines.length * 36);
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(boxX, y, boxW, rh);
-      ctx.strokeStyle = 'rgba(19, 43, 71, 0.14)';
+      ctx.strokeStyle = '#DCE2E8';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(boxX, y, boxW, rh);
 
       const isRtlRow = !isEn;
       ctx.direction = isRtlRow ? 'rtl' : 'ltr';
       ctx.textAlign = isRtlRow ? 'right' : 'left';
-      ctx.fillStyle = '#5A6B7F';
+      ctx.fillStyle = '#5B6675';
       ctx.font = `700 21px ${bodyFont}`;
       ctx.fillText(r.lbl, isRtlRow ? (boxX + boxW - 24) : (boxX + 24), y + 30);
 
-      ctx.fillStyle = '#132B47';
+      ctx.fillStyle = '#1F2933';
       ctx.font = `700 25px ${bodyFont}`;
       r._lines.forEach((ln, idx) => {
         ctx.fillText(ln, isRtlRow ? (boxX + boxW - 24) : (boxX + 24), y + 62 + idx * 36);
@@ -697,15 +781,17 @@
 
     if (p.protectAttendance) {
       y += 6;
-      ctx.fillStyle = '#F5EFE0';
+      ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(boxX, y, boxW, 102);
-      ctx.strokeStyle = '#D4AF4A';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#DCE2E8';
+      ctx.lineWidth = 1.5;
       ctx.strokeRect(boxX, y, boxW, 102);
+      ctx.fillStyle = '#132B47';
+      ctx.fillRect(isEn ? boxX : (boxX + boxW - 4), y, 4, 102);
 
       ctx.textAlign = 'center';
       ctx.direction = isEn ? 'ltr' : 'rtl';
-      ctx.fillStyle = '#7C5E14';
+      ctx.fillStyle = '#5B6675';
       ctx.font = `700 21px ${bodyFont}`;
       ctx.fillText(
         isBi ? 'حماية سجل الحضور / Attendance Protection' : (isEn ? 'Attendance Protection' : 'حماية سجل الحضور'),
@@ -716,8 +802,8 @@
       ctx.font = `700 24px ${bodyFont}`;
       ctx.fillText(
         isBi
-          ? 'الطلاب معذورون — لا يُحتسب غياب • Students are excused (not absent)'
-          : (isEn ? 'Students are excused and not marked absent.' : 'الطلاب معذورون ولا يُحتسب عليهم غياب.'),
+          ? `${lex.group.students} ${lex.group.excused} — لا يُحتسب غياب • Students are excused (not absent)`
+          : (isEn ? 'Students are excused and not marked absent.' : lex.group.excusedShort),
         W / 2,
         y + 74
       );
@@ -729,27 +815,29 @@
       const nh = 68 + noteLines.length * 38;
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(boxX, y, boxW, nh);
-      ctx.strokeStyle = 'rgba(212, 175, 74, 0.55)';
+      ctx.strokeStyle = '#DCE2E8';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(boxX, y, boxW, nh);
+      ctx.fillStyle = '#D4AF4A';
+      ctx.fillRect(isEn ? boxX : (boxX + boxW - 4), y, 4, nh);
 
       const isRtlNote = !isEn;
       ctx.direction = isRtlNote ? 'rtl' : 'ltr';
       ctx.textAlign = isRtlNote ? 'right' : 'left';
-      ctx.fillStyle = '#7C5E14';
+      ctx.fillStyle = '#132B47';
       ctx.font = `700 21px ${bodyFont}`;
       ctx.fillText(isBi ? 'ملاحظة / Note' : (isEn ? 'Note' : 'ملاحظة'), isRtlNote ? (boxX + boxW - 24) : (boxX + 24), y + 32);
 
-      ctx.fillStyle = '#1E293B';
+      ctx.fillStyle = '#1F2933';
       ctx.font = `400 25px ${bodyFont}`;
       noteLines.forEach((ln, i) => {
         ctx.fillText(ln, isRtlNote ? (boxX + boxW - 24) : (boxX + 24), y + 68 + i * 38);
       });
     }
 
-    // Footer Signature Strip
-    const footY = H - 144;
-    ctx.strokeStyle = 'rgba(212, 175, 74, 0.6)';
+    // Typed Attribution Strip (Issued By + Issue Date — zero drawn signature graphics)
+    const footY = H - 196;
+    ctx.strokeStyle = '#DCE2E8';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(boxX, footY);
@@ -760,7 +848,7 @@
     const issueTxt = formatShortGregorian(p.issueDate, !isEn);
 
     ctx.direction = isEn ? 'ltr' : 'rtl';
-    ctx.fillStyle = '#5A6B7F';
+    ctx.fillStyle = '#5B6675';
     ctx.font = `700 20px ${bodyFont}`;
     ctx.textAlign = isEn ? 'left' : 'right';
     ctx.fillText(isEn ? 'Issued By' : 'صادر عن', isEn ? boxX : (boxX + boxW), footY + 34);
@@ -769,12 +857,29 @@
     ctx.fillText(signer, isEn ? boxX : (boxX + boxW), footY + 68);
 
     ctx.textAlign = isEn ? 'right' : 'left';
-    ctx.fillStyle = '#5A6B7F';
+    ctx.fillStyle = '#5B6675';
     ctx.font = `700 20px ${bodyFont}`;
     ctx.fillText(isEn ? 'Date Issued' : 'تاريخ الإصدار', isEn ? (boxX + boxW) : boxX, footY + 34);
     ctx.fillStyle = '#132B47';
     ctx.font = `700 24px ${bodyFont}`;
     ctx.fillText(issueTxt, isEn ? (boxX + boxW) : boxX, footY + 68);
+
+    // Official Documentation Footer
+    const metaY = H - 92;
+    ctx.strokeStyle = '#DCE2E8';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(boxX, metaY);
+    ctx.lineTo(boxX + boxW, metaY);
+    ctx.stroke();
+
+    ctx.direction = 'ltr';
+    ctx.fillStyle = '#5B6675';
+    ctx.font = `600 16px ${fontEn}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('Tahfidh Tracker | Official Documentation', boxX, metaY + 26);
+    ctx.textAlign = 'right';
+    ctx.fillText((p.issueDate || '') + '  •  Page 1 of 1', boxX + boxW, metaY + 26);
 
     return canvas;
   }
@@ -911,8 +1016,16 @@
     const existingModal = document.getElementById('sharedTeacherAbsenceModal');
     if (existingModal) existingModal.remove();
 
+    const initTeacherGender = _resolveTGender(notice && notice.teacherGender, halaqah);
+    const initSubGender = _resolveTGender((notice && notice.substituteGender) || initTeacherGender);
+    const initGroupGender = _resolveGroupGender(notice && notice.classStudentGender, initTeacherGender, halaqah);
+    const initLex = _getGenderLexicon(initTeacherGender, initSubGender, initGroupGender);
+
     const state = {
       lang: (notice && notice.lang) || (isArUI ? 'ar' : 'en'),
+      teacherGender: initTeacherGender,
+      substituteGender: initSubGender,
+      classStudentGender: initGroupGender,
       previewMode: 'card',
       userEditedNote: Boolean(notice && notice.note),
       userEditedResume: Boolean(notice && notice.resumeDate),
@@ -948,6 +1061,14 @@
                 </div>
               </div>
 
+              <div class="hn-control-group">
+                <label class="form-label">${esc(tt('teacherGenderPrefLabel', isArUI ? 'صيغة الخطاب' : 'Teacher Gender'))}</label>
+                <div class="hn-seg-control" id="stanTeacherGenderGroup" role="tablist">
+                  <button type="button" class="hn-seg-btn" data-stan-tgender="male" role="tab" style="min-height:44px;">${esc(tt('genderMaleBtn', isArUI ? 'ذكر (المعلم)' : 'Male'))}</button>
+                  <button type="button" class="hn-seg-btn" data-stan-tgender="female" role="tab" style="min-height:44px;">${esc(tt('genderFemaleBtn', isArUI ? 'أنثى (المعلمة)' : 'Female'))}</button>
+                </div>
+              </div>
+
               <!-- Side-by-Side From Date & To Date Range Pickers -->
               <div class="tan-date-range-grid">
                 <div class="form-group" style="margin-bottom:0;">
@@ -980,8 +1101,12 @@
               </div>
 
               <div class="form-group" id="stanSubstituteWrap" style="display:${initMode === 'substitute' ? '' : 'none'};">
-                <label class="form-label" for="stanSubstituteName">${esc(tt('teacherAbsenceSubLabel', isArUI ? 'اسم المعلم البديل' : 'Substitute Teacher Name'))}</label>
-                <input id="stanSubstituteName" type="text" class="form-input" style="min-height:44px;" value="${esc((notice && notice.substituteName) || '')}" placeholder="${esc(tt('teacherAbsenceSubPh', ''))}" />
+                <label class="form-label" id="stanSubstituteNameLbl" for="stanSubstituteName">${esc(isArUI ? initLex.sub.nameLabel : 'Substitute Teacher Name')}</label>
+                <input id="stanSubstituteName" type="text" class="form-input" style="min-height:44px;" value="${esc((notice && notice.substituteName) || '')}" placeholder="${esc(isArUI ? initLex.sub.namePlaceholder : 'Enter substitute teacher name')}" />
+                <div class="hn-seg-control" id="stanSubGenderGroup" role="tablist" style="margin-top:6px;">
+                  <button type="button" class="hn-seg-btn" data-stan-sgender="male" role="tab" style="min-height:40px;">${esc(isArUI ? 'معلم بديل' : 'Male Substitute')}</button>
+                  <button type="button" class="hn-seg-btn" data-stan-sgender="female" role="tab" style="min-height:40px;">${esc(isArUI ? 'معلمة بديلة' : 'Female Substitute')}</button>
+                </div>
               </div>
 
               <div id="stanProtectBox" class="tan-protect-box" style="display:${initMode === 'substitute' ? 'none' : ''};">
@@ -1009,7 +1134,7 @@
 
               <div class="form-group" style="margin-bottom:10px;">
                 <label class="form-label" for="stanNote">${esc(tt('noticeFormalNoteLabel', isArUI ? 'ملاحظة رسمية (اختياري)' : 'Formal Note (optional)'))}</label>
-                <textarea id="stanNote" class="form-input" rows="3">${esc((notice && notice.note) || getDefaultAbsenceNote(state.lang, initMode))}</textarea>
+                <textarea id="stanNote" class="form-input" rows="3">${esc((notice && notice.note) || getDefaultAbsenceNote(state.lang, initMode, state))}</textarea>
               </div>
 
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -1062,6 +1187,9 @@
         id: q('#stanEditingId').value.trim(),
         lang: state.lang,
         mode,
+        teacherGender: state.teacherGender,
+        substituteGender: state.substituteGender,
+        classStudentGender: state.classStudentGender,
         protectAttendance: mode === 'substitute' ? false : Boolean(q('#stanProtectToggle').checked),
         madrasaName: (clsNow && clsNow.madrasaName) || prof.name || '',
         className: (clsNow && clsNow.name) || '',
@@ -1151,9 +1279,22 @@
       modal.querySelectorAll('#stanLangGroup [data-stan-lang]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.stanLang === state.lang);
       });
+      modal.querySelectorAll('#stanTeacherGenderGroup [data-stan-tgender]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.stanTgender === state.teacherGender);
+      });
+      modal.querySelectorAll('#stanSubGenderGroup [data-stan-sgender]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.stanSgender === state.substituteGender);
+      });
       modal.querySelectorAll('#stanPreviewModeGroup [data-stan-preview]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.stanPreview === state.previewMode);
       });
+      if (isArUI) {
+        const curLex = _getGenderLexicon(state.teacherGender, state.substituteGender, state.classStudentGender);
+        const subLbl = q('#stanSubstituteNameLbl');
+        if (subLbl) subLbl.textContent = curLex.sub.nameLabel;
+        const subInp = q('#stanSubstituteName');
+        if (subInp) subInp.placeholder = curLex.sub.namePlaceholder;
+      }
     }
 
     async function persistNotice(showToastFlag) {
@@ -1253,11 +1394,35 @@
       syncUI();
     });
 
+    q('#stanTeacherGenderGroup').addEventListener('click', e => {
+      const btn = e.target.closest('[data-stan-tgender]');
+      if (!btn) return;
+      const g = btn.dataset.stanTgender === 'female' ? 'female' : 'male';
+      state.teacherGender = g;
+      state.substituteGender = g;
+      if (!halaqah.classStudentGender) state.classStudentGender = g;
+      if (typeof root.setTeacherGenderPreference === 'function') root.setTeacherGenderPreference(g, true);
+      if (!state.userEditedNote) {
+        q('#stanNote').value = getDefaultAbsenceNote(state.lang, q('#stanMode').value, state);
+      }
+      syncUI();
+    });
+
+    q('#stanSubGenderGroup').addEventListener('click', e => {
+      const btn = e.target.closest('[data-stan-sgender]');
+      if (!btn) return;
+      state.substituteGender = btn.dataset.stanSgender === 'female' ? 'female' : 'male';
+      if (!state.userEditedNote && q('#stanMode').value === 'substitute') {
+        q('#stanNote').value = getDefaultAbsenceNote(state.lang, 'substitute', state);
+      }
+      syncUI();
+    });
+
     q('#stanMode').addEventListener('change', () => {
       const m = q('#stanMode').value;
       q('#stanProtectToggle').checked = (m === 'cancelled' || m === 'self_study');
       if (!state.userEditedNote) {
-        q('#stanNote').value = getDefaultAbsenceNote(state.lang, m);
+        q('#stanNote').value = getDefaultAbsenceNote(state.lang, m, state);
       }
       syncUI();
     });

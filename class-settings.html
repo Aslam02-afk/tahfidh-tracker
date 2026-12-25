@@ -253,6 +253,21 @@
     </div>
   </section>
 
+  <!-- ══ 0b. Class Student Group Gender (for Arabic Notices & Reports) ════ -->
+  <section class="card" id="csStudentGenderCard">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+      <span data-tt-icon="users" data-tt-size="20"></span>
+      <div style="font-weight:900; font-size:1.02rem;" data-i18n="classStudentGenderLabel">فئة طلاب الحلقة</div>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <select id="csStudentGenderSelect" class="form-input form-select" style="min-height:44px;">
+        <option value="male" data-i18n="classStudentGenderMale">الطلاب (ذكور)</option>
+        <option value="female" data-i18n="classStudentGenderFemale">الطالبات (إناث)</option>
+        <option value="mixed" data-i18n="classStudentGenderMixed">الطلاب والطالبات (مختلط)</option>
+      </select>
+    </div>
+  </section>
+
   <!-- ══ 1. Holiday Manager (Routes to Full-Screen holidays.html) ════════ -->
   <section class="card">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
@@ -469,6 +484,14 @@
             </div>
           </div>
 
+          <div class="hn-control-group">
+            <label class="form-label" data-i18n="teacherGenderPrefLabel">صيغة الخطاب (جنس المعلم)</label>
+            <div class="hn-seg-control" id="hnTeacherGenderGroup" role="tablist" aria-label="Teacher gender">
+              <button type="button" class="hn-seg-btn" data-hn-tgender="male" role="tab" style="min-height:44px;" data-i18n="genderMaleBtn">ذكر (المعلم)</button>
+              <button type="button" class="hn-seg-btn" data-hn-tgender="female" role="tab" style="min-height:44px;" data-i18n="genderFemaleBtn">أنثى (المعلمة)</button>
+            </div>
+          </div>
+
           <div class="form-group">
             <label class="form-label" for="hnOccasion" data-i18n="noticeOccasionLabel">المناسبة / عنوان الإجازة</label>
             <input id="hnOccasion" type="text" class="form-input" data-i18n-ph="holidayLabelPh" placeholder="مثال: إجازة منتصف الفصل" />
@@ -554,6 +577,7 @@
 <script src="js/icons.js"></script>
 <script src="js/photo-store.js"></script>
 <script src="js/db.js"></script>
+<script src="js/gender-terms.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/canvas-export.js"></script>

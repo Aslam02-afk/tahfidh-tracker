@@ -152,21 +152,22 @@
     if (!report) return '';
     const title = getScopeTitle(report, isAr);
     const lines = [];
-    lines.push('📖 ' + (isAr ? 'متتبع التحفيظ — ' : 'Tahfidh Tracker — ') + title);
-    lines.push('━━━━━━━━━━━━━━━━━━');
-    lines.push((isAr ? '👤 الطالب: ' : '👤 Student: ') + report.student.name);
+    const gTerms = resolveExportGenderTerms(report.student, report.halaqah);
+    lines.push((isAr ? 'متتبع التحفيظ — ' : 'Tahfidh Tracker — ') + title);
+    lines.push('------------------------------');
+    lines.push((isAr ? (gTerms.student.label + ': ') : 'Student: ') + report.student.name);
     if (report.halaqah && report.halaqah.name) {
-      lines.push((isAr ? '🏫 الحلقة: ' : '🏫 Class: ') + report.halaqah.name + (report.halaqah.teacher ? ' — ' + report.halaqah.teacher : ''));
+      lines.push((isAr ? 'الحلقة: ' : 'Class: ') + report.halaqah.name + (report.halaqah.teacher ? ' — ' + report.halaqah.teacher : ''));
     }
     const todayHijri = fmtHijriSafe(localDateStr(), isAr);
     if (todayHijri) {
-      lines.push((isAr ? '🌙 التاريخ الهجري: ' : '🌙 Hijri Date: ') + todayHijri);
+      lines.push((isAr ? 'التاريخ الهجري: ' : 'Hijri Date: ') + todayHijri);
     }
     lines.push('');
 
     // Exams section
     if (report.exams.length) {
-      lines.push(isAr ? '🏆 سجل الاختبارات:' : '🏆 Exam Record:');
+      lines.push(isAr ? 'سجل الاختبارات:' : 'Exam Record:');
       report.exams.forEach(ex => {
         const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
         const isTopic = ex.examMode === 'topic' || ex.scopeMode === 'topic' || ex.mode === 'topic';
@@ -179,10 +180,10 @@
                   : ('Hifdh ' + ex.hifdhScore + '/70 · Tajweed ' + ex.tajweedScore + '/20 · Fluency ' + ex.fluencyScore + '/10')));
         lines.push('• [' + fmtDateShort(ex.date, isAr) + '] ' + getExamScopeText(ex, isAr, null, report.student, report.halaqah) + ' — ' + ex.percentage + '% (' + gTxt + ')');
         lines.push('  ' + breakdown);
-        if (ex.note || ex.notes) lines.push('  📝 ' + (ex.note || ex.notes));
+        if (ex.note || ex.notes) lines.push('  ' + (isAr ? 'ملاحظة: ' : 'Note: ') + (ex.note || ex.notes));
       });
       if (report.stats.avgExamPct != null) {
-        lines.push((isAr ? '📊 متوسط الاختبارات: ' : '📊 Exam Average: ') + report.stats.avgExamPct + '%');
+        lines.push((isAr ? 'متوسط الاختبارات: ' : 'Exam Average: ') + report.stats.avgExamPct + '%');
       }
       lines.push('');
     } else if (report.scope === 'exams') {
@@ -193,39 +194,39 @@
     // Attendance & Daily Sessions (for custom & full scopes)
     if (report.scope !== 'exams') {
       lines.push(
-        (isAr ? '📅 الحضور: ' : '📅 Attendance: ') +
+        (isAr ? 'الحضور: ' : 'Attendance: ') +
         (isAr
-          ? ('حاضر ' + report.stats.presentCount + ' | متأخر ' + report.stats.lateCount + ' | غائب ' + report.stats.absentCount + ' | معذور ' + report.stats.excusedCount)
+          ? (gTerms.student.present + ' ' + report.stats.presentCount + ' | ' + gTerms.student.late + ' ' + report.stats.lateCount + ' | ' + gTerms.student.absent + ' ' + report.stats.absentCount + ' | ' + gTerms.student.excused + ' ' + report.stats.excusedCount)
           : ('Present ' + report.stats.presentCount + ' | Late ' + report.stats.lateCount + ' | Absent ' + report.stats.absentCount + ' | Excused ' + report.stats.excusedCount))
       );
       lines.push('');
 
       const recentRecs = report.records.slice(0, 30);
       if (recentRecs.length) {
-        lines.push(isAr ? '📘 السجلات اليومية:' : '📘 Daily Records:');
+        lines.push(isAr ? 'السجلات اليومية:' : 'Daily Records:');
         recentRecs.forEach(r => {
           const d = fmtDateShort(r.date, isAr);
           if (r.attendance === 'teacher_absent' || r.status === 'teacher_absent') {
-            lines.push('• [' + d + '] ' + (isAr ? 'اعتذار المعلم (معذور)' : 'Teacher Absence (Excused)'));
+            lines.push('• [' + d + '] ' + (isAr ? (gTerms.teacher.absence + ' (' + gTerms.student.excused + ')') : 'Teacher Absence (Excused)'));
             return;
           }
           if (r.attendance === 'absent') {
-            lines.push('• [' + d + '] ' + (isAr ? 'غائب' : 'Absent'));
+            lines.push('• [' + d + '] ' + (isAr ? gTerms.student.absent : 'Absent'));
             return;
           }
           if (r.attendance === 'excused') {
-            lines.push('• [' + d + '] ' + (isAr ? 'معذور' : 'Excused'));
+            lines.push('• [' + d + '] ' + (isAr ? gTerms.student.excused : 'Excused'));
             return;
           }
           if (r.sessionType === 'exam' && r.examSummary) {
             const gTxt = isAr ? (r.examSummary.gradeAr || '') : (r.examSummary.gradeEn || '');
             const exDisp = getExamScopeText(Object.assign({ _examId: r.examId }, r.examSummary), isAr, report.exams, report.student, report.halaqah);
-            lines.push('• [' + d + '] 🏆 ' + exDisp + ' — ' + r.examSummary.percentage + '% (' + gTxt + ')');
+            lines.push('• [' + d + '] ' + (isAr ? 'اختبار: ' : 'Exam: ') + exDisp + ' — ' + r.examSummary.percentage + '% (' + gTxt + ')');
             return;
           }
           if ((r.sessionType === 'dars' || r.sessionType === 'lecture') && (r.lecture || r.dars)) {
             const lec = r.lecture || r.dars;
-            lines.push('• [' + d + '] 📖 ' + (isAr ? 'درس: ' : 'Lecture: ') + (lec.topic || '—') + (lec.note ? ' — ' + lec.note : ''));
+            lines.push('• [' + d + '] ' + (isAr ? 'درس: ' : 'Lecture: ') + (lec.topic || '—') + (lec.note ? ' — ' + lec.note : ''));
             return;
           }
           const parts = [];
@@ -244,14 +245,14 @@
           if (r.qaida && (r.qaida.bookName || r.qaida.fromPage)) {
             parts.push((isAr ? 'القاعدة: ' : 'Qaida: ') + (r.qaida.bookName || '') + ' (' + (r.qaida.fromPage || '') + '–' + (r.qaida.toPage || '') + ')');
           }
-          lines.push('• [' + d + '] ' + (parts.length ? parts.join(' | ') : (isAr ? 'حاضر' : 'Present')));
+          lines.push('• [' + d + '] ' + (parts.length ? parts.join(' | ') : (isAr ? gTerms.student.present : 'Present')));
           const noteParts = [
             r.teacherComments,
             r.tahfidh && r.tahfidh.notes,
             r.murajaah && r.murajaah.notes,
             r.tilawah && r.tilawah.notes
           ].map(n => String(n || '').trim()).filter(Boolean).filter((v, i, arr) => arr.indexOf(v) === i);
-          if (noteParts.length) lines.push('  📝 ' + noteParts.join(' · '));
+          if (noteParts.length) lines.push('  ' + (isAr ? 'ملاحظة: ' : 'Note: ') + noteParts.join(' · '));
         });
         lines.push('');
       }
@@ -261,15 +262,15 @@
       if (taNoticeEntries.length) {
         taNoticeEntries.forEach(entry => {
           const noteLine = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
-            ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(entry, isAr)
+            ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(entry, isAr, { halaqah: report.halaqah })
             : (isAr
-                ? ('إشعار اعتذار المعلم — ' + fmtDateShort(entry.fromDate || entry.date, true) + ': لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.')
+                ? (gTerms.teacher.absenceNotice + ' — ' + fmtDateShort(entry.fromDate || entry.date, true) + ': لم تُعقد الحلقة، ' + gTerms.group.excusedFullClause)
                 : ("Teacher's Absence Notice — " + fmtDateShort(entry.fromDate || entry.date, false) + ': Session not held. Students are excused and not marked absent.'));
           lines.push(noteLine);
         });
         const legendLine = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend === 'function')
-          ? globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend(isAr)
-          : (isAr ? 'ع.م = إشعار اعتذار المعلم (معذور)' : "T.A. = Teacher's Absence Notice (Excused)");
+          ? globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend(isAr, { halaqah: report.halaqah })
+          : (isAr ? ('ع.م = ' + gTerms.teacher.absenceNotice + ' (' + gTerms.group.excused + ')') : "T.A. = Teacher's Absence Notice (Excused)");
         lines.push(legendLine);
         lines.push('');
       }
@@ -405,6 +406,7 @@
       blocks.push({ kind: 'empty', text: isAr ? 'لا توجد اختبارات مسجلة بعد' : 'No exams recorded yet' });
     }
 
+    const gTerms = resolveExportGenderTerms(report.student, report.halaqah);
     if (report.scope !== 'exams') {
       blocks.push({ kind: 'section', text: isAr ? 'السجلات اليومية والدروس' : 'Daily Records & Lessons' });
       if (!report.records.length) {
@@ -416,15 +418,15 @@
           let isTaRow = false;
           if (r.attendance === 'teacher_absent' || r.status === 'teacher_absent') {
             isTaRow = true;
-            tag = isAr ? 'اعتذار المعلم' : 'Teacher Absence';
+            tag = isAr ? gTerms.teacher.absence : 'Teacher Absence';
             summary = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
-              ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(r.date, isAr)
-              : (isAr ? 'لم تُعقد الحلقة — الطلاب معذورون دون احتساب غياب.' : 'Session not held — students are excused and not marked absent.');
+              ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(r.date, isAr, { halaqah: report.halaqah })
+              : (isAr ? ('لم تُعقد الحلقة — ' + gTerms.group.excusedFullClause) : 'Session not held — students are excused and not marked absent.');
           } else if (r.attendance === 'absent') {
-            tag = isAr ? 'غائب' : 'Absent';
+            tag = isAr ? gTerms.student.absent : 'Absent';
             summary = r.teacherComments || (isAr ? 'غياب' : 'Absent');
           } else if (r.attendance === 'excused') {
-            tag = isAr ? 'معذور' : 'Excused';
+            tag = isAr ? gTerms.student.excused : 'Excused';
             summary = r.teacherComments || (isAr ? 'غياب بعذر' : 'Excused');
           } else if (r.sessionType === 'exam' && r.examSummary) {
             tag = isAr ? 'اختبار' : 'Exam';
@@ -436,7 +438,7 @@
             tag = isAr ? 'درس' : 'Lecture';
             summary = (lec.topic || '') + (lec.note ? ' — ' + lec.note : '');
           } else {
-            tag = r.attendance === 'late' ? (isAr ? 'متأخر' : 'Late') : (isAr ? 'تحفيظ' : 'Tahfidh');
+            tag = r.attendance === 'late' ? (isAr ? gTerms.student.late : 'Late') : (isAr ? 'تحفيظ' : 'Tahfidh');
             const parts = [];
             if (r.tahfidh && r.tahfidhEnabled !== false && !r.noHifdh && r.tahfidh.surahFrom) {
               parts.push((isAr ? 'حفظ: ' : 'Hifdh: ') + r.tahfidh.surahFrom + (r.tahfidh.ayahFrom ? ' (' + r.tahfidh.ayahFrom + '–' + (r.tahfidh.ayahTo || '') + ')' : '') + (r.tahfidh.score != null ? ' ' + r.tahfidh.score + '/100' : ''));
@@ -453,7 +455,7 @@
             if (r.qaida && (r.qaida.bookName || r.qaida.fromPage)) {
               parts.push((r.qaida.bookName || '') + ' (' + (r.qaida.fromPage || '') + '–' + (r.qaida.toPage || '') + ')');
             }
-            summary = parts.join('  |  ') || (isAr ? 'حاضر' : 'Present');
+            summary = parts.join('  |  ') || (isAr ? gTerms.student.present : 'Present');
             const noteParts = [
               r.teacherComments,
               r.tahfidh && r.tahfidh.notes,
@@ -477,9 +479,9 @@
       if (taCanvasEntries.length) {
         taCanvasEntries.forEach(entry => {
           const noteLine = (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote === 'function')
-            ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(entry, isAr)
+            ? globalScope.TahfidhTeacherAbsence.formatWeeklyAbsenceNote(entry, isAr, { halaqah: report.halaqah })
             : (isAr
-                ? ('إشعار اعتذار المعلم — ' + fmtDateShort(entry.fromDate || entry.date, true) + ': لم تُعقد الحلقة، ويُعدّ الطلاب معذورين دون احتساب غياب.')
+                ? (gTerms.teacher.absenceNotice + ' — ' + fmtDateShort(entry.fromDate || entry.date, true) + ': لم تُعقد الحلقة، ' + gTerms.group.excusedFullClause)
                 : ("Teacher's Absence Notice — " + fmtDateShort(entry.fromDate || entry.date, false) + ': Session not held. Students are excused and not marked absent.'));
           blocks.push({
             kind: 'ta_footer',
@@ -489,8 +491,8 @@
         blocks.push({
           kind: 'ta_legend',
           text: (globalScope.TahfidhTeacherAbsence && typeof globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend === 'function')
-            ? globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend(isAr)
-            : (isAr ? 'ع.م = إشعار اعتذار المعلم (معذور)' : "T.A. = Teacher's Absence Notice (Excused)")
+            ? globalScope.TahfidhTeacherAbsence.getWeeklyAbsenceLegend(isAr, { halaqah: report.halaqah })
+            : (isAr ? ('ع.م = ' + gTerms.teacher.absenceNotice + ' (' + gTerms.group.excused + ')') : "T.A. = Teacher's Absence Notice (Excused)")
         });
       }
     }
@@ -505,7 +507,7 @@
     }
 
     const headerH = 290;
-    const footerH = 70;
+    const footerH = 74;
 
     function newPageCanvas(h) {
       // Use 2x HiDPI for single PNG picture export (up to 2480px wide, clamped safely),
@@ -519,99 +521,101 @@
       return { canvas: created.canvas, ctx: ctx };
     }
 
-    function drawHeader(ctx, pageNum) {
-      // Deep Navy Banner
-      const grad = ctx.createLinearGradient(0, 0, W, 220);
-      grad.addColorStop(0, '#0C2D54');
-      grad.addColorStop(0.5, '#164875');
-      grad.addColorStop(1, '#0C2D54');
-      ctx.fillStyle = grad;
+    function drawHeader(ctx, pageNum, totalPages) {
+      // Solid Deep Navy Header Band (#132B47) + Thin Single Gold Accent Rule (#D4AF4A)
+      ctx.fillStyle = '#132B47';
       ctx.fillRect(0, 0, W, 210);
+      ctx.fillStyle = '#D4AF4A';
+      ctx.fillRect(0, 210, W, 4);
 
-      // Antique Gold accent line
-      ctx.fillStyle = '#B7902E';
-      ctx.fillRect(0, 210, W, 8);
-
-      ctx.fillStyle = '#F3D98B';
-      ctx.font = 'bold 24px ' + fontFamily;
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.font = 'bold 22px ' + fontFamily;
       ctx.textAlign = alignStart;
-      ctx.fillText(isAr ? 'متتبع التحفيظ — برنامج الهدى' : 'Tahfidh Tracker — Al Hudaa Program', xStart, 56);
+      ctx.fillText(isAr ? 'متتبع التحفيظ — برنامج الهدى' : 'Tahfidh Tracker — Alhudaa Program', xStart, 54);
 
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 40px ' + fontFamily;
-      ctx.fillText(report.student.name, xStart, 118);
+      ctx.fillText(report.student.name, xStart, 116);
 
       ctx.fillStyle = 'rgba(255,255,255,0.88)';
-      ctx.font = 'bold 24px ' + fontFamily;
+      ctx.font = 'bold 23px ' + fontFamily;
       const subLine = [
         report.halaqah && report.halaqah.name ? report.halaqah.name : '',
         title
       ].filter(Boolean).join('  •  ');
       ctx.fillText(subLine, xStart, 166);
 
-      if (pageNum > 1) {
+      if (totalPages > 1) {
         ctx.textAlign = alignEnd;
-        ctx.font = 'bold 20px ' + fontFamily;
-        ctx.fillText((isAr ? 'صفحة ' : 'Page ') + pageNum, xEnd, 56);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.font = 'bold 19px ' + fontFamily;
+        ctx.fillText(isAr ? ('صفحة ' + pageNum + ' من ' + totalPages) : ('Page ' + pageNum + ' of ' + totalPages), xEnd, 54);
       }
 
-      // Stats strip
-      const statsY = 236;
+      // Stats strip (Pure #FFFFFF + #DCE2E8 hairline border)
+      const statsY = 234;
       const pills = report.scope === 'exams'
         ? [
             (isAr ? 'الاختبارات: ' : 'Exams: ') + report.stats.totalExams,
             (isAr ? 'المتوسط: ' : 'Average: ') + (report.stats.avgExamPct != null ? report.stats.avgExamPct + '%' : '—')
           ]
         : [
-            (isAr ? 'حاضر: ' : 'Present: ') + report.stats.presentCount,
-            (isAr ? 'متأخر: ' : 'Late: ') + report.stats.lateCount,
-            (isAr ? 'غائب: ' : 'Absent: ') + report.stats.absentCount,
+            (isAr ? (gTerms.student.present + ': ') : 'Present: ') + report.stats.presentCount,
+            (isAr ? (gTerms.student.late + ': ') : 'Late: ') + report.stats.lateCount,
+            (isAr ? (gTerms.student.absent + ': ') : 'Absent: ') + report.stats.absentCount,
             (isAr ? 'اختبارات: ' : 'Exams: ') + report.stats.totalExams
           ];
 
       const pillW = (CONTENT_W - (pills.length - 1) * 14) / pills.length;
       pills.forEach((txt, idx) => {
         const px = PAD + idx * (pillW + 14);
-        ctx.fillStyle = '#F8FAFC';
-        ctx.strokeStyle = '#E2E8F0';
-        ctx.lineWidth = 2;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#DCE2E8';
+        ctx.lineWidth = 1.5;
         ctx.fillRect(px, statsY, pillW, 44);
         ctx.strokeRect(px, statsY, pillW, 44);
-        ctx.fillStyle = '#0C2D54';
+        ctx.fillStyle = '#132B47';
         ctx.font = 'bold 21px ' + fontFamily;
         ctx.textAlign = 'center';
         ctx.fillText(txt, px + pillW / 2, statsY + 30);
       });
     }
 
-    function drawFooter(ctx, h) {
-      ctx.strokeStyle = '#E2E8F0';
+    function drawFooter(ctx, h, pageNum, totalPages) {
+      ctx.strokeStyle = '#DCE2E8';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(PAD, h - 54);
       ctx.lineTo(W - PAD, h - 54);
       ctx.stroke();
 
-      ctx.fillStyle = '#5A6B7F';
-      ctx.font = '400 18px ' + fontFamily;
-      ctx.textAlign = 'center';
-      const footerHijri = fmtHijriSafe(localDateStr(), isAr);
-      ctx.fillText('Tahfidh Tracker • Al Hudaa Program | ' + localDateStr() + (footerHijri ? ' • ' + footerHijri : ''), W / 2, h - 22);
+      const todayStr = localDateStr();
+      const pageTxt = isAr
+        ? ('صفحة ' + (pageNum || 1) + ' من ' + (totalPages || 1))
+        : ('Page ' + (pageNum || 1) + ' of ' + (totalPages || 1));
+
+      ctx.direction = 'ltr';
+      ctx.fillStyle = '#5B6675';
+      ctx.font = '600 17px "Segoe UI", Tahoma, Arial, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Tahfidh Tracker | Official Documentation', PAD, h - 22);
+      ctx.textAlign = 'right';
+      ctx.fillText(todayStr + '  •  ' + pageTxt, W - PAD, h - 22);
     }
 
     function drawBlock(ctx, b, y) {
       if (b.kind === 'section') {
-        ctx.fillStyle = '#0C2D54';
+        ctx.fillStyle = '#132B47';
         ctx.font = 'bold 26px ' + fontFamily;
         ctx.textAlign = alignStart;
         ctx.fillText(b.text, xStart, y + 34);
-        ctx.fillStyle = '#B7902E';
-        ctx.fillRect(PAD, y + 46, CONTENT_W, 3);
+        ctx.fillStyle = '#D4AF4A';
+        ctx.fillRect(PAD, y + 46, CONTENT_W, 2);
         return 58;
       }
 
       if (b.kind === 'empty') {
-        ctx.fillStyle = '#64748B';
+        ctx.fillStyle = '#5B6675';
         ctx.font = '400 22px ' + fontFamily;
         ctx.textAlign = 'center';
         ctx.fillText(b.text, W / 2, y + 38);
@@ -620,13 +624,13 @@
 
       if (b.kind === 'exam') {
         const h = b.note ? 124 : 92;
-        ctx.fillStyle = '#F8FAFC';
-        ctx.strokeStyle = 'rgba(183, 144, 46, 0.55)';
-        ctx.lineWidth = 2;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#DCE2E8';
+        ctx.lineWidth = 1.5;
         ctx.fillRect(PAD, y + 6, CONTENT_W, h);
         ctx.strokeRect(PAD, y + 6, CONTENT_W, h);
 
-        ctx.fillStyle = '#0C2D54';
+        ctx.fillStyle = '#132B47';
         ctx.font = 'bold 24px ' + fontFamily;
         ctx.textAlign = alignStart;
         ctx.fillText(b.scope + '  (' + b.date + ')', isAr ? (W - PAD - 18) : (PAD + 18), y + 40);
@@ -651,11 +655,13 @@
       }
 
       if (b.kind === 'ta_footer') {
-        ctx.fillStyle = '#FAF8F3';
-        ctx.strokeStyle = '#D4AF4A';
-        ctx.lineWidth = 1.8;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#DCE2E8';
+        ctx.lineWidth = 1.5;
         ctx.fillRect(PAD, y + 6, CONTENT_W, 56);
         ctx.strokeRect(PAD, y + 6, CONTENT_W, 56);
+        ctx.fillStyle = '#D4AF4A';
+        ctx.fillRect(isAr ? (PAD + CONTENT_W - 4) : PAD, y + 6, 4, 56);
         ctx.fillStyle = '#132B47';
         ctx.font = 'bold 18px ' + fontFamily;
         ctx.textAlign = alignStart;
@@ -665,26 +671,30 @@
       }
 
       if (b.kind === 'ta_legend') {
-        ctx.fillStyle = '#5A6B7F';
+        ctx.fillStyle = '#5B6675';
         ctx.font = 'bold 17px ' + fontFamily;
         ctx.textAlign = alignStart;
         ctx.fillText(b.text, isAr ? (W - PAD - 8) : (PAD + 8), y + 26);
         return 42;
       }
 
-      // Daily record row (calm ivory/gold for Teacher's Absence, never red)
-      ctx.fillStyle = b.isTaRow ? '#F8F5EC' : '#FFFFFF';
-      ctx.strokeStyle = b.isTaRow ? '#D4AF4A' : '#E2E8F0';
+      // Daily record row (Pure #FFFFFF + #DCE2E8 hairline border)
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#DCE2E8';
       ctx.lineWidth = 1.5;
       ctx.fillRect(PAD, y + 4, CONTENT_W, 64);
       ctx.strokeRect(PAD, y + 4, CONTENT_W, 64);
+      if (b.isTaRow) {
+        ctx.fillStyle = '#D4AF4A';
+        ctx.fillRect(isAr ? (PAD + CONTENT_W - 4) : PAD, y + 4, 4, 64);
+      }
 
       ctx.fillStyle = '#132B47';
       ctx.font = 'bold 19px ' + fontFamily;
       ctx.textAlign = alignStart;
       ctx.fillText(b.date + '  [' + b.tag + ']', isAr ? (W - PAD - 16) : (PAD + 16), y + 30);
 
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = '#1F2933';
       ctx.font = '400 18px ' + fontFamily;
       const line = wrapCanvasText(ctx, b.summary, CONTENT_W - 36)[0];
       ctx.fillText(line, isAr ? (W - PAD - 16) : (PAD + 16), y + 56);
@@ -693,38 +703,41 @@
 
     if (singleTallCanvas) {
       const totalBodyH = blocks.reduce((acc, b) => acc + blockHeight(b), 0);
-      const finalH = Math.max(900, headerH + 24 + totalBodyH + footerH + 20);
+      const finalH = Math.max(920, headerH + 24 + totalBodyH + footerH + 20);
       const page = newPageCanvas(finalH);
-      drawHeader(page.ctx, 1);
+      drawHeader(page.ctx, 1, 1);
       let y = headerH + 16;
       blocks.forEach(b => { y += drawBlock(page.ctx, b, y); });
-      drawFooter(page.ctx, finalH);
+      drawFooter(page.ctx, finalH, 1, 1);
       return [page.canvas];
     }
 
-    // Multi-page A4 layout for Offline PDF
-    const canvases = [];
-    let pageNum = 1;
-    let cur = newPageCanvas(PAGE_H);
-    drawHeader(cur.ctx, pageNum);
-    let y = headerH + 16;
+    // Multi-page A4 layout for Offline PDF — pre-group pages so every page prints accurate "Page X of Y"
     const maxY = PAGE_H - footerH - 16;
-
+    const pageGroups = [[]];
+    let simY = headerH + 16;
     blocks.forEach(b => {
       const h = blockHeight(b);
-      if (y + h > maxY && y > headerH + 24) {
-        drawFooter(cur.ctx, PAGE_H);
-        canvases.push(cur.canvas);
-        pageNum++;
-        cur = newPageCanvas(PAGE_H);
-        drawHeader(cur.ctx, pageNum);
-        y = headerH + 16;
+      if (simY + h > maxY && simY > headerH + 24) {
+        pageGroups.push([]);
+        simY = headerH + 16;
       }
-      y += drawBlock(cur.ctx, b, y);
+      pageGroups[pageGroups.length - 1].push(b);
+      simY += h;
     });
 
-    drawFooter(cur.ctx, PAGE_H);
-    canvases.push(cur.canvas);
+    const totalPages = pageGroups.length;
+    const canvases = [];
+    pageGroups.forEach((grp, idx) => {
+      const pageNum = idx + 1;
+      const cur = newPageCanvas(PAGE_H);
+      drawHeader(cur.ctx, pageNum, totalPages);
+      let y = headerH + 16;
+      grp.forEach(b => { y += drawBlock(cur.ctx, b, y); });
+      drawFooter(cur.ctx, PAGE_H, pageNum, totalPages);
+      canvases.push(cur.canvas);
+    });
+
     return canvases;
   }
 
@@ -1080,28 +1093,41 @@
     return out;
   }
 
+  function resolveExportGenderTerms(student, halaqah) {
+    const GT = globalScope.TahfidhGenderTerms;
+    const tg = GT ? GT.resolveTeacherGender(null, halaqah) : ((halaqah && halaqah.teacherGender === 'female') ? 'female' : 'male');
+    const gg = GT ? GT.resolveClassGroupGender(halaqah) : ((halaqah && halaqah.classStudentGender) || tg);
+    const sg = GT ? GT.resolveStudentGender(student, halaqah) : ((student && (student.gender === 'أنثى' || student.gender === 'female' || student.gender === 'Female')) ? 'female' : (gg === 'female' ? 'female' : 'male'));
+    return {
+      teacher: GT ? GT.getTeacherTerms(tg) : { role: tg === 'female' ? 'المعلمة' : 'المعلم', notesLabel: tg === 'female' ? 'ملاحظات المعلمة' : 'ملاحظات المعلم', absence: tg === 'female' ? 'اعتذار المعلمة' : 'اعتذار المعلم', absenceNotice: tg === 'female' ? 'إشعار اعتذار المعلمة' : 'إشعار اعتذار المعلم' },
+      group: GT ? GT.getClassGroupTerms(gg) : { excused: gg === 'female' ? 'معذورات' : 'معذورون', excusedFullClause: gg === 'female' ? 'وتُعدّ الطالبات معذورات دون احتساب غياب.' : 'ويُعدّ الطلاب معذورين دون احتساب غياب.' },
+      student: GT ? GT.getStudentTerms(sg) : { label: sg === 'female' ? 'الطالبة' : 'الطالب', nameLabel: sg === 'female' ? 'اسم الطالبة' : 'اسم الطالب', present: sg === 'female' ? 'حاضرة' : 'حاضر', late: sg === 'female' ? 'متأخرة' : 'متأخر', absent: sg === 'female' ? 'غائبة' : 'غائب', excused: sg === 'female' ? 'معذورة' : 'معذور', passed: sg === 'female' ? 'ناجحة' : 'ناجح', failed: sg === 'female' ? 'راسبة' : 'راسب', examResultTitle: sg === 'female' ? 'نتيجة اختبار الطالبة' : 'نتيجة اختبار الطالب' }
+    };
+  }
+
   function formatSingleExamMessage(singleReport, isAr) {
     if (!singleReport || !singleReport.exam) return '';
     const ex = singleReport.exam;
+    const gTerms = resolveExportGenderTerms(singleReport.student, singleReport.halaqah);
     const isTopic = ex.examMode === 'topic' || ex.scopeMode === 'topic' || ex.mode === 'topic';
     const scopeTxt = getExamScopeText(ex, isAr, null, singleReport.student, singleReport.halaqah);
     const gTxt = isAr ? (ex.gradeAr || '') : (ex.gradeEn || '');
     const statusTxt = singleReport.passed
-      ? (isAr ? 'ناجح' : 'Pass')
-      : (isAr ? 'راسب' : 'Fail');
+      ? (isAr ? gTerms.student.passed : 'Pass')
+      : (isAr ? gTerms.student.failed : 'Fail');
     const hijri = fmtHijriSafe(ex.date, isAr);
     const dateLine = fmtDateShort(ex.date, isAr) + (hijri ? ' (' + hijri + ')' : '');
 
     const lines = [];
     if (singleReport.madrasaName) lines.push(singleReport.madrasaName);
-    lines.push(isAr ? 'نتيجة اختبار الطالب' : 'STUDENT EXAM RESULT');
+    lines.push(isAr ? gTerms.student.examResultTitle : 'STUDENT EXAM RESULT');
     lines.push(isAr ? '────────────────────' : '------------------------------');
-    lines.push((isAr ? 'الطالب: ' : 'Student: ') + singleReport.student.name);
+    lines.push((isAr ? (gTerms.student.label + ': ') : 'Student: ') + singleReport.student.name);
     if (singleReport.className) {
       lines.push((isAr ? 'الحلقة: ' : 'Class / Halaqah: ') + singleReport.className);
     }
     if (singleReport.teacherName) {
-      lines.push((isAr ? 'المعلم: ' : 'Teacher: ') + singleReport.teacherName);
+      lines.push((isAr ? (gTerms.teacher.role + ': ') : 'Teacher: ') + singleReport.teacherName);
     }
     lines.push((isAr ? 'نوع الاختبار: ' : 'Exam Type: ') + (isTopic ? (isAr ? 'اختبار موضوعي' : 'Topic Exam') : (isAr ? 'اختبار قرآن' : 'Quran Exam')));
     lines.push((isAr ? 'المقرر / النطاق: ' : 'Exam Scope: ') + scopeTxt);
@@ -1113,7 +1139,7 @@
 
     const noteTxt = String(ex.note || ex.notes || '').trim();
     if (noteTxt) {
-      lines.push((isAr ? 'ملاحظات المعلم: ' : 'Remarks: ') + noteTxt);
+      lines.push((isAr ? (gTerms.teacher.notesLabel + ': ') : 'Remarks: ') + noteTxt);
     }
     lines.push('');
     lines.push('— Tahfidh Tracker | برنامج الهدى');
@@ -1122,6 +1148,7 @@
 
   function renderSingleExamCanvas(singleReport, isAr) {
     const ex = singleReport.exam;
+    const gTerms = resolveExportGenderTerms(singleReport.student, singleReport.halaqah);
     const W = 1080;
     const dir = isAr ? 'rtl' : 'ltr';
     const alignStart = isAr ? 'right' : 'left';
@@ -1135,7 +1162,7 @@
     const hijri = fmtHijriSafe(ex.date, isAr);
     const metaRows = [
       { l: isAr ? 'الحلقة' : 'Class / Halaqah', v: singleReport.className || '—' },
-      { l: isAr ? 'المعلم' : 'Teacher', v: singleReport.teacherName || '—' },
+      { l: isAr ? gTerms.teacher.role : 'Teacher', v: singleReport.teacherName || '—' },
       { l: isAr ? 'نوع الاختبار' : 'Exam Type', v: isTopic ? (isAr ? 'اختبار موضوعي' : 'Topic Exam') : (isAr ? 'اختبار قرآن' : 'Quran Exam') },
       { l: isAr ? 'المقرر / النطاق' : 'Scope', v: scopeTxt },
       { l: isAr ? 'تاريخ الاختبار' : 'Exam Date', v: fmtDateShort(ex.date, isAr) + (hijri ? ' (' + hijri + ')' : '') }
@@ -1147,7 +1174,7 @@
     });
     const noteTxt = String(ex.note || ex.notes || '').trim();
     if (noteTxt) {
-      metaRows.push({ l: isAr ? 'ملاحظات المعلم' : 'Remarks', v: noteTxt });
+      metaRows.push({ l: isAr ? gTerms.teacher.notesLabel : 'Remarks', v: noteTxt });
     }
 
     const measureCanvas = document.createElement('canvas');
@@ -1170,77 +1197,76 @@
     const ctx = created.ctx;
     ctx.direction = dir;
 
-    // Formal light ivory paper
-    ctx.fillStyle = '#FAF8F3';
+    // Pure White Corporate Document Surface (#FFFFFF)
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
 
-    // Pixel-snapped double gold border
-    ctx.strokeStyle = '#D4AF4A';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(30, 30, W - 60, H - 60);
-    ctx.strokeStyle = 'rgba(19, 43, 71, 0.2)';
+    // Single Hairline Corporate Frame (#DCE2E8) — zero double borders
+    ctx.strokeStyle = '#DCE2E8';
     ctx.lineWidth = 2;
-    ctx.strokeRect(44, 44, W - 88, H - 88);
+    ctx.strokeRect(42, 42, W - 84, H - 84);
 
-    // Deep Navy header
+    // Solid Deep Navy Header Band (#132B47) + Thin Single Gold Accent Rule (#D4AF4A)
     ctx.fillStyle = '#132B47';
-    ctx.fillRect(62, 62, W - 124, 210);
+    ctx.fillRect(43, 43, W - 86, 212);
     ctx.fillStyle = '#D4AF4A';
-    ctx.fillRect(62, 266, W - 124, 6);
+    ctx.fillRect(43, 252, W - 86, 3);
 
     ctx.textAlign = 'center';
     if (singleReport.madrasaName) {
-      ctx.fillStyle = '#E8D59E';
-      ctx.font = 'bold 26px ' + fontFamily;
-      ctx.fillText(singleReport.madrasaName, W / 2, 118);
+      ctx.fillStyle = 'rgba(255,255,255,0.86)';
+      ctx.font = 'bold 25px ' + fontFamily;
+      ctx.fillText(singleReport.madrasaName, W / 2, 102);
     }
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 42px ' + fontFamily;
-    ctx.fillText(isAr ? 'نتيجة الاختبار' : 'OFFICIAL EXAM RESULT', W / 2, singleReport.madrasaName ? 178 : 158);
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.fillText(isAr ? 'نتيجة الاختبار' : 'OFFICIAL EXAM RESULT', W / 2, singleReport.madrasaName ? 162 : 144);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.font = 'bold 24px ' + fontFamily;
-    ctx.fillText(singleReport.student.name, W / 2, 232);
+    ctx.fillText(singleReport.student.name, W / 2, 218);
 
-    // Big Score Card
+    // Score Summary Box (Pure #FFFFFF + #DCE2E8 hairline border + thin gold top rule)
     const grade = globalScope.TahfidhExam && typeof globalScope.TahfidhExam.getExamGrade === 'function'
       ? globalScope.TahfidhExam.getExamGrade(ex.percentage)
       : { color: singleReport.passed ? '#196941' : '#B91C1C', bg: singleReport.passed ? '#D1FAE5' : '#FEE2E2', ar: ex.gradeAr || '', en: ex.gradeEn || '' };
     const gTxt = globalScope.TahfidhExam && typeof globalScope.TahfidhExam.formatGradeBadgeText === 'function'
       ? globalScope.TahfidhExam.formatGradeBadgeText(grade, isAr)
       : (isAr ? (ex.gradeAr || '') : (ex.gradeEn || ''));
-    const statusTxt = singleReport.passed ? (isAr ? 'ناجح' : 'Pass') : (isAr ? 'راسب' : 'Fail');
+    const statusTxt = singleReport.passed ? (isAr ? gTerms.student.passed : 'Pass') : (isAr ? gTerms.student.failed : 'Fail');
 
-    let y = 310;
+    let y = 290;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(boxX, y, boxW, 150);
-    ctx.strokeStyle = '#D4AF4A';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(boxX, y, boxW, 150);
+    ctx.fillRect(boxX, y, boxW, 146);
+    ctx.strokeStyle = '#DCE2E8';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(boxX, y, boxW, 146);
+    ctx.fillStyle = '#D4AF4A';
+    ctx.fillRect(boxX, y, boxW, 3);
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#132B47';
-    ctx.font = 'bold 64px ' + fontFamily;
-    ctx.fillText(ex.percentage + '%', W / 2, y + 76);
+    ctx.font = 'bold 62px ' + fontFamily;
+    ctx.fillText(ex.percentage + '%', W / 2, y + 74);
     ctx.fillStyle = grade.color || '#196941';
     ctx.font = 'bold 28px ' + fontFamily;
-    ctx.fillText((gTxt ? gTxt + '  •  ' : '') + statusTxt, W / 2, y + 124);
-    y += 178;
+    ctx.fillText((gTxt ? gTxt + '  •  ' : '') + statusTxt, W / 2, y + 122);
+    y += 174;
 
     measuredRows.forEach(row => {
       const ry = Math.round(y);
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(boxX, ry, boxW, row.rh);
-      ctx.strokeStyle = 'rgba(19, 43, 71, 0.14)';
+      ctx.strokeStyle = '#DCE2E8';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(boxX, ry, boxW, row.rh);
 
       const xPos = isAr ? (boxX + boxW - 24) : (boxX + 24);
       ctx.textAlign = alignStart;
-      ctx.fillStyle = '#5A6B7F';
+      ctx.fillStyle = '#5B6675';
       ctx.font = 'bold 20px ' + fontFamily;
       ctx.fillText(row.l, xPos, ry + 28);
 
-      ctx.fillStyle = '#132B47';
+      ctx.fillStyle = '#1F2933';
       ctx.font = 'bold 24px ' + fontFamily;
       row.lines.forEach((ln, idx) => {
         ctx.fillText(ln, xPos, ry + 60 + idx * 34);
@@ -1248,19 +1274,22 @@
       y += row.rh + 12;
     });
 
-    // Footer
-    const footY = Math.round(H - 104);
-    ctx.strokeStyle = 'rgba(212, 175, 74, 0.6)';
+    // Official Documentation Footer
+    const footY = Math.round(H - 96);
+    ctx.strokeStyle = '#DCE2E8';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(boxX, footY);
     ctx.lineTo(boxX + boxW, footY);
     ctx.stroke();
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#5A6B7F';
-    ctx.font = '400 20px ' + fontFamily;
-    ctx.fillText('Tahfidh Tracker • Al Hudaa Program', W / 2, H - 64);
+    ctx.direction = 'ltr';
+    ctx.fillStyle = '#5B6675';
+    ctx.font = '600 17px "Segoe UI", Tahoma, Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Tahfidh Tracker | Official Documentation', boxX, H - 62);
+    ctx.textAlign = 'right';
+    ctx.fillText((ex.date || localDateStr()) + '  •  Page 1 of 1', boxX + boxW, H - 62);
 
     return canvas;
   }

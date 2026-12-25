@@ -341,8 +341,15 @@
   function readComposerPayload() {
     const halaqah = getActiveHalaqah();
     const todayStr = halaqah ? getNowInTimezone(halaqah.timezone).dateStr : localDateStr();
+    const tGender = _noticeState.teacherGender
+      || (window.TahfidhGenderTerms ? window.TahfidhGenderTerms.resolveTeacherGender(null, halaqah) : (halaqah && halaqah.teacherGender) || 'male');
+    const grpGender = window.TahfidhGenderTerms
+      ? window.TahfidhGenderTerms.resolveClassGroupGender(halaqah)
+      : (halaqah && halaqah.classStudentGender) || tGender;
     return {
       lang: _noticeState.lang,
+      teacherGender: tGender,
+      classStudentGender: grpGender,
       madrasaName: (qs('hnMadrasaName')?.value || '').trim(),
       className: (qs('hnClassName')?.value || '').trim(),
       teacherName: (qs('hnTeacherName')?.value || '').trim(),
@@ -379,6 +386,11 @@
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
     });
+    document.querySelectorAll('#hnTeacherGenderGroup [data-hn-tgender]').forEach(btn => {
+      const active = btn.dataset.hnTgender === payload.teacherGender;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
     document.querySelectorAll('#hnPreviewModeGroup [data-hn-preview]').forEach(btn => {
       const active = btn.dataset.hnPreview === _noticeState.previewMode;
       btn.classList.toggle('active', active);
@@ -394,6 +406,9 @@
 
     const prof = typeof getMadrasaProfile === 'function' ? getMadrasaProfile() : { name: '', logo: '' };
     _noticeState.lang = isAr ? 'ar' : 'en';
+    _noticeState.teacherGender = window.TahfidhGenderTerms
+      ? window.TahfidhGenderTerms.resolveTeacherGender(null, halaqah)
+      : (halaqah.teacherGender || 'male');
     _noticeState.previewMode = 'card';
     _noticeState.userEditedNote = Boolean(holiday.note);
     _noticeState.logoUrl = await resolveNoticeLogoUrl(halaqah);
@@ -440,6 +455,17 @@
         if (!_noticeState.userEditedNote && qs('hnNote')) {
           qs('hnNote').value = window.TahfidhHolidayNotice.getDefaultHolidayNote(_noticeState.lang);
         }
+        renderNoticePreview();
+      });
+    }
+    if (qs('hnTeacherGenderGroup')) {
+      qs('hnTeacherGenderGroup').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-hn-tgender]');
+        if (!btn) return;
+        const g = btn.dataset.hnTgender === 'female' ? 'female' : 'male';
+        _noticeState.teacherGender = g;
+        if (typeof setTeacherGenderPreference === 'function') setTeacherGenderPreference(g, true);
+        if (typeof applyLang === 'function') applyLang();
         renderNoticePreview();
       });
     }

@@ -131,15 +131,43 @@
     return 'ar';
   }
 
+  function _resolveTGender(raw) {
+    if (globalScope.TahfidhGenderTerms && typeof globalScope.TahfidhGenderTerms.resolveTeacherGender === 'function') {
+      return globalScope.TahfidhGenderTerms.resolveTeacherGender(raw);
+    }
+    return raw === 'female' ? 'female' : 'male';
+  }
+
+  function _resolveGroupGender(rawGroup, teacherGender) {
+    if (globalScope.TahfidhGenderTerms && typeof globalScope.TahfidhGenderTerms.normalizeGroupGender === 'function') {
+      return globalScope.TahfidhGenderTerms.normalizeGroupGender(rawGroup, teacherGender || 'male');
+    }
+    if (rawGroup === 'female' || rawGroup === 'mixed') return rawGroup;
+    return teacherGender === 'female' ? 'female' : 'male';
+  }
+
+  function _teacherTerms(gender) {
+    if (globalScope.TahfidhGenderTerms && typeof globalScope.TahfidhGenderTerms.getTeacherTerms === 'function') {
+      return globalScope.TahfidhGenderTerms.getTeacherTerms(gender);
+    }
+    return gender === 'female'
+      ? { role: 'المعلمة', issuedByRole: 'صادر عن المعلمة' }
+      : { role: 'المعلم', issuedByRole: 'صادر عن المعلم' };
+  }
+
   function normalizeNoticePayload(raw) {
     const p = raw || {};
     const lang = normalizeNoticeLang(p.lang || (typeof getLang === 'function' ? getLang() : 'ar'));
+    const teacherGender = _resolveTGender(p.teacherGender);
+    const classStudentGender = _resolveGroupGender(p.classStudentGender, teacherGender);
     const startDate = String(p.startDate || '').trim();
     const endDate = String(p.endDate || startDate).trim();
     const resumeDate = String(p.resumeDate || '').trim() || (endDate ? addDays(endDate, 1) : '');
     const issueDate = String(p.issueDate || '').trim() || todayYmd();
     return {
       lang,
+      teacherGender,
+      classStudentGender,
       madrasaName: String(p.madrasaName || '').trim(),
       className: String(p.className || '').trim(),
       teacherName: String(p.teacherName || '').trim(),
@@ -190,7 +218,8 @@
       lines.push((isAr ? 'الفصل / الحلقة: ' : 'Class / Halaqah: ') + n.className);
     }
     if (n.teacherName) {
-      lines.push((isAr ? 'المعلم / المعلمة: ' : 'Teacher: ') + n.teacherName);
+      const tTerms = _teacherTerms(n.teacherGender);
+      lines.push((isAr ? (tTerms.role + ': ') : 'Teacher: ') + n.teacherName);
     }
     const occasionText = n.occasion || (isAr ? 'إجازة رسمية للحلقة' : 'Scheduled Class Holiday');
     lines.push((isAr ? 'المناسبة: ' : 'Occasion: ') + occasionText);
@@ -263,8 +292,9 @@
       }
     }
 
+    const tTerms = _teacherTerms(n.teacherGender);
     pushRow('الفصل / الحلقة', 'Class / Halaqah', n.className, n.className);
-    pushRow('المعلم / المعلمة', 'Teacher', n.teacherName, n.teacherName);
+    pushRow(tTerms.role, 'Teacher', n.teacherName, n.teacherName);
     pushRow(
       'المناسبة',
       'Occasion',
@@ -381,10 +411,9 @@
       : `<div class="hn-foot-label">${isAr ? 'تاريخ الإصدار' : 'Issue Date'}</div><div class="hn-foot-val">${esc(isAr ? issueTextAr : issueTextEn)}</div>`;
 
     const footerSigHtml =
-      `<div class="hn-foot-label">${isBi ? 'توقيع المعلم | Issued By' : (isAr ? 'صادر عن / توقيع المعلم' : 'Teacher Signature / Issued By')}</div>` +
+      `<div class="hn-foot-label">${isBi ? 'صادر عن | Issued By' : (isAr ? 'صادر عن' : 'Issued By')}</div>` +
       `<div class="hn-foot-val">${esc(n.teacherName || (isAr ? 'إدارة الحلقة' : 'Class Administration'))}</div>` +
-      (sigTitle ? `<div class="hn-foot-sub">${esc(sigTitle)}</div>` : '') +
-      `<div class="hn-sig-line"></div>`;
+      (sigTitle ? `<div class="hn-foot-sub">${esc(sigTitle)}</div>` : '');
 
     return (
       `<div class="hn-paper-card" dir="${cardDir}">` +
@@ -405,6 +434,7 @@
               `<div class="hn-foot-col">${footerIssueHtml}</div>` +
               `<div class="hn-foot-col hn-foot-sig">${footerSigHtml}</div>` +
             `</div>` +
+            `<div class="hn-doc-meta-footer"><span>Tahfidh Tracker | Official Documentation</span><span>${isAr ? 'صفحة 1 من 1' : 'Page 1 of 1'}</span></div>` +
           `</div>` +
         `</div>` +
       `</div>`
@@ -622,64 +652,23 @@
     }
     ctx.textBaseline = 'top';
 
-    // 1. Crisp Ivory Paper Background (Always light paper, even in app Dark Mode)
-    ctx.fillStyle = '#FAF8F3';
+    // 1. Pure White Corporate Document Surface (#FFFFFF, even in app Dark Mode)
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle top-to-bottom paper warmth
-    const paperGrad = ctx.createLinearGradient(0, 0, 0, H);
-    paperGrad.addColorStop(0, '#FFFFFF');
-    paperGrad.addColorStop(0.55, '#FAF8F3');
-    paperGrad.addColorStop(1, '#F5F0E4');
-    ctx.fillStyle = paperGrad;
-    ctx.fillRect(0, 0, W, H);
+    // 2. Clean Single Hairline Outer Frame (#DCE2E8) — zero double borders or corner ornaments
+    ctx.strokeStyle = '#DCE2E8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(FRAME_PAD, FRAME_PAD, W - FRAME_PAD * 2, H - FRAME_PAD * 2);
 
-    // 2. Refined Gold Double-Line Frame + Corner Accents
-    ctx.strokeStyle = '#D4AF4A';
-    ctx.lineWidth = 3.5;
-    drawRoundedRect(ctx, FRAME_PAD, FRAME_PAD, W - FRAME_PAD * 2, H - FRAME_PAD * 2, 22);
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(212, 175, 74, 0.58)';
-    ctx.lineWidth = 1.5;
-    drawRoundedRect(ctx, INNER_PAD, INNER_PAD, W - INNER_PAD * 2, H - INNER_PAD * 2, 16);
-    ctx.stroke();
-
-    // Minimalist corner squares
-    const cOff = FRAME_PAD + 7;
-    const cSize = 10;
+    // 3. Solid Deep Navy Header Band (#132B47) + Thin Single Gold Accent Rule (#D4AF4A)
+    const hX = FRAME_PAD + 1;
+    const hY = FRAME_PAD + 1;
+    const hW = W - (FRAME_PAD + 1) * 2;
+    ctx.fillStyle = '#132B47';
+    ctx.fillRect(hX, hY, hW, headerH);
     ctx.fillStyle = '#D4AF4A';
-    [
-      [cOff, cOff],
-      [W - cOff - cSize, cOff],
-      [cOff, H - cOff - cSize],
-      [W - cOff - cSize, H - cOff - cSize]
-    ].forEach(([cx, cy]) => ctx.fillRect(cx, cy, cSize, cSize));
-
-    // 3. Deep Navy Header Band (#132B47)
-    const hX = INNER_PAD + 1;
-    const hY = INNER_PAD + 1;
-    const hW = W - (INNER_PAD + 1) * 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(hX + 15, hY);
-    ctx.arcTo(hX + hW, hY, hX + hW, hY + headerH, 15);
-    ctx.lineTo(hX + hW, hY + headerH);
-    ctx.lineTo(hX, hY + headerH);
-    ctx.lineTo(hX, hY + 15);
-    ctx.arcTo(hX, hY, hX + 15, hY, 15);
-    ctx.closePath();
-    const navyGrad = ctx.createLinearGradient(hX, hY, hX + hW, hY + headerH);
-    navyGrad.addColorStop(0, '#132B47');
-    navyGrad.addColorStop(0.5, '#1D3E63');
-    navyGrad.addColorStop(1, '#132B47');
-    ctx.fillStyle = navyGrad;
-    ctx.fill();
-    ctx.restore();
-
-    // Gold bottom rule beneath navy header
-    ctx.fillStyle = '#D4AF4A';
-    ctx.fillRect(hX, hY + headerH - 4, hW, 4);
+    ctx.fillRect(hX, hY + headerH - 3, hW, 3);
 
     // Logo or Monogram centered in header
     let curY = hY + 32;
@@ -773,41 +762,40 @@
       curY += 50;
     }
 
-    // 5. Structured Metadata Rows
+    // 5. Structured Metadata Rows (Minimalist #FFFFFF with crisp #DCE2E8 hairline dividers)
     layoutRows.forEach((row) => {
-      drawRoundedRect(ctx, CONTENT_L, curY, CONTENT_W, row.height, 14);
       ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = 'rgba(19, 43, 71, 0.12)';
-      ctx.stroke();
+      ctx.fillRect(CONTENT_L, curY, CONTENT_W, row.height);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#DCE2E8';
+      ctx.strokeRect(CONTENT_L, curY, CONTENT_W, row.height);
 
-      // Gold leading accent bar inside each metadata row
-      ctx.fillStyle = '#D4AF4A';
+      // Subtle leading accent bar inside each metadata row
+      ctx.fillStyle = '#132B47';
       if (isAr || isBi) {
-        ctx.fillRect(CONTENT_R - 5, curY + 10, 5, row.height - 20);
+        ctx.fillRect(CONTENT_R - 3, curY, 3, row.height);
       } else {
-        ctx.fillRect(CONTENT_L, curY + 10, 5, row.height - 20);
+        ctx.fillRect(CONTENT_L, curY, 3, row.height);
       }
 
       if (row.isBi) {
         // Label line: Arabic on right, English on left
         ctx.direction = 'rtl';
         ctx.textAlign = 'right';
-        ctx.fillStyle = '#64748B';
+        ctx.fillStyle = '#5B6675';
         ctx.font = `700 21px ${FONT_AR}`;
         ctx.fillText(row.labelAr, CONTENT_R - 22, curY + 10);
 
         ctx.direction = 'ltr';
         ctx.textAlign = 'left';
-        ctx.fillStyle = '#64748B';
+        ctx.fillStyle = '#5B6675';
         ctx.font = `700 17px ${FONT_EN}`;
         ctx.fillText(row.labelEn.toUpperCase(), CONTENT_L + 22, curY + 14);
 
         let ry = curY + 42;
         ctx.direction = 'rtl';
         ctx.textAlign = 'right';
-        ctx.fillStyle = '#132B47';
+        ctx.fillStyle = '#1F2933';
         ctx.font = `700 27px ${FONT_AR}`;
         row.linesAr.forEach(line => {
           ctx.fillText(line, CONTENT_R - 22, ry);
@@ -818,7 +806,7 @@
           ry += 4;
           ctx.direction = 'ltr';
           ctx.textAlign = 'left';
-          ctx.fillStyle = '#2B486B';
+          ctx.fillStyle = '#1F2933';
           ctx.font = `600 22px ${FONT_EN}`;
           row.linesEn.forEach(line => {
             ctx.fillText(line, CONTENT_L + 22, ry);
@@ -828,11 +816,11 @@
       } else if (isAr) {
         ctx.direction = 'rtl';
         ctx.textAlign = 'right';
-        ctx.fillStyle = '#54667B';
+        ctx.fillStyle = '#5B6675';
         ctx.font = row.labelFont;
         ctx.fillText(row.label, CONTENT_R - 22, curY + 18);
 
-        ctx.fillStyle = '#132B47';
+        ctx.fillStyle = '#1F2933';
         ctx.font = row.valFont;
         let ry = curY + 14;
         row.valLines.forEach(line => {
@@ -842,11 +830,11 @@
       } else {
         ctx.direction = 'ltr';
         ctx.textAlign = 'left';
-        ctx.fillStyle = '#54667B';
+        ctx.fillStyle = '#5B6675';
         ctx.font = row.labelFont;
         ctx.fillText(row.label, CONTENT_L + 22, curY + 22);
 
-        ctx.fillStyle = '#132B47';
+        ctx.fillStyle = '#1F2933';
         ctx.font = row.valFont;
         let ry = curY + 18;
         row.valLines.forEach(line => {
@@ -858,20 +846,25 @@
       curY += row.height + 10;
     });
 
-    // 6. Optional Formal Note Callout Box
+    // 6. Optional Formal Note Callout Box (Pure #FFFFFF with #DCE2E8 border + thin gold leading bar)
     if (n.note && noteLines.length) {
       curY += 12;
-      drawRoundedRect(ctx, CONTENT_L, curY, CONTENT_W, noteBoxH, 14);
-      ctx.fillStyle = 'rgba(212, 175, 74, 0.11)';
-      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(CONTENT_L, curY, CONTENT_W, noteBoxH);
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = 'rgba(212, 175, 74, 0.55)';
-      ctx.stroke();
+      ctx.strokeStyle = '#DCE2E8';
+      ctx.strokeRect(CONTENT_L, curY, CONTENT_W, noteBoxH);
+      ctx.fillStyle = '#D4AF4A';
+      if (isAr || isBi) {
+        ctx.fillRect(CONTENT_R - 4, curY, 4, noteBoxH);
+      } else {
+        ctx.fillRect(CONTENT_L, curY, 4, noteBoxH);
+      }
 
       const noteIsAr = isArabicText(n.note);
       ctx.direction = isAr || isBi ? 'rtl' : 'ltr';
       ctx.textAlign = isAr || isBi ? 'right' : 'left';
-      ctx.fillStyle = '#8C6A1B';
+      ctx.fillStyle = '#132B47';
       ctx.font = (isAr || isBi) ? `700 22px ${FONT_AR}` : `700 18px ${FONT_EN}`;
       const nTitle = isBi ? 'ملاحظة | Official Note' : (isAr ? 'ملاحظة وتوجيه' : 'OFFICIAL NOTE');
       ctx.fillText(nTitle, isAr || isBi ? (CONTENT_R - 24) : (CONTENT_L + 24), curY + 12);
@@ -879,7 +872,7 @@
       let ny = curY + 46;
       ctx.direction = noteIsAr ? 'rtl' : 'ltr';
       ctx.textAlign = noteIsAr ? 'right' : 'left';
-      ctx.fillStyle = '#132B47';
+      ctx.fillStyle = '#1F2933';
       ctx.font = noteIsAr ? `400 26px ${FONT_AR}` : `400 22px ${FONT_EN}`;
       noteLines.forEach(line => {
         ctx.fillText(line, noteIsAr ? (CONTENT_R - 24) : (CONTENT_L + 24), ny);
@@ -887,26 +880,25 @@
       });
     }
 
-    // 7. Bottom Formal Footer (Issue Date + Teacher Signature / Issued By)
-    const footTop = H - INNER_PAD - footerH - 8;
-    ctx.strokeStyle = 'rgba(212, 175, 74, 0.65)';
+    // 7. Bottom Corporate Attribution (Typed Issue Date + Issued By — zero drawn signature lines)
+    const footTop = H - FRAME_PAD - footerH;
+    ctx.strokeStyle = '#DCE2E8';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(CONTENT_L, footTop);
     ctx.lineTo(CONTENT_R, footTop);
     ctx.stroke();
 
-    const colY = footTop + 22;
+    const colY = footTop + 18;
     const issueAr = formatDateLine(n.issueDate, 'ar', n.includeHijri, false);
     const issueEn = formatDateLine(n.issueDate, 'en', n.includeHijri, false);
     const teacherDisp = n.teacherName || (isAr ? 'إدارة الحلقة' : 'Class Administration');
     const subDisp = [n.className, n.madrasaName].filter(Boolean).join(' — ');
 
     if (isAr || isBi) {
-      // Right column: Issue Date
       ctx.direction = 'rtl';
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#64748B';
+      ctx.fillStyle = '#5B6675';
       ctx.font = `700 20px ${FONT_AR}`;
       ctx.fillText(isBi ? 'تاريخ الإصدار | Issue Date' : 'تاريخ الإصدار', CONTENT_R, colY);
 
@@ -917,70 +909,71 @@
       if (isBi && issueEn) {
         ctx.direction = 'ltr';
         ctx.textAlign = 'right';
-        ctx.fillStyle = '#54667B';
+        ctx.fillStyle = '#5B6675';
         ctx.font = `600 18px ${FONT_EN}`;
-        ctx.fillText(issueEn, CONTENT_R, colY + 68);
+        ctx.fillText(issueEn, CONTENT_R, colY + 66);
       }
 
-      // Left column: Teacher Signature / Issued By
       ctx.direction = isArabicText(teacherDisp) ? 'rtl' : 'ltr';
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#64748B';
+      ctx.fillStyle = '#5B6675';
       ctx.font = `700 20px ${FONT_AR}`;
-      ctx.fillText(isBi ? 'توقيع المعلم | Issued By' : 'صادر عن / توقيع المعلم', CONTENT_L, colY);
+      ctx.fillText(isBi ? 'صادر عن | Issued By' : 'صادر عن', CONTENT_L, colY);
 
       ctx.fillStyle = '#132B47';
-      ctx.font = `700 26px ${isArabicText(teacherDisp) ? FONT_AR : FONT_EN}`;
+      ctx.font = `700 25px ${isArabicText(teacherDisp) ? FONT_AR : FONT_EN}`;
       ctx.fillText(teacherDisp, CONTENT_L, colY + 32);
 
       if (subDisp) {
-        ctx.fillStyle = '#54667B';
-        ctx.font = `600 20px ${isArabicText(subDisp) ? FONT_AR : FONT_EN}`;
+        ctx.fillStyle = '#5B6675';
+        ctx.font = `600 19px ${isArabicText(subDisp) ? FONT_AR : FONT_EN}`;
         const subTrim = subDisp.length > 40 ? subDisp.slice(0, 39) + '…' : subDisp;
-        ctx.fillText(subTrim, CONTENT_L, colY + 68);
+        ctx.fillText(subTrim, CONTENT_L, colY + 66);
       }
-
-      ctx.strokeStyle = 'rgba(19, 43, 71, 0.35)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(CONTENT_L, colY + 116);
-      ctx.lineTo(CONTENT_L + 260, colY + 116);
-      ctx.stroke();
     } else {
-      // LTR English layout: Issue Date on left, Teacher Signature on right
       ctx.direction = 'ltr';
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#64748B';
+      ctx.fillStyle = '#5B6675';
       ctx.font = `700 17px ${FONT_EN}`;
       ctx.fillText('ISSUE DATE', CONTENT_L, colY);
 
       ctx.fillStyle = '#132B47';
       ctx.font = `600 21px ${FONT_EN}`;
-      ctx.fillText(issueEn, CONTENT_L, colY + 30);
+      ctx.fillText(issueEn, CONTENT_L, colY + 28);
 
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#64748B';
+      ctx.fillStyle = '#5B6675';
       ctx.font = `700 17px ${FONT_EN}`;
-      ctx.fillText('TEACHER SIGNATURE / ISSUED BY', CONTENT_R, colY);
+      ctx.fillText('ISSUED BY', CONTENT_R, colY);
 
       ctx.fillStyle = '#132B47';
       ctx.font = `700 23px ${isArabicText(teacherDisp) ? FONT_AR : FONT_EN}`;
-      ctx.fillText(teacherDisp, CONTENT_R, colY + 30);
+      ctx.fillText(teacherDisp, CONTENT_R, colY + 28);
 
       if (subDisp) {
-        ctx.fillStyle = '#54667B';
+        ctx.fillStyle = '#5B6675';
         ctx.font = `600 18px ${isArabicText(subDisp) ? FONT_AR : FONT_EN}`;
         const subTrim = subDisp.length > 42 ? subDisp.slice(0, 41) + '…' : subDisp;
-        ctx.fillText(subTrim, CONTENT_R, colY + 64);
+        ctx.fillText(subTrim, CONTENT_R, colY + 60);
       }
-
-      ctx.strokeStyle = 'rgba(19, 43, 71, 0.35)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(CONTENT_R - 260, colY + 112);
-      ctx.lineTo(CONTENT_R, colY + 112);
-      ctx.stroke();
     }
+
+    // 8. Official Documentation Footer
+    const docFootY = H - FRAME_PAD - 48;
+    ctx.strokeStyle = '#DCE2E8';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(CONTENT_L, docFootY);
+    ctx.lineTo(CONTENT_R, docFootY);
+    ctx.stroke();
+
+    ctx.direction = 'ltr';
+    ctx.fillStyle = '#5B6675';
+    ctx.font = `600 16px ${FONT_EN}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('Tahfidh Tracker | Official Documentation', CONTENT_L, docFootY + 14);
+    ctx.textAlign = 'right';
+    ctx.fillText((n.issueDate || '') + '  •  Page 1 of 1', CONTENT_R, docFootY + 14);
 
     return canvas;
   }

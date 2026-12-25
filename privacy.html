@@ -10,117 +10,84 @@
   <title>الشروط وسياسة الخصوصية | Terms &amp; Privacy Policy – Tahfidh Tracker</title>
   <meta name="description" content="Official Terms of Use and Privacy Policy for Tahfidh Tracker, owned by Alhudaa Program." />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/doc-print.css" />
   <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
   <link rel="manifest" href="manifest.json" />
   <style>
-    .policy-hero {
-      background: var(--grad-navy-primary);
-      color: #FFFFFF;
-      border: 1px solid rgba(183, 144, 46, 0.42);
-      text-align: center;
-      padding: 1.5rem 1.2rem;
-    }
-    .policy-hero-logo {
-      width: 60px;
-      height: 60px;
-      border-radius: 16px;
-      margin-bottom: 10px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
-    }
-    .policy-hero-title {
-      font-size: 1.25rem;
-      font-weight: 900;
-      color: #FFFFFF;
-      margin-bottom: 4px;
-    }
-    .policy-hero-sub {
-      font-size: 0.84rem;
-      color: #F3D98B;
-      font-weight: 700;
-    }
-    .policy-hero-meta {
-      margin-top: 8px;
-      font-size: 0.76rem;
-      opacity: 0.85;
+    .policy-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      max-width: 860px;
+      margin: 0 auto 12px;
     }
     .policy-lang-pills {
       display: inline-flex;
-      gap: 6px;
-      padding: 4px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      margin-top: 12px;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 8px;
+      background: #FFFFFF;
+      border: 1px solid #DCE2E8;
     }
     .policy-lang-pill {
       border: none;
-      border-radius: 8px;
+      border-radius: 6px;
       padding: 5px 14px;
       font-family: inherit;
       font-size: 0.8rem;
-      font-weight: 800;
+      font-weight: 700;
       cursor: pointer;
       background: transparent;
-      color: rgba(255, 255, 255, 0.85);
-      transition: background-color 150ms ease, color 150ms ease;
+      color: #5B6675;
     }
     .policy-lang-pill.active {
-      background: #D4AF37;
-      color: #071A33;
+      background: #132B47;
+      color: #FFFFFF;
     }
+    .policy-print-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 1px solid #DCE2E8;
+      background: #FFFFFF;
+      color: #132B47;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .policy-lang-block { display: none; }
+    .policy-lang-block.active { display: block; }
     .policy-section-head {
       display: flex;
       align-items: center;
       gap: 8px;
       margin-bottom: 8px;
-      color: var(--color-primary);
-    }
-    html.dark .policy-section-head {
-      color: #F3D98B;
+      color: #132B47;
+      break-after: avoid;
+      page-break-after: avoid;
     }
     .policy-section-head h2 {
-      font-size: 1rem;
-      font-weight: 900;
       margin: 0;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #132B47;
     }
-    .policy-body {
-      font-size: 0.88rem;
-      line-height: 1.75;
-      color: var(--text-main);
+    @media (max-width: 600px) {
+      .doc-sheet {
+        padding: 20px 18px 18px;
+      }
     }
-    .policy-body p {
-      margin-bottom: 8px;
-    }
-    .policy-body p:last-child {
-      margin-bottom: 0;
-    }
-    .policy-list {
-      margin: 6px 0 0;
-      padding-inline-start: 1.25rem;
-      font-size: 0.86rem;
-      line-height: 1.75;
-      color: var(--text-main);
-    }
-    .policy-list li {
-      margin-bottom: 5px;
-    }
-    .policy-highlight-box {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: rgba(183, 144, 46, 0.1);
-      border: 1px solid rgba(183, 144, 46, 0.34);
-      font-size: 0.84rem;
-      line-height: 1.65;
-    }
-    .policy-lang-block { display: none; }
-    .policy-lang-block.active { display: block; }
   </style>
 </head>
 <body translate="no" class="notranslate">
 
-<header class="app-header">
+<header class="app-header no-print">
   <button type="button" class="menu-btn" id="policyBackBtn" title="Back" aria-label="Back">
     <img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back">
   </button>
@@ -137,171 +104,176 @@
 
 <main class="main-content" style="padding-bottom:3rem;">
 
-  <section class="card policy-hero">
-    <img src="assets_icons/appicon.svg" alt="Tahfidh Tracker" class="policy-hero-logo" />
-    <div class="policy-hero-title" id="policyHeroTitle">شروط الاستخدام وسياسة الخصوصية</div>
-    <div class="policy-hero-sub" id="policyHeroSub">متتبع التحفيظ — مملوك لبرنامج الهدى (Alhudaa Program)</div>
-    <div class="policy-hero-meta" id="policyHeroMeta">صُمم بواسطة عبدالله عاشور باهمش لصالح برنامج الهدى</div>
+  <div class="policy-toolbar doc-lang-controls no-print">
     <div class="policy-lang-pills" role="tablist" aria-label="Policy language">
       <button type="button" class="policy-lang-pill" id="pillAr" data-set-policy-lang="ar" role="tab">العربية</button>
       <button type="button" class="policy-lang-pill" id="pillEn" data-set-policy-lang="en" role="tab">English</button>
     </div>
-  </section>
+    <button type="button" class="policy-print-btn" id="policyPrintBtn" onclick="window.print()">
+      <span data-tt-icon="file-text" data-tt-size="15"></span>
+      <span id="policyPrintLabel">طباعة / حفظ PDF</span>
+    </button>
+  </div>
 
-  <!-- ══ ARABIC CONTENT (RTL) ═════════════════════════════════════════════ -->
-  <div id="policyAr" class="policy-lang-block" dir="rtl" lang="ar">
-
-    <section class="card">
-      <div class="policy-section-head">
-        <span data-tt-icon="shield" data-tt-size="19"></span>
-        <h2>1. الملكية وحقوق الملكية الفكرية</h2>
+  <article class="doc-sheet">
+    <header class="doc-header">
+      <div class="doc-header-top">
+        <div class="doc-brand-row">
+          <img src="assets_icons/appicon.svg" alt="Tahfidh Tracker" class="doc-brand-logo" />
+          <div>
+            <div class="doc-brand-name" id="policyBrandName">متتبع التحفيظ — Tahfidh Tracker</div>
+            <div class="doc-brand-org" id="policyHeroSub">مملوك لبرنامج الهدى (Alhudaa Program)</div>
+          </div>
+        </div>
       </div>
-      <div class="policy-body">
-        <p>تطبيق <strong>متتبع التحفيظ (Tahfidh Tracker)</strong> — بما يشمل تصميمه وعلامته التجارية وواجهاته وهيكله البرمجي — مملوك بالكامل لصالح <strong>برنامج الهدى (Alhudaa Program)</strong>، وقد صُمم وطُوّر بواسطة <strong>عبدالله عاشور باهمش</strong> لصالح برنامج الهدى.</p>
+      <h1 class="doc-title" id="policyHeroTitle">شروط الاستخدام وسياسة الخصوصية</h1>
+      <div class="doc-accent-rule" aria-hidden="true"></div>
+      <div class="doc-meta-strip" id="policyMetaStrip">
+        <span><strong id="policyMetaVerLbl">الإصدار:</strong> 1.3.0</span>
+        <span><strong id="policyMetaDateLbl">تاريخ السريان:</strong> 2026-12-25</span>
+        <span><strong id="policyMetaPrepLbl">إعداد:</strong> <span id="policyHeroMeta">عبدالله عاشور باهمش لصالح برنامج الهدى</span></span>
+        <span><strong id="policyMetaEmailLbl">التواصل:</strong> <span dir="ltr">markazalhudaa143@gmail.com</span></span>
+      </div>
+    </header>
+
+    <!-- ══ ARABIC CONTENT (RTL) ═══════════════════════════════════════════ -->
+    <div id="policyAr" class="policy-lang-block" dir="rtl" lang="ar">
+
+      <section class="doc-section">
+        <div class="policy-section-head">
+          <span data-tt-icon="shield" data-tt-size="18"></span>
+          <h2>1. الملكية وحقوق الملكية الفكرية</h2>
+        </div>
+        <p>تطبيق <strong>متتبع التحفيظ (Tahfidh Tracker)</strong> — بما يشمل تصميمه وعلامته التجارية وواجهاته وهيكله البرمجي — مملوك بالكامل لصالح <strong>برنامج الهدى (Alhudaa Program)</strong>، وقد أُعدّ وطُوّر بواسطة <strong>عبدالله عاشور باهمش</strong> لصالح برنامج الهدى.</p>
         <p>جميع الحقوق محفوظة لبرنامج الهدى. يُسمح للمعلمين والحلقات والمؤسسات التعليمية باستخدام التطبيق للأغراض التعليمية والإدارية، ولا يجوز إعادة بيعه أو إعادة توزيعه تجارياً أو نسبته لجهة أخرى دون إذن كتابي مسبق من برنامج الهدى.</p>
-      </div>
-    </section>
+      </section>
 
-    <section class="card">
-      <div class="policy-section-head">
-        <span data-tt-icon="hard-drive" data-tt-size="19"></span>
-        <h2>2. التخزين المحلي فقط وعدم جمع البيانات سحابياً</h2>
-      </div>
-      <div class="policy-body">
-        <p>صُمم تطبيق متتبع التحفيظ ليعمل وفق مبدأ الخصوصية الكاملة والعمل دون إنترنت (Local-First). جميع البيانات التي يدخلها المعلم تُحفظ <strong>محلياً على جهاز المستخدم فقط</strong> باستخدام تخزين المتصفح المحلي (<code>localStorage</code> و<code>IndexedDB</code>):</p>
-        <ul class="policy-list">
+      <section class="doc-section">
+        <div class="policy-section-head">
+          <span data-tt-icon="hard-drive" data-tt-size="18"></span>
+          <h2>2. التخزين المحلي فقط وعدم جمع البيانات سحابياً</h2>
+        </div>
+        <p>يعمل تطبيق متتبع التحفيظ وفق مبدأ التخزين المحلي والعمل دون إنترنت. تُحفظ جميع البيانات التي يدخلها المعلم <strong>محلياً على جهاز المستخدم فقط</strong> باستخدام تخزين المتصفح المحلي (<code>localStorage</code> و<code>IndexedDB</code>):</p>
+        <ul class="doc-list">
           <li>بيانات الحلقات، أسماء الطلاب، أرقام هواتف أولياء الأمور، وسجلات الحضور والغياب.</li>
           <li>سجلات الحفظ والمراجعة اليومية، درجات الاختبارات، الدروس والمحاضرات، وسجلات الرسوم.</li>
-          <li>صور المعلمين والطلاب (المخزنة محلياً داخل <code>IndexedDB</code> على الجهاز).</li>
+          <li>صور المعلمين والطلاب وشعارات المؤسسات التعليمية (المخزنة محلياً داخل <code>IndexedDB</code> على الجهاز).</li>
         </ul>
-        <p style="margin-top:8px;">لا يقوم التطبيق برفع أو جمع أو بيع أو مشاركة أي بيانات طلابية أو شخصية إلى خوادم سحابية خارجية. فقط عند اختيار المعلم طوعاً استخدام نموذج «التواصل» أو «تقييم التطبيق» أو تفعيل «إشعارات وقت الحلقة»، تُرسل البيانات التقنية اللازمة لذلك الغرض المحدد فقط.</p>
-      </div>
-    </section>
+        <p>لا يقوم التطبيق برفع أو جمع أو بيع أو مشاركة أي بيانات طلابية أو شخصية إلى خوادم سحابية خارجية. فقط عند اختيار المعلم طوعاً استخدام نموذج التواصل أو تقييم التطبيق أو تفعيل إشعارات وقت الحلقة، تُرسل البيانات التقنية اللازمة لذلك الغرض المحدد فقط.</p>
+      </section>
 
-    <section class="card">
-      <div class="policy-section-head">
-        <span data-tt-icon="alert-triangle" data-tt-size="19"></span>
-        <h2>3. مسؤولية النسخ الاحتياطي وتحديد المسؤولية</h2>
-      </div>
-      <div class="policy-body">
-        <p>نظراً لأن بياناتك محفوظة محلياً على جهازك فقط دون نسخة سحابية، فإن حذف التطبيق أو مسح بيانات المتصفح أو فقدان الجهاز أو إعادة ضبطه سيؤدي إلى <strong>فقدان جميع البيانات بشكل نهائي</strong> ما لم تحتفظ بنسخة احتياطية.</p>
-        <div class="policy-highlight-box">
-          يتحمل المستخدم وحده مسؤولية تصدير ملفات النسخ الاحتياطي (JSON) بانتظام من صفحة «الإعدادات» وحفظها في مكان آمن. <strong>برنامج الهدى (Alhudaa Program)</strong> غير مسؤول ولا يمتلك أي وسيلة تقنية لاستعادة البيانات المحلية المفقودة نتيجة فقدان الجهاز أو إلغاء التثبيت أو مسح التخزين.
+      <section class="doc-section">
+        <div class="policy-section-head">
+          <span data-tt-icon="alert-triangle" data-tt-size="18"></span>
+          <h2>3. مسؤولية النسخ الاحتياطي وتحديد المسؤولية</h2>
         </div>
-      </div>
-    </section>
+        <p>نظراً لأن البيانات محفوظة محلياً على جهاز المستخدم فقط دون نسخة سحابية، فإن حذف التطبيق أو مسح بيانات المتصفح أو فقدان الجهاز أو إعادة ضبطه يؤدي إلى <strong>فقدان جميع البيانات بشكل نهائي</strong> ما لم يحتفظ المستخدم بنسخة احتياطية.</p>
+        <div class="doc-callout">
+          يتحمل المستخدم وحده مسؤولية تصدير ملفات النسخ الاحتياطي (JSON) بانتظام من صفحة الإعدادات وحفظها في مكان آمن. لا يتحمل <strong>برنامج الهدى (Alhudaa Program)</strong> مسؤولية فقدان البيانات المحلية ولا يمتلك أي وسيلة تقنية لاستعادتها في حال فقدان الجهاز أو إلغاء التثبيت أو مسح التخزين.
+        </div>
+      </section>
 
-    <section class="card">
-      <div class="policy-section-head">
-        <span data-tt-icon="smartphone" data-tt-size="19"></span>
-        <h2>4. أذونات الجهاز والملفات المحلية</h2>
-      </div>
-      <div class="policy-body">
-        <ul class="policy-list">
-          <li><strong>الكاميرا ومعرض الصور:</strong> تُستخدم فقط عندما يختار المستخدم إضافة صورة شخصية لطالب أو معلم، وتُحفظ محلياً على الجهاز ولا تُرفع لأي خادم.</li>
+      <section class="doc-section">
+        <div class="policy-section-head">
+          <span data-tt-icon="smartphone" data-tt-size="18"></span>
+          <h2>4. أذونات الجهاز والملفات المحلية</h2>
+        </div>
+        <ul class="doc-list">
+          <li><strong>الكاميرا ومعرض الصور:</strong> تُستخدم فقط عندما يختار المستخدم إضافة صورة شخصية لطالب أو معلم أو شعار للمدرسة، وتُحفظ محلياً على الجهاز ولا تُرفع لأي خادم.</li>
           <li><strong>إبقاء الشاشة مضاءة (Screen Wake Lock):</strong> يُستخدم اختيارياً أثناء قراءة المصحف الشريف لمنع انطفاء الشاشة أثناء التلاوة أو التسميع.</li>
-          <li><strong>الإشعارات المحلية وإشعارات الويب:</strong> اختيارية تماماً وتُستخدم لتذكير المعلم بأوقات الحلقات فقط.</li>
-          <li><strong>الخطوط وبيانات المصحف والتلاوة الصوتية:</strong> ملفات نص المصحف الشريف والخطوط مخزنة محلياً للعمل دون إنترنت؛ وعند تشغيل أو تحميل التلاوة الصوتية الكاملة اختيارياً، يتم بث أو حفظ الملفات الصوتية ومواقيت الآيات مباشرة من مزوّدي التلاوة (<code>api.quran.com</code> و<code>download.quranicaudio.com</code> و<code>everyayah.com</code>) داخل تخزين الجهاز المحلي (<code>Cache Storage</code>) دون إرسال أي بيانات طلابية أو شخصية.</li>
+          <li><strong>الإشعارات المحلية وإشعارات الويب:</strong> اختيارية وتُستخدم لتذكير المعلم بأوقات الحلقات فقط.</li>
+          <li><strong>الخطوط وبيانات المصحف والتلاوة الصوتية:</strong> ملفات نص المصحف الشريف والخطوط مخزنة محلياً للعمل دون إنترنت؛ وعند تشغيل أو تحميل التلاوة الصوتية اختيارياً، يتم بث أو حفظ الملفات الصوتية ومواقيت الآيات مباشرة من مزوّدي التلاوة (<code>api.quran.com</code> و<code>download.quranicaudio.com</code> و<code>everyayah.com</code>) داخل تخزين الجهاز المحلي (<code>Cache Storage</code>) دون إرسال أي بيانات طلابية أو شخصية.</li>
         </ul>
-      </div>
-    </section>
+      </section>
 
-    <section class="card">
-      <div class="policy-section-head">
-        <span data-tt-icon="book-open" data-tt-size="19"></span>
-        <h2>5. مسؤولية المعلم والمؤسسة التعليمية</h2>
-      </div>
-      <div class="policy-body">
-        <p>يتحمل المعلمون وإدارات الحلقات والمؤسسات التعليمية المسؤولية الكاملة عن التعامل القانوني والآمن مع بيانات الطلاب وأولياء الأمور المدخلة على أجهزتهم، بما في ذلك حماية الجهاز برمز قفل (أو تفعيل قفل التطبيق بقفل الهاتف/البصمة من الإعدادات) ومشاركة التقارير فقط مع أولياء الأمور المخولين.</p>
-        <p>للاستفسارات أو التواصل مع فريق <strong>برنامج الهدى</strong>: <b dir="ltr">markazalhudaa143@gmail.com</b></p>
-      </div>
-    </section>
-
-  </div>
-
-  <!-- ══ ENGLISH CONTENT (LTR) ════════════════════════════════════════════ -->
-  <div id="policyEn" class="policy-lang-block" dir="ltr" lang="en">
-
-    <section class="card">
-      <div class="policy-section-head">
-        <span data-tt-icon="shield" data-tt-size="19"></span>
-        <h2>1. Ownership &amp; Intellectual Property</h2>
-      </div>
-      <div class="policy-body">
-        <p><strong>Tahfidh Tracker</strong> — including its design, branding, user interface, and software architecture — is owned by <strong>Alhudaa Program (برنامج الهدى)</strong> and designed by <strong>Abdalla Ashur Bahamesh</strong> for Alhudaa Program.</p>
-        <p>All rights are reserved by Alhudaa Program. Teachers, study circles, and educational institutions are granted permission to use the application for educational management. Unauthorized commercial resale, redistribution, or misrepresentation of ownership without prior written consent from Alhudaa Program is prohibited.</p>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="policy-section-head">
-        <span data-tt-icon="hard-drive" data-tt-size="19"></span>
-        <h2>2. Local-Only Storage &amp; No Cloud Collection</h2>
-      </div>
-      <div class="policy-body">
-        <p>Tahfidh Tracker is built as a privacy-first, offline-first application. All records entered by teachers are stored <strong>strictly locally on your device</strong> using browser/app storage (<code>localStorage</code> and <code>IndexedDB</code>):</p>
-        <ul class="policy-list">
-          <li>Classes, student names, guardian phone numbers, and attendance logs.</li>
-          <li>Daily Hifdh &amp; Murajaa progress, exam scores, custom lessons/lectures, and fee records.</li>
-          <li>Optional teacher and student profile photos (stored locally in <code>IndexedDB</code>).</li>
-        </ul>
-        <p style="margin-top:8px;">Zero personal or student data is uploaded, sold, or transmitted to external cloud servers. Only when you voluntarily submit a Contact message, App Rating, or opt into Class Reminder Push Notifications is the minimum technical data required for that specific feature sent.</p>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="policy-section-head">
-        <span data-tt-icon="alert-triangle" data-tt-size="19"></span>
-        <h2>3. Backup Responsibility &amp; Limitation of Liability</h2>
-      </div>
-      <div class="policy-body">
-        <p>Because no cloud server holds a copy of your records, uninstalling the app, clearing browser/app storage, factory-resetting, or losing your device will <strong>permanently erase your local data</strong> unless you have exported a backup.</p>
-        <div class="policy-highlight-box">
-          Users bear sole responsibility for regularly exporting JSON backup files from Settings and storing them safely. <strong>Alhudaa Program</strong> cannot recover lost local data and is not liable for data loss caused by device loss, uninstallation, hardware failure, or clearing device storage.
+      <section class="doc-section">
+        <div class="policy-section-head">
+          <span data-tt-icon="book-open" data-tt-size="18"></span>
+          <h2>5. مسؤولية المعلم والمؤسسة التعليمية</h2>
         </div>
-      </div>
-    </section>
+        <p>يتحمل المعلمون وإدارات الحلقات والمؤسسات التعليمية المسؤولية الكاملة عن التعامل النظامي والآمن مع بيانات الطلاب وأولياء الأمور المخزنة على أجهزتهم، بما في ذلك حماية الجهاز برمز قفل (أو تفعيل قفل التطبيق بقفل الجهاز أو البصمة من الإعدادات) ومشاركة التقارير فقط مع أولياء الأمور المخولين.</p>
+        <p>للاستفسارات الرسمية حول هذه الوثيقة، يرجى التواصل مع <strong>برنامج الهدى</strong> عبر البريد الإلكتروني: <strong dir="ltr">markazalhudaa143@gmail.com</strong></p>
+      </section>
 
-    <section class="card">
-      <div class="policy-section-head">
-        <span data-tt-icon="smartphone" data-tt-size="19"></span>
-        <h2>4. Device Permissions &amp; Offline Assets</h2>
-      </div>
-      <div class="policy-body">
-        <ul class="policy-list">
-          <li><strong>Camera &amp; Photo Picker:</strong> Used only when you choose to attach a local avatar photo for a teacher or student; images stay strictly on your device.</li>
-          <li><strong>Screen Wake Lock:</strong> Optionally keeps the screen awake while reading or examining from the built-in Mushaf reader.</li>
-          <li><strong>Notifications:</strong> Strictly opt-in for daily class schedule reminders.</li>
-          <li><strong>Offline Mushaf &amp; Optional Audio Streaming:</strong> Quran text and Uthmani fonts are bundled locally for offline access. Optional continuous full-Surah recitation streaming and offline downloads fetch audio and Ayah timestamps directly from <code>api.quran.com</code>, <code>download.quranicaudio.com</code>, and <code>everyayah.com</code> and store downloaded files strictly locally in device <code>Cache Storage</code> without transmitting any student or user records.</li>
+    </div>
+
+    <!-- ══ ENGLISH CONTENT (LTR) ══════════════════════════════════════════ -->
+    <div id="policyEn" class="policy-lang-block" dir="ltr" lang="en">
+
+      <section class="doc-section">
+        <div class="policy-section-head">
+          <span data-tt-icon="shield" data-tt-size="18"></span>
+          <h2>1. Ownership and Intellectual Property</h2>
+        </div>
+        <p><strong>Tahfidh Tracker</strong> — including its design, brand identity, user interface, and software architecture — is owned by <strong>Alhudaa Program (برنامج الهدى)</strong> and designed by <strong>Abdalla Ashur Bahamesh</strong> for Alhudaa Program.</p>
+        <p>All rights are reserved by Alhudaa Program. Teachers, study circles, and educational institutions are permitted to use the application for educational administration. Unauthorized commercial resale, redistribution, or misrepresentation of ownership without prior written consent from Alhudaa Program is prohibited.</p>
+      </section>
+
+      <section class="doc-section">
+        <div class="policy-section-head">
+          <span data-tt-icon="hard-drive" data-tt-size="18"></span>
+          <h2>2. Local-Only Storage and Data Privacy</h2>
+        </div>
+        <p>Tahfidh Tracker operates as a local-first, offline-capable application. All records entered by teachers are stored <strong>locally on the user's device</strong> using standard browser storage (<code>localStorage</code> and <code>IndexedDB</code>):</p>
+        <ul class="doc-list">
+          <li>Classes, student names, guardian phone numbers, and attendance records.</li>
+          <li>Daily memorization and revision logs, exam records, lessons, and fee logs.</li>
+          <li>Optional teacher and student profile photos and institution logos (stored locally in <code>IndexedDB</code>).</li>
         </ul>
-      </div>
-    </section>
+        <p>No student or personal records are uploaded, sold, or transmitted to external cloud servers. Only when a user voluntarily submits a Contact message, App Rating, or opts into Class Reminder Push Notifications is the minimum technical payload required for that specific feature transmitted.</p>
+      </section>
 
-    <section class="card">
-      <div class="policy-section-head">
-        <span data-tt-icon="book-open" data-tt-size="19"></span>
-        <h2>5. Teacher &amp; Institutional Responsibility</h2>
-      </div>
-      <div class="policy-body">
-        <p>Teachers, coordinators, and educational institutions are responsible for the lawful, ethical, and secure handling of student and guardian details stored on their devices — including securing the device (and optionally enabling the built-in Device Passcode / Biometrics App Lock in Settings) and sharing exported reports only with authorized guardians.</p>
-        <p>For inquiries regarding these terms or privacy practices, contact <strong>Alhudaa Program</strong> at <b>markazalhudaa143@gmail.com</b>.</p>
-      </div>
-    </section>
+      <section class="doc-section">
+        <div class="policy-section-head">
+          <span data-tt-icon="alert-triangle" data-tt-size="18"></span>
+          <h2>3. Backup Responsibility and Limitation of Liability</h2>
+        </div>
+        <p>Because no cloud server stores a copy of local records, uninstalling the application, clearing browser or application storage, resetting the device, or losing the device will <strong>permanently erase local data</strong> unless a backup has been exported.</p>
+        <div class="doc-callout">
+          Users are solely responsible for exporting JSON backup files regularly from Settings and storing them securely. <strong>Alhudaa Program</strong> has no technical means to recover lost local data and assumes no liability for data loss resulting from device loss, uninstallation, hardware failure, or cleared storage.
+        </div>
+      </section>
 
-  </div>
+      <section class="doc-section">
+        <div class="policy-section-head">
+          <span data-tt-icon="smartphone" data-tt-size="18"></span>
+          <h2>4. Device Permissions and Offline Assets</h2>
+        </div>
+        <ul class="doc-list">
+          <li><strong>Camera and Photo Picker:</strong> Accessed only when attaching a local avatar photo or institution logo; images remain strictly on the device.</li>
+          <li><strong>Screen Wake Lock:</strong> Optionally keeps the display active while reading or examining from the built-in Mushaf reader.</li>
+          <li><strong>Notifications:</strong> Strictly opt-in for scheduled class reminders.</li>
+          <li><strong>Offline Mushaf and Optional Audio Recitation:</strong> Quran text and Uthmani fonts are bundled locally for offline access. Optional full-Surah audio streaming and offline downloads retrieve audio and Ayah timestamps directly from <code>api.quran.com</code>, <code>download.quranicaudio.com</code>, and <code>everyayah.com</code> into local device <code>Cache Storage</code> without transmitting any student or user records.</li>
+        </ul>
+      </section>
 
-  <div style="text-align:center; font-size:0.78rem; color:var(--text-muted); margin-top:1.25rem; line-height:1.7;">
-    <div style="font-weight:800;">Owned by Alhudaa Program &bull; مملوك لبرنامج الهدى</div>
-    <div>Tahfidh Tracker &mdash; Effective 2026</div>
-  </div>
+      <section class="doc-section">
+        <div class="policy-section-head">
+          <span data-tt-icon="book-open" data-tt-size="18"></span>
+          <h2>5. Teacher and Institutional Responsibility</h2>
+        </div>
+        <p>Teachers, coordinators, and educational institutions are responsible for the lawful and secure stewardship of student and guardian details stored on their devices, including protecting the device with a screen lock (or enabling the built-in Device Passcode / Biometrics App Lock in Settings) and sharing exported reports only with authorized guardians.</p>
+        <p>For official inquiries regarding this policy, contact <strong>Alhudaa Program</strong> at <strong>markazalhudaa143@gmail.com</strong>.</p>
+      </section>
+
+    </div>
+
+    <footer class="doc-footer">
+      <span class="doc-footer-brand">Tahfidh Tracker | Official Documentation</span>
+      <span id="policyFooterMeta">Version 1.3.0 &bull; Effective 2026-12-25 &bull; Alhudaa Program</span>
+      <span id="policyFooterPage">Page 1 of 1</span>
+    </footer>
+  </article>
 
 </main>
 
 <script src="js/icons.js"></script>
 <script src="js/photo-store.js"></script>
 <script src="js/db.js"></script>
+<script src="js/gender-terms.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/app-lock.js"></script>
 <script>
   (function () {
     function renderPolicyLang(lang) {
@@ -326,14 +298,19 @@
         pillEn.setAttribute('aria-selected', isEn ? 'true' : 'false');
       }
 
-      const headerTitle = document.getElementById('policyHeaderTitle');
-      const heroTitle = document.getElementById('policyHeroTitle');
-      const heroSub = document.getElementById('policyHeroSub');
-      const heroMeta = document.getElementById('policyHeroMeta');
-      if (headerTitle) headerTitle.textContent = isEn ? 'Terms & Privacy Policy' : 'الشروط وسياسة الخصوصية';
-      if (heroTitle) heroTitle.textContent = isEn ? 'Terms of Use & Privacy Policy' : 'شروط الاستخدام وسياسة الخصوصية';
-      if (heroSub) heroSub.textContent = isEn ? 'Tahfidh Tracker — Owned by Alhudaa Program' : 'متتبع التحفيظ — مملوك لبرنامج الهدى (Alhudaa Program)';
-      if (heroMeta) heroMeta.textContent = isEn ? 'Designed by Abdalla Ashur Bahamesh for Alhudaa Program' : 'صُمم بواسطة عبدالله عاشور باهمش لصالح برنامج الهدى';
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt('policyHeaderTitle', isEn ? 'Terms & Privacy Policy' : 'الشروط وسياسة الخصوصية');
+      setTxt('policyBrandName', isEn ? 'Tahfidh Tracker' : 'متتبع التحفيظ — Tahfidh Tracker');
+      setTxt('policyHeroTitle', isEn ? 'Terms of Use and Privacy Policy' : 'شروط الاستخدام وسياسة الخصوصية');
+      setTxt('policyHeroSub', isEn ? 'Owned by Alhudaa Program (برنامج الهدى)' : 'مملوك لبرنامج الهدى (Alhudaa Program)');
+      setTxt('policyHeroMeta', isEn ? 'Abdalla Ashur Bahamesh for Alhudaa Program' : 'عبدالله عاشور باهمش لصالح برنامج الهدى');
+      setTxt('policyMetaVerLbl', isEn ? 'Version:' : 'الإصدار:');
+      setTxt('policyMetaDateLbl', isEn ? 'Effective Date:' : 'تاريخ السريان:');
+      setTxt('policyMetaPrepLbl', isEn ? 'Prepared By:' : 'إعداد:');
+      setTxt('policyMetaEmailLbl', isEn ? 'Contact:' : 'التواصل:');
+      setTxt('policyPrintLabel', isEn ? 'Print / Save PDF' : 'طباعة / حفظ PDF');
+      setTxt('policyFooterMeta', isEn ? 'Version 1.3.0 • Effective 2026-12-25 • Alhudaa Program' : 'الإصدار 1.3.0 • السريان 2026-12-25 • برنامج الهدى');
+      setTxt('policyFooterPage', isEn ? 'Page 1 of 1' : 'صفحة 1 من 1');
 
       if (typeof hydrateIcons === 'function') hydrateIcons(document);
     }

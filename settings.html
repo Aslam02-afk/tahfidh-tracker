@@ -64,6 +64,25 @@
             <label class="form-label" for="settingsMadrasaName" data-i18n="madrasaNameLabel">اسم المدرسة / المركز</label>
             <input id="settingsMadrasaName" type="text" class="form-input" data-i18n-ph="madrasaNamePh" placeholder="مثال: مركز الهدى لتحفيظ القرآن الكريم" />
           </div>
+          <div class="form-group">
+            <label class="form-label" data-i18n="teacherGenderPrefLabel">صيغة الخطاب (جنس المعلم)</label>
+            <div style="display:flex; gap:8px;" role="radiogroup" aria-label="Teacher Gender">
+              <button type="button" id="settingsTeacherGenderMale" class="btn btn-primary" style="flex:1; min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:6px;" onclick="selectSettingsTeacherGender('male')">
+                <span data-tt-icon="user" data-tt-size="16"></span>
+                <span data-i18n="genderMaleBtn">ذكر (المعلم)</span>
+              </button>
+              <button type="button" id="settingsTeacherGenderFemale" class="btn btn-secondary" style="flex:1; min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:6px;" onclick="selectSettingsTeacherGender('female')">
+                <span data-tt-icon="user" data-tt-size="16"></span>
+                <span data-i18n="genderFemaleBtn">أنثى (المعلمة)</span>
+              </button>
+            </div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:5px; line-height:1.5;" data-i18n="teacherGenderPrefHint">
+              تُضبط تلقائياً صيغ التقارير والإشعارات الرسمية في العربية دون استخدام صيغ مزدوجة.
+            </div>
+            <div id="settingsTeacherGenderPrompt" style="display:none; margin-top:6px; padding:8px 10px; border-radius:8px; border:1px solid #DCE2E8; background:var(--surface-subtle); font-size:0.76rem; color:var(--text-main);" data-i18n="teacherGenderConfirmPrompt">
+              يرجى تأكيد اختيار الصيغة المفضلة (ذكر / أنثى) لتخصيص الإشعارات والتقارير العربية تلقائياً.
+            </div>
+          </div>
           <div class="form-group" style="margin-bottom:10px;">
             <label class="form-label" data-i18n="madrasaLogoLabel">شعار المدرسة / المركز (اختياري)</label>
             <div style="display:flex; align-items:center; gap:12px; margin-top:6px;">
@@ -487,6 +506,7 @@
   <script src="js/icons.js"></script>
   <script src="js/photo-store.js"></script>
   <script src="js/db.js"></script>
+<script src="js/gender-terms.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/app-lock.js"></script>
