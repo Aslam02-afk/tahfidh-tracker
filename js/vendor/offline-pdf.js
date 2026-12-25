@@ -137,17 +137,37 @@
   }
 
   function createA4PdfBlobFromCanvases(canvases, jpegQuality) {
-    const q = typeof jpegQuality === 'number' ? jpegQuality : 0.92;
+    const q = typeof jpegQuality === 'number' ? jpegQuality : 0.94;
+    if (!Array.isArray(canvases) || !canvases.length) {
+      throw new Error('No rendered pages available for PDF export');
+    }
     const descriptors = canvases.map(function (canvas) {
-      const dataUrl = canvas.toDataURL('image/jpeg', q);
+      if (!canvas) throw new Error('Missing canvas page for PDF export');
+      let dataUrl = '';
+      if (globalScope.TahfidhCanvasExport && typeof globalScope.TahfidhCanvasExport.canvasToJpegDataUrl === 'function') {
+        dataUrl = globalScope.TahfidhCanvasExport.canvasToJpegDataUrl(canvas, q);
+      } else {
+        dataUrl = canvas.toDataURL('image/jpeg', q);
+        if (!dataUrl || dataUrl === 'data:,' || dataUrl.indexOf(',') < 0) {
+          throw new Error('Failed to encode canvas page as JPEG');
+        }
+      }
+      const jpegBytes = dataUrlToUint8Array(dataUrl);
+      if (!jpegBytes || !jpegBytes.length) {
+        throw new Error('Encoded PDF page image is empty');
+      }
       return {
-        jpegBytes: dataUrlToUint8Array(dataUrl),
+        jpegBytes: jpegBytes,
         widthPx: canvas.width,
         heightPx: canvas.height
       };
     });
     const pdfBytes = buildA4PdfBytes(descriptors);
-    return new Blob([pdfBytes], { type: 'application/pdf' });
+    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+    if (!blob || !blob.size) {
+      throw new Error('Generated PDF file is empty');
+    }
+    return blob;
   }
 
   globalScope.OfflinePdfWriter = {

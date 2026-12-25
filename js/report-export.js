@@ -508,7 +508,10 @@
     const footerH = 70;
 
     function newPageCanvas(h) {
-      const created = createExportCanvas(W, Math.round(h), 2);
+      // Use 2x HiDPI for single PNG picture export (up to 2480px wide, clamped safely),
+      // and 1.5x (~225 DPI A4 = 1860x2631) for multi-page offline PDFs so mobile WebViews never OOM.
+      const prefScale = singleTallCanvas ? 2 : 1.5;
+      const created = createExportCanvas(W, Math.round(h), prefScale);
       const ctx = created.ctx;
       ctx.direction = dir;
       ctx.fillStyle = '#FFFFFF';
@@ -726,6 +729,9 @@
   }
 
   async function shareOrDownloadBlob(blob, filename, title) {
+    if (globalScope.TahfidhCanvasExport && typeof globalScope.TahfidhCanvasExport.shareOrDownloadFile === 'function') {
+      return await globalScope.TahfidhCanvasExport.shareOrDownloadFile(blob, filename, title);
+    }
     try {
       if (typeof File !== 'undefined' && navigator.canShare) {
         const file = new File([blob], filename, { type: blob.type });
@@ -743,8 +749,10 @@
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setTimeout(() => {
+      try { if (a.parentNode) a.parentNode.removeChild(a); } catch (_) {}
+      try { URL.revokeObjectURL(url); } catch (_) {}
+    }, 5000);
     return 'downloaded';
   }
 
@@ -1380,6 +1388,7 @@
       if (!btn || btn.disabled) return;
       const fmt = btn.dataset.seFmt;
       btn.disabled = true;
+      btn.classList.add('is-loading');
       try {
         const res = await exportSingleExam(studentId, classId, examId, fmt, isAr);
         if (res && res.ok) {
@@ -1389,8 +1398,14 @@
         } else if (res && res.message && typeof showToast === 'function') {
           showToast(res.message, 'error');
         }
+      } catch (err) {
+        console.error('[ReportExport] single exam export failed:', err);
+        if (typeof showToast === 'function') {
+          showToast((isAr ? 'تعذّر تصدير نتيجة الاختبار: ' : 'Exam export failed: ') + (err && err.message ? err.message : err), 'error');
+        }
       } finally {
         btn.disabled = false;
+        btn.classList.remove('is-loading');
       }
     });
   }

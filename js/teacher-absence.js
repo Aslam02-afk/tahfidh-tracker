@@ -792,14 +792,20 @@
   }
 
   function triggerBlobDownload(blob, filename) {
+    if (root.TahfidhCanvasExport && typeof root.TahfidhCanvasExport.triggerBlobDownload === 'function') {
+      root.TahfidhCanvasExport.triggerBlobDownload(blob, filename);
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setTimeout(() => {
+      try { if (a.parentNode) a.parentNode.removeChild(a); } catch (_) {}
+      try { URL.revokeObjectURL(url); } catch (_) {}
+    }, 5000);
   }
 
   function supportsCopyImage() {

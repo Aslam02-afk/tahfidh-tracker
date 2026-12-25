@@ -526,15 +526,18 @@
     const isBi = n.lang === 'bilingual';
     const isAr = n.lang === 'ar';
 
-    // Wait for Amiri Arabic font so ligatures & shaping render crisply on canvas
-    if (root.TahfidhCanvasExport && typeof root.TahfidhCanvasExport.ensureFontsReady === 'function') {
-      await root.TahfidhCanvasExport.ensureFontsReady('إشعار إجازة رسمي 0123456789');
+    // Wait for Amiri Arabic font so ligatures & shaping render crisply on canvas (timeout-guarded)
+    if (globalScope.TahfidhCanvasExport && typeof globalScope.TahfidhCanvasExport.ensureFontsReady === 'function') {
+      await globalScope.TahfidhCanvasExport.ensureFontsReady('إشعار إجازة رسمي 0123456789');
     } else if (typeof document !== 'undefined' && document.fonts) {
       try {
-        await Promise.all([
-          document.fonts.load('400 28px "Amiri"').catch(() => {}),
-          document.fonts.load('700 36px "Amiri"').catch(() => {}),
-          document.fonts.ready.catch(() => {})
+        await Promise.race([
+          Promise.all([
+            document.fonts.load('400 28px "Amiri"').catch(() => {}),
+            document.fonts.load('700 36px "Amiri"').catch(() => {}),
+            document.fonts.ready.catch(() => {})
+          ]),
+          new Promise(r => setTimeout(r, 1800))
         ]);
       } catch (_) {}
     }
@@ -600,11 +603,11 @@
     const neededH = INNER_PAD * 2 + headerH + 34 + greetingH + totalMetaH + (noteBoxH ? noteBoxH + 28 : 0) + 28 + footerH + 24;
     const H = Math.max(BASE_H, Math.ceil(neededH));
 
-    // Render crisp high-resolution canvas (2x HiDPI = 2160px wide, safely clamped <= 4096px / 15M px)
+    // Render crisp high-resolution canvas (2x HiDPI = 2160px wide, safely clamped <= 3840px / 12.5M px)
     let canvas;
     let ctx;
-    if (root.TahfidhCanvasExport && typeof root.TahfidhCanvasExport.createHiResCanvas === 'function') {
-      const created = root.TahfidhCanvasExport.createHiResCanvas(W, H, 2);
+    if (globalScope.TahfidhCanvasExport && typeof globalScope.TahfidhCanvasExport.createHiResCanvas === 'function') {
+      const created = globalScope.TahfidhCanvasExport.createHiResCanvas(W, H, 2);
       canvas = created.canvas;
       ctx = created.ctx;
     } else {
@@ -983,15 +986,25 @@
   }
 
   function canvasToPngBlob(canvas) {
-    if (root.TahfidhCanvasExport && typeof root.TahfidhCanvasExport.canvasToPngBlob === 'function') {
-      return root.TahfidhCanvasExport.canvasToPngBlob(canvas);
+    if (globalScope.TahfidhCanvasExport && typeof globalScope.TahfidhCanvasExport.canvasToPngBlob === 'function') {
+      return globalScope.TahfidhCanvasExport.canvasToPngBlob(canvas);
     }
     return new Promise(function (resolve, reject) {
       if (!canvas) { reject(new Error('missing_canvas')); return; }
       if (typeof canvas.toBlob === 'function') {
         canvas.toBlob(function (blob) {
-          if (blob) resolve(blob);
-          else reject(new Error('blob_failed'));
+          if (blob && blob.size > 0) resolve(blob);
+          else {
+            try {
+              const dataUrl = canvas.toDataURL('image/png');
+              const bin = atob(dataUrl.split(',')[1]);
+              const arr = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+              resolve(new Blob([arr], { type: 'image/png' }));
+            } catch (err) {
+              reject(err);
+            }
+          }
         }, 'image/png');
         return;
       }
@@ -1008,6 +1021,10 @@
   }
 
   function triggerBlobDownload(blob, filename) {
+    if (globalScope.TahfidhCanvasExport && typeof globalScope.TahfidhCanvasExport.triggerBlobDownload === 'function') {
+      globalScope.TahfidhCanvasExport.triggerBlobDownload(blob, filename);
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1017,7 +1034,7 @@
     setTimeout(function () {
       try { document.body.removeChild(a); } catch (_) {}
       try { URL.revokeObjectURL(url); } catch (_) {}
-    }, 1500);
+    }, 5000);
   }
 
   async function copyTextToClipboard(text) {

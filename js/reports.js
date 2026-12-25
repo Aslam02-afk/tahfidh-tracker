@@ -1019,11 +1019,57 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
         : 'For print or zero compression on WhatsApp/Telegram, download the PNG and send it as a File/Document.');
 
   const captureHelperScript =
+    "function _showReportErr(msg){" +
+      "var box=document.getElementById('reportErrBanner');" +
+      "if(box){box.textContent=msg;box.style.display='block';}" +
+      "console.error('[ReportExport]',msg);" +
+    "}" +
+    "function _clearReportErr(){var box=document.getElementById('reportErrBanner');if(box){box.textContent='';box.style.display='none';}}" +
+    "function _downloadBlobSafe(blob,filename){" +
+      "var url=URL.createObjectURL(blob);" +
+      "var a=document.createElement('a');" +
+      "a.href=url;a.download=filename;a.rel='noopener';a.style.display='none';" +
+      "document.body.appendChild(a);a.click();" +
+      "setTimeout(function(){try{if(a.parentNode)a.parentNode.removeChild(a);}catch(_){}try{URL.revokeObjectURL(url);}catch(_){}},5000);" +
+    "}" +
+    "async function _shareOrDownloadReport(blob,filename){" +
+      "if(!blob||!blob.size)throw new Error(" + JSON.stringify(isAr ? 'الملف الناتج فارغ.' : 'Generated file is empty.') + ");" +
+      "if(typeof File==='function'&&navigator.share&&navigator.canShare){" +
+        "try{" +
+          "var file=new File([blob],filename,{type:blob.type||'application/octet-stream'});" +
+          "if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});return 'shared';}" +
+        "}catch(shErr){" +
+          "if(shErr&&shErr.name==='AbortError')return 'cancelled';" +
+          "console.warn('[ReportExport] Web Share unavailable, falling back to download:',shErr&&shErr.message?shErr.message:shErr);" +
+        "}" +
+      "}" +
+      "_downloadBlobSafe(blob,filename);" +
+      "return 'downloaded';" +
+    "}" +
+    "function _canvasToPngBlobSafe(canvas){" +
+      "return new Promise(function(res,rej){" +
+        "if(!canvas||!canvas.width||!canvas.height){rej(new Error('Empty canvas'));return;}" +
+        "function byDataUrl(){" +
+          "try{" +
+            "var du=canvas.toDataURL('image/png');" +
+            "if(!du||du==='data:,'||du.indexOf(',')<0){rej(new Error('PNG encoding returned empty data'));return;}" +
+            "var bin=atob(du.split(',')[1]);var arr=new Uint8Array(bin.length);" +
+            "for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);" +
+            "var b=new Blob([arr],{type:'image/png'});" +
+            "if(b.size>0)res(b);else rej(new Error('PNG blob is empty'));" +
+          "}catch(err){rej(err);}" +
+        "}" +
+        "if(typeof canvas.toBlob==='function'){" +
+          "try{canvas.toBlob(function(b){if(b&&b.size>0)res(b);else byDataUrl();},'image/png');}catch(_){byDataUrl();}" +
+        "}else{byDataUrl();}" +
+      "});" +
+    "}" +
     "async function captureHighResReport(bgColor,prefScale){" +
-      "if(document.fonts){try{await Promise.allSettled([document.fonts.load('400 20px \"Amiri\"'),document.fonts.load('700 28px \"Amiri\"'),document.fonts.ready]);}catch(_){}}" +
+      "if(typeof html2canvas!=='function')throw new Error(" + JSON.stringify(isAr ? 'تعذّر تحميل محرك التصوير (يرجى التحقق من الاتصال بالإنترنت أو استخدام الطباعة).' : 'Image capture library unavailable (check connection or use Print).') + ");" +
+      "if(document.fonts){try{var fWork=(async function(){if(typeof document.fonts.load==='function'){await Promise.allSettled([document.fonts.load('400 20px \"Amiri\"'),document.fonts.load('700 28px \"Amiri\"')]);}if(document.fonts.ready)await document.fonts.ready;})();await Promise.race([fWork,new Promise(function(r){setTimeout(r,1800);})]);}catch(_){}}" +
       "var src=document.querySelector('.page');" +
       "var wrap=document.createElement('div');" +
-      "wrap.style.cssText='position:fixed;left:-99999px;top:0;width:1280px;margin:0;padding:0;background:'+bgColor+';transform:none;z-index:-1;';" +
+      "wrap.style.cssText='position:fixed;left:-10000px;top:0;width:1280px;margin:0;padding:0;background:'+bgColor+';transform:none;z-index:-1;';" +
       "var clone=src.cloneNode(true);" +
       "clone.style.cssText='width:1280px;max-width:1280px;margin:0;padding:36px 44px;box-sizing:border-box;background:'+bgColor+';transform:none;';" +
       "clone.querySelectorAll('.ta-label-full').forEach(function(el){el.style.display='inline';});" +
@@ -1031,18 +1077,54 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
       "wrap.appendChild(clone);document.body.appendChild(wrap);" +
       "try{" +
         "var lw=1280,lh=Math.max(600,Math.ceil(clone.scrollHeight));" +
-        "var maxE=4096,maxP=15000000,steps=[prefScale||2,2.5,2,1.75,1.5,1.25,1],sc=1;" +
+        "var maxE=3840,maxP=12500000,steps=[prefScale||2,2,1.75,1.5,1.25,1],sc=1;" +
         "for(var i=0;i<steps.length;i++){var s=steps[i];if(s>(prefScale||2))continue;var pw=Math.round(lw*s),ph=Math.round(lh*s);if(pw<=maxE&&ph<=maxE&&(pw*ph)<=maxP){sc=s;break;}}" +
         "if(Math.round(lw*sc)>maxE||Math.round(lh*sc)>maxE||(Math.round(lw*sc)*Math.round(lh*sc))>maxP){sc=Math.max(0.5,Math.floor(Math.min(maxE/lw,maxE/lh,Math.sqrt(maxP/(lw*lh)))*100)/100);}" +
-        "return await html2canvas(clone,{scale:sc,width:lw,height:lh,windowWidth:lw,windowHeight:lh,scrollX:0,scrollY:0,useCORS:true,logging:false,backgroundColor:bgColor});" +
-      "}finally{wrap.remove();}" +
+        "try{" +
+          "return await html2canvas(clone,{scale:sc,width:lw,height:lh,windowWidth:lw,windowHeight:lh,scrollX:0,scrollY:0,useCORS:true,allowTaint:false,logging:false,backgroundColor:bgColor});" +
+        "}catch(firstErr){" +
+          "clone.querySelectorAll('img').forEach(function(im){var s=im.getAttribute('src')||'';if(!/^data:image\\//i.test(s))im.remove();});" +
+          "return await html2canvas(clone,{scale:Math.min(sc,1.5),width:lw,height:lh,windowWidth:lw,windowHeight:lh,scrollX:0,scrollY:0,useCORS:true,allowTaint:false,logging:false,backgroundColor:bgColor});" +
+        "}" +
+      "}finally{if(wrap.parentNode)wrap.parentNode.removeChild(wrap);}" +
     "}";
 
   const shareScript = format === 'pdf'
     ? captureHelperScript +
-      "async function shareReport(){var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent='...';try{var canvas=await captureHighResReport('#FFFFFF',2);var imgData=canvas.toDataURL('image/jpeg',0.95);var pdf=new window.jspdf.jsPDF({orientation:'p',unit:'mm',format:'a4'});var pw=pdf.internal.pageSize.getWidth();var ph=pdf.internal.pageSize.getHeight();var ih=(canvas.height*pw)/canvas.width;var y=0;while(y<ih){if(y>0)pdf.addPage();pdf.addImage(imgData,'JPEG',0,-y,pw,ih);y+=ph;}var blob=pdf.output('blob');var file=new File([blob],'tahfidh-report.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{pdf.save('tahfidh-report.pdf');}}catch(e){if(!e||e.name!=='AbortError')alert(e&&e.message?e.message:String(e));}finally{btn.disabled=false;btn.innerHTML=orig;}}"
+      "async function shareReport(){" +
+        "var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent=" + JSON.stringify(isAr ? 'جاري التجهيز...' : 'Generating...') + ";_clearReportErr();" +
+        "try{" +
+          "var canvas=await captureHighResReport('#FFFFFF',2);" +
+          "var blob=null;" +
+          "if(window.jspdf&&window.jspdf.jsPDF){" +
+            "var imgData=canvas.toDataURL('image/jpeg',0.95);" +
+            "if(!imgData||imgData==='data:,')throw new Error('Canvas PDF encoding failed');" +
+            "var pdf=new window.jspdf.jsPDF({orientation:'p',unit:'mm',format:'a4'});" +
+            "var pw=pdf.internal.pageSize.getWidth();var ph=pdf.internal.pageSize.getHeight();" +
+            "var ih=(canvas.height*pw)/canvas.width;var y=0;" +
+            "while(y<ih){if(y>0)pdf.addPage();pdf.addImage(imgData,'JPEG',0,-y,pw,ih);y+=ph;}" +
+            "blob=pdf.output('blob');" +
+          "}else if(window.OfflinePdfWriter&&typeof window.OfflinePdfWriter.createA4PdfBlobFromCanvases==='function'){" +
+            "blob=window.OfflinePdfWriter.createA4PdfBlobFromCanvases([canvas],0.94);" +
+          "}else{" +
+            "throw new Error(" + JSON.stringify(isAr ? 'تعذّر تحميل محرك PDF. يرجى استخدام زر الطباعة.' : 'PDF engine unavailable. Please try Print.') + ");" +
+          "}" +
+          "await _shareOrDownloadReport(blob,'tahfidh-report.pdf');" +
+        "}catch(e){" +
+          "if(!e||e.name!=='AbortError'){_showReportErr(" + JSON.stringify(isAr ? 'تعذّر إنشاء ملف PDF: ' : 'PDF export failed: ') + "+(e&&e.message?e.message:String(e)));}" +
+        "}finally{btn.disabled=false;btn.innerHTML=orig;}" +
+      "}"
     : captureHelperScript +
-      "async function shareReport(){var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent='...';try{var canvas=await captureHighResReport('#FFFFFF',2);var blob=await new Promise(function(res,rej){canvas.toBlob(function(b){if(b)res(b);else rej(new Error('PNG export failed'));},'image/png');});var file=new File([blob],'tahfidh-report.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:document.title});}else{var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tahfidh-report.png';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},3000);}}catch(e){if(!e||e.name!=='AbortError')alert(e&&e.message?e.message:String(e));}finally{btn.disabled=false;btn.innerHTML=orig;}}";
+      "async function shareReport(){" +
+        "var btn=document.getElementById('shareBtn');var orig=btn.innerHTML;btn.disabled=true;btn.textContent=" + JSON.stringify(isAr ? 'جاري التجهيز...' : 'Generating...') + ";_clearReportErr();" +
+        "try{" +
+          "var canvas=await captureHighResReport('#FFFFFF',2);" +
+          "var blob=await _canvasToPngBlobSafe(canvas);" +
+          "await _shareOrDownloadReport(blob,'tahfidh-report.png');" +
+        "}catch(e){" +
+          "if(!e||e.name!=='AbortError'){_showReportErr(" + JSON.stringify(isAr ? 'تعذّر إنشاء صورة PNG: ' : 'PNG export failed: ') + "+(e&&e.message?e.message:String(e)));}" +
+        "}finally{btn.disabled=false;btn.innerHTML=orig;}" +
+      "}";
 
   const periodExamsHtml = (function() {
     const pExams = (student && student.id && typeof getStudentExams === 'function')
@@ -1091,6 +1173,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
 
   return '<!DOCTYPE html><html dir="' + dir + '" lang="' + (isAr ? 'ar' : 'en') + '"><head>'
     + '<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + (fontOrigin ? '<base href="' + fontOrigin + '/">' : '')
     + '<title>' + escapeHtml(title) + ' – ' + escapeHtml(student.name) + '</title>'
     + '<style>'
     + amiriCss
@@ -1125,6 +1208,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '<button class="btn-close" onclick="window.close()">' + closeSvg + ' ' + (isAr ? 'إغلاق' : 'Close') + '</button>'
     + '</div>'
     + (format !== 'pdf' ? '<div class="action-bar-tip">' + escapeHtml(tipText) + '</div>' : '')
+    + '<div id="reportErrBanner" role="alert" style="display:none;width:100%;max-width:640px;padding:8px 12px;border-radius:8px;background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;font-size:0.8rem;font-weight:700;text-align:center;"></div>'
     + '</div>'
     + '<div class="page">'
     + '<div style="text-align:center;padding:24px 0 16px;">'
@@ -1186,6 +1270,7 @@ function buildReportHTML(student, halaqah, records, skipTahfidh, isAr, locale, t
     + '</div>'
     + '<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous"><\/script>'
     + (format === 'pdf' ? '<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"><\/script>' : '')
+    + (format === 'pdf' ? '<script src="' + (fontOrigin ? fontOrigin + '/' : '') + 'js/vendor/offline-pdf.js"><\/script>' : '')
     + '<script>' + shareScript + '<\/script>'
     + '</body></html>';
 }
