@@ -51,6 +51,7 @@
     .class-header-trigger {
       flex: 1;
       min-width: 0;
+      min-height: 44px;
       background: transparent;
       border: none;
       color: #fff;
@@ -235,19 +236,19 @@
     }
 
     .summary-pill-weekly {
-      background: rgba(198, 106, 28, 0.1);
-      color: var(--color-accent);
-      border: 1px solid rgba(198, 106, 28, 0.28);
+      background: var(--status-warn-bg);
+      color: var(--status-warn-fg);
+      border: 1px solid rgba(138, 75, 8, 0.30);
     }
 
     .summary-pill-weekly:hover {
-      background: rgba(198, 106, 28, 0.16);
+      background: rgba(180, 83, 9, 0.18);
     }
 
     html.dark .summary-pill-weekly {
-      background: rgba(198, 106, 28, 0.2);
-      color: #FDBA74;
-      border-color: rgba(198, 106, 28, 0.38);
+      background: var(--status-warn-bg);
+      color: var(--status-warn-fg);
+      border-color: rgba(252, 211, 77, 0.38);
     }
 
     .summary-pill-monthly {
@@ -362,7 +363,7 @@
   <div class="standalone-search-wrap">
     <label class="sr-only" for="searchInput" data-i18n="searchStudent">بحث عن طالب</label>
     <input id="searchInput" class="form-input" data-i18n-ph="searchPlaceholder" placeholder="اكتب اسم الطالب..." />
-    <img src="icons/search icon.svg" class="standalone-search-icon" alt="">
+    <span class="standalone-search-icon" data-tt-icon="search" data-tt-size="18" aria-hidden="true"></span>
     <button type="button" id="addStudentBarBtn" class="search-bar-add-btn" data-i18n-aria="addStudentBtnLabel" data-i18n-title="addStudentBtnLabel" aria-label="إضافة طالب" title="إضافة طالب">
       <span data-tt-icon="user-plus" data-tt-size="18"></span>
     </button>
@@ -384,6 +385,7 @@
 <script src="js/nav.js"></script>
 <script src="js/exam.js"></script>
 <script src="js/teacher-absence.js"></script>
+<script src="js/vendor/offline-pdf.js"></script>
 <script src="js/reports.js"></script>
 <script src="js/export.js"></script>
 <script src="js/class.js"></script>

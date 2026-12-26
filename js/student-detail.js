@@ -39,12 +39,19 @@
 
   function attBadge(att) {
     if (att === 'teacher_absent') {
-      return `<span style="background:#F8F5EC; color:#132B47; border:1px solid rgba(212,175,74,0.6); padding:3px 10px; border-radius:6px; font-size:0.78rem; font-weight:800;">${escapeHtml(t('teacherAbsenceCellLabel'))}</span>`;
+      return `<span class="att-badge att-badge--teacher-absent">${escapeHtml(t('teacherAbsenceCellLabel'))}</span>`;
     }
-    var bg    = att === 'absent'  ? '#FEE2E2' : att === 'late' ? '#FEF3C7' : att === 'excused' ? '#EFF6FF' : att === 'present' ? '#F0FDF4' : 'var(--bg)';
-    var color = att === 'absent'  ? '#B91C1C' : att === 'late' ? '#B45309' : att === 'excused' ? '#1D4ED8' : att === 'present' ? '#15803D' : 'var(--text)';
-    var text  = att === 'absent'  ? t('absent') : att === 'late' ? t('lateLabel') : att === 'excused' ? t('excused') : att === 'present' ? t('present') : '—';
-    return `<span style="background:${bg}; color:${color}; padding:3px 10px; border-radius:6px; font-size:0.78rem; font-weight:700;">${text}</span>`;
+    var cls  = att === 'absent'  ? 'att-badge--absent'
+             : att === 'late'    ? 'att-badge--late'
+             : att === 'excused' ? 'att-badge--excused'
+             : att === 'present' ? 'att-badge--present'
+             : 'att-badge--neutral';
+    var text = att === 'absent'  ? t('absent')
+             : att === 'late'    ? t('lateLabel')
+             : att === 'excused' ? t('excused')
+             : att === 'present' ? t('present')
+             : '—';
+    return `<span class="att-badge ${cls}">${escapeHtml(text)}</span>`;
   }
 
   function getWeekStartStr() {
@@ -224,25 +231,25 @@
 
     // --- 4-Tab Bar (Overview / Records / Exams / Progress) ---
     html += `
-      <div style="display:flex; background:var(--card-bg); border-bottom:2px solid var(--border); margin-bottom:4px; overflow-x:auto;">
-        <button id="tabBtn-overview" onclick="showTab('overview')"
-          style="flex:1; min-width:74px; padding:0.7rem 0.35rem; border:none; background:none; font-weight:700; font-size:0.8rem; cursor:pointer; color:var(--primary); border-bottom:2px solid var(--primary); margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
-          <img src="icons/user icon.svg" style="width:15px; height:15px;" alt="">
+      <div class="student-tab-bar">
+        <button id="tabBtn-overview" class="student-tab-btn" onclick="showTab('overview')"
+          style="color:var(--primary); border-bottom:2px solid var(--primary);">
+          ${iconSvg('user', { size: 15 })}
           <span>${escapeHtml(t('tabOverview'))}</span>
         </button>
-        <button id="tabBtn-records" onclick="showTab('records')"
-          style="flex:1; min-width:74px; padding:0.7rem 0.35rem; border:none; background:none; font-weight:700; font-size:0.8rem; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
-          <img src="icons/history icon.svg" style="width:15px; height:15px;" alt="">
+        <button id="tabBtn-records" class="student-tab-btn" onclick="showTab('records')"
+          style="color:var(--text-muted); border-bottom:2px solid transparent;">
+          ${iconSvg('history', { size: 15 })}
           <span>${escapeHtml(t('tabRecords'))}</span>
         </button>
-        <button id="tabBtn-exams" onclick="showTab('exams')"
-          style="flex:1; min-width:74px; padding:0.7rem 0.35rem; border:none; background:none; font-weight:700; font-size:0.8rem; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
-          <img src="icons/certificate icon.svg" style="width:15px; height:15px;" alt="">
+        <button id="tabBtn-exams" class="student-tab-btn" onclick="showTab('exams')"
+          style="color:var(--text-muted); border-bottom:2px solid transparent;">
+          ${iconSvg('award', { size: 15 })}
           <span>${escapeHtml(t('tabExams'))}${allExams.length ? ' (' + allExams.length + ')' : ''}</span>
         </button>
-        <button id="tabBtn-progress" onclick="showTab('progress')"
-          style="flex:1; min-width:74px; padding:0.7rem 0.35rem; border:none; background:none; font-weight:700; font-size:0.8rem; cursor:pointer; color:var(--text-muted); border-bottom:2px solid transparent; margin-bottom:-2px; display:flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
-          <img src="icons/chart icon.svg" style="width:15px; height:15px;" alt="">
+        <button id="tabBtn-progress" class="student-tab-btn" onclick="showTab('progress')"
+          style="color:var(--text-muted); border-bottom:2px solid transparent;">
+          ${iconSvg('bar-chart', { size: 15 })}
           <span>${escapeHtml(t('tabProgress'))}</span>
         </button>
       </div>`;
@@ -291,13 +298,13 @@
       <section class="card">
         <h3 style="margin-bottom:10px; font-size:1rem;">${escapeHtml(t('attendanceSummary'))}</h3>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem;">
-          <div style="background:#FEE2E2; padding:12px; border-radius:10px; text-align:center;">
-            <div style="font-size:1.4rem; font-weight:900; color:#DC2626;">${ovAbsentCount}</div>
-            <div style="color:#DC2626; font-size:0.78rem; margin-top:2px;">${escapeHtml(t('totalAbsences'))}</div>
+          <div class="stat-tile stat-tile--danger">
+            <div class="stat-tile-val">${ovAbsentCount}</div>
+            <div class="stat-tile-lbl">${escapeHtml(t('totalAbsences'))}</div>
           </div>
-          <div style="background:#FEF3C7; padding:12px; border-radius:10px; text-align:center;">
-            <div style="font-size:1.4rem; font-weight:900; color:#D97706;">${ovLateCount}</div>
-            <div style="color:#D97706; font-size:0.78rem; margin-top:2px;">${escapeHtml(t('totalLate'))}</div>
+          <div class="stat-tile stat-tile--warn">
+            <div class="stat-tile-val">${ovLateCount}</div>
+            <div class="stat-tile-lbl">${escapeHtml(t('totalLate'))}</div>
           </div>
         </div>
       </section>`;

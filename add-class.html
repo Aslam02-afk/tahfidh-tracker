@@ -46,16 +46,16 @@
       <div class="form-group">
         <label class="form-label" data-i18n="teacherPhotoLabel">شعار الحلقة (اختياري)</label>
         <div style="display:flex; align-items:center; gap:14px; margin-top:6px;">
-          <img id="teacherPhotoPreview" src="icons/Quran icon.svg" alt=""
-            style="width:64px; height:64px; border-radius:50%; object-fit:cover; border:2px solid var(--border); background:var(--bg); flex-shrink:0;" />
+          <div class="class-logo-preview-wrap"><img id="teacherPhotoPreview" src="" alt="" style="display:none; width:100%; height:100%; object-fit:cover;" /><span id="teacherPhotoPlaceholder" data-tt-icon="book-open" data-tt-size="26" style="color:var(--text-brand); display:inline-flex;"></span></div>
+            <!-- photo preview styled by .class-logo-preview-wrap -->
           <div style="display:flex; flex-direction:column; gap:8px; flex:1;">
             <label class="btn btn-secondary" for="teacherPhotoInput"
               style="cursor:pointer; padding:0.4rem 1rem; font-size:0.85rem; text-align:center; display:block; margin:0;"
               data-i18n="uploadPhoto">رفع صورة</label>
             <input type="file" id="teacherPhotoInput" accept="image/*" style="display:none;"
               onchange="handleTeacherPhoto(this)" />
-            <button type="button" id="teacherPhotoClearBtn" class="btn" onclick="clearTeacherPhoto()"
-              style="display:none; padding:0.4rem 1rem; font-size:0.85rem; background:#FEE2E2; color:#DC2626; margin:0;"
+            <button type="button" id="teacherPhotoClearBtn" class="btn btn-danger-soft" onclick="clearTeacherPhoto()"
+              style="display:none; padding:0.4rem 1rem; font-size:0.85rem; margin:0;"
               data-i18n="removePhoto">حذف الصورة</button>
           </div>
         </div>
@@ -200,7 +200,7 @@
       <div class="form-group" style="border-top:2px solid var(--border); padding-top:16px; margin-top:8px;">
         <div style="display:flex; align-items:center; justify-content:space-between;">
           <label class="form-label" style="margin:0; display:flex; align-items:center; gap:6px;">
-            <img src="icons/fee icon.svg" style="width:18px;height:18px;vertical-align:middle;" alt="">
+            <span data-tt-icon="credit-card" data-tt-size="18" style="color:var(--text-brand); display:inline-flex;"></span>
             <span data-i18n="feeSystemLabel">نظام الرسوم</span>
           </label>
           <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
@@ -241,9 +241,9 @@
           <input id="feeBankAccount" class="form-input" data-i18n-ph="bankAccountPh" placeholder="رقم الحساب / IBAN" />
         </div>
         <div class="form-group">
-          <label class="form-label" style="display:flex; align-items:center; gap:6px;"><img src="icons/wallet icon.svg"
-              style="width:16px; height:16px;" alt=""> <span data-i18n="eWalletOpt">المحفظة الإلكترونية (اختياري)</span></label>
-          <input id="feeStcNumber" class="form-input" data-i18n-ph="eWalletPh" placeholder="رقم الجوال أو المحفظة" />
+          <label class="form-label" for="feeStcNumber" style="display:flex; align-items:center; gap:6px;"><span data-tt-icon="wallet" data-tt-size="16" style="color:var(--text-brand); display:inline-flex;"></span> <span data-i18n="eWalletOpt">رقم المحفظة (اختياري)</span></label>
+          <input id="feeStcNumber" class="form-input" data-i18n-ph="eWalletPh" placeholder="رقم المحفظة أو الجوال" />
+
         </div>
       </div>
 

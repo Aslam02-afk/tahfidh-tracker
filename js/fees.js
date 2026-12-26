@@ -240,37 +240,84 @@
 
   // ── WhatsApp messages ─────────────────────────────────────────────────────
 
+  function normalizePaymentMethod(method) {
+    const clean = String(method || '').trim().toLowerCase();
+    const compact = clean.replace(/[\s_-]+/g, '');
+    if (compact === 'stc' || compact === 'stcpay' || compact === 'wallet') {
+      return 'wallet';
+    }
+    return clean;
+  }
+
   function getMethodLabel(method, isAr) {
+    const norm = normalizePaymentMethod(method);
     const map = {
       bank: isAr ? 'تحويل بنكي' : 'Bank transfer',
-      wallet: isAr ? 'محفظة إلكترونية' : 'Digital Wallet',
-      stc: 'STC Pay',
+      wallet: isAr ? 'المحفظة' : 'Wallet',
       cash: isAr ? 'نقداً' : 'Cash'
     };
-    return map[method] || method;
+    return map[norm] || method;
+  }
+
+  function _resolveStudentTerm(student, halaqah, isAr) {
+    if (!isAr) return 'student';
+    const GT = typeof window !== 'undefined' ? window.TahfidhGenderTerms : null;
+    if (GT && typeof GT.resolveStudentGender === 'function' && typeof GT.getStudentTerms === 'function') {
+      const sg = GT.resolveStudentGender(student, halaqah);
+      return GT.getStudentTerms(sg).label;
+    }
+    const isFem = student && (student.gender === 'أنثى' || student.gender === 'female' || student.gender === 'Female');
+    return isFem ? 'الطالبة' : 'الطالب';
+  }
+
+  function formatPaymentReceiptMessage(student, halaqah, months, amount, method, isAr) {
+    const currency = (halaqah && halaqah.feeCurrency) || '';
+    const periodLabels = (months || []).map(m => getPeriodLabel(m, halaqah && halaqah.feePeriod, isAr)).join('، ');
+    const methodLabel  = getMethodLabel(method, isAr);
+    const stLabel      = _resolveStudentTerm(student, halaqah, isAr);
+    const className    = (halaqah && halaqah.name) || '';
+
+    return isAr
+      ? `السلام عليكم ورحمة الله،\n\nتم استلام مبلغ *${amount} ${currency}* من رسوم ${stLabel} *${student.name}*.\n\nالفترة: ${periodLabels}\nطريقة الدفع: ${methodLabel}\n\nشكراً لكم\n— ${className}`
+      : `Assalamu Alaikum,\n\nPayment of *${amount} ${currency}* received for student *${student.name}*.\n\nCovers: ${periodLabels}\nMethod: ${methodLabel}\n\nThank you\n— ${className}`;
+  }
+
+  function formatFeeReminderMessage(student, halaqah, summary, isAr) {
+    const currency     = (halaqah && halaqah.feeCurrency) || '';
+    const periodLabels = (summary.unpaidPeriods || []).map(p => getPeriodLabel(p, halaqah && halaqah.feePeriod, isAr)).join('، ');
+    const balance      = summary.balance;
+    const stLabel      = _resolveStudentTerm(student, halaqah, isAr);
+    const className    = (halaqah && halaqah.name) || '';
+
+    let paymentDetails = '';
+    if (halaqah && (halaqah.feeBankName || halaqah.feeBankAccount)) {
+      paymentDetails += isAr
+        ? `\nالبنك: ${halaqah.feeBankName || '—'}\nرقم الحساب: ${halaqah.feeBankAccount || '—'}`
+        : `\nBank: ${halaqah.feeBankName || '—'}\nAccount: ${halaqah.feeBankAccount || '—'}`;
+    }
+    if (halaqah && halaqah.feeStcNumber) {
+      paymentDetails += isAr
+        ? `\nالمحفظة: ${halaqah.feeStcNumber}`
+        : `\nWallet: ${halaqah.feeStcNumber}`;
+    }
+
+    return isAr
+      ? `السلام عليكم ورحمة الله،\n\nنود تذكيركم بأن رسوم ${stLabel} *${student.name}* غير مسددة للفترات التالية:\n${periodLabels}\n\nالمبلغ المستحق: *${balance} ${currency}*${paymentDetails}\n\nيرجى التكرم بالسداد في أقرب وقت ممكن.\nجزاكم الله خيراً\n— ${className}`
+      : `Assalamu Alaikum,\n\nThis is a reminder that fees for student *${student.name}* are outstanding for:\n${periodLabels}\n\nAmount due: *${balance} ${currency}*${paymentDetails}\n\nPlease arrange payment at your earliest convenience.\nJazakum Allah Khayran\n— ${className}`;
   }
 
   function sendPaymentReceipt(student, months, amount, method) {
     const phone = (student.phone || '').replace(/[^0-9]/g, '');
     if (!phone) return;
-    const isAr    = getLang() === 'ar';
-    const halaqah = _halaqah;
-    const currency = halaqah.feeCurrency || '';
-
-    const periodLabels = months.map(m => getPeriodLabel(m, halaqah.feePeriod, isAr)).join('، ');
-    const methodLabel  = getMethodLabel(method, isAr);
-
-    const msg = isAr
-      ? `السلام عليكم ورحمة الله،\n\nتم استلام مبلغ *${amount} ${currency}* من رسوم الطالب *${student.name}*.\n\n📅 يغطي الفترة: ${periodLabels}\n💳 طريقة الدفع: ${methodLabel}\n\nشكراً لكم ✅\n— ${halaqah.name}`
-      : `Assalamu Alaikum,\n\nPayment of *${amount} ${currency}* received for student *${student.name}*.\n\n📅 Covers: ${periodLabels}\n💳 Method: ${methodLabel}\n\nThank you ✅\n— ${halaqah.name}`;
-
+    const isAr = getLang() === 'ar';
+    const msg  = formatPaymentReceiptMessage(student, _halaqah, months, amount, method, isAr);
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
   }
 
   window.sendFeeReminder = function() {
     if (!_student || !_halaqah) return;
-    const isAr    = getLang() === 'ar';
-    const phone   = (_student.phone || '').replace(/[^0-9]/g, '');
+    const isAr  = getLang() === 'ar';
+    const phone = (_student.phone || '').replace(/[^0-9]/g, '');
     if (!phone) {
       showToast(isAr ? 'لا يوجد رقم هاتف مسجل لولي الأمر لهذا الطالب' : 'No parent phone number registered for this student', 'warn');
       return;
@@ -281,26 +328,18 @@
       return;
     }
 
-    const currency     = _halaqah.feeCurrency || '';
-    const periodLabels = summary.unpaidPeriods.map(p => getPeriodLabel(p, _halaqah.feePeriod, isAr)).join('، ');
-    const balance      = summary.balance;
-
-    let paymentDetails = '';
-    if (_halaqah.feeBankName || _halaqah.feeBankAccount) {
-      paymentDetails += isAr
-        ? `\n🏦 البنك: ${_halaqah.feeBankName || '—'}\n💳 رقم الحساب: ${_halaqah.feeBankAccount || '—'}`
-        : `\n🏦 Bank: ${_halaqah.feeBankName || '—'}\n💳 Account: ${_halaqah.feeBankAccount || '—'}`;
-    }
-    if (_halaqah.feeStcNumber) {
-      paymentDetails += `\n📱 STC Pay: ${_halaqah.feeStcNumber}`;
-    }
-
-    const msg = isAr
-      ? `السلام عليكم ورحمة الله،\n\nنود تذكيركم بأن رسوم الطالب *${_student.name}* غير مسددة للفترات التالية:\n📅 ${periodLabels}\n\n💰 المبلغ المستحق: *${balance} ${currency}*${paymentDetails}\n\nيرجى التكرم بالسداد في أقرب وقت ممكن.\nجزاكم الله خيراً 🙏\n— ${_halaqah.name}`
-      : `Assalamu Alaikum,\n\nThis is a reminder that fees for student *${_student.name}* are outstanding for:\n📅 ${periodLabels}\n\n💰 Amount due: *${balance} ${currency}*${paymentDetails}\n\nPlease arrange payment at your earliest convenience.\nJazakum Allah Khayran 🙏\n— ${_halaqah.name}`;
-
+    const msg = formatFeeReminderMessage(_student, _halaqah, summary, isAr);
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
   };
+
+  if (typeof window !== 'undefined') {
+    window.TahfidhFees = {
+      normalizePaymentMethod,
+      getMethodLabel,
+      formatPaymentReceiptMessage,
+      formatFeeReminderMessage
+    };
+  }
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -355,7 +394,7 @@
           const href = `fees.html?studentId=${encodeURIComponent(st.id)}&classId=${encodeURIComponent(_halaqah.id)}`;
           return `<a href="${href}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 4px; border-bottom:1px solid var(--border); color:inherit; text-decoration:none;">
             <span style="font-weight:800; font-size:0.92rem;">${escapeHtml(st.name)}</span>
-            <span style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:800; color:${bal.balance > 0 ? '#DC2626' : '#16A34A'};">
+            <span style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:800; color:${bal.balance > 0 ? 'var(--status-danger-fg)' : 'var(--status-success-fg)'};">
               <span>${escapeHtml(bal.balance)} ${escapeHtml(_halaqah.feeCurrency || '')}</span>
               ${chevSvg}
             </span>
@@ -418,7 +457,7 @@
           onclick="openPaymentModal()">
           ${walletSvg} <span>${isAr ? 'تسجيل دفعة' : 'Record Payment'}</span>
         </button>
-        <button class="btn" style="flex:1; padding:0.75rem; font-size:0.9rem; background:#FEF3C7; color:#92400E; display:flex; align-items:center; justify-content:center; gap:6px;"
+        <button class="btn btn-warn-soft" style="flex:1; padding:0.75rem; font-size:0.9rem; display:flex; align-items:center; justify-content:center; gap:6px;"
           onclick="sendFeeReminder()">
           ${bellSvg} <span>${isAr ? 'إرسال تذكير' : 'Send Reminder'}</span>
         </button>
@@ -470,7 +509,7 @@
           if (payment) {
             const pGreg = new Date(payment.date + 'T00:00:00').toLocaleDateString(isAr ? 'ar-SA' : 'en-US', { year:'numeric', month:'short', day:'numeric', calendar: 'gregory' });
             const pHijri = typeof formatHijriDate === 'function' ? formatHijriDate(payment.date, { lang: isAr ? 'ar' : 'en' }) : '';
-            paymentInfo = `<div style="font-size:0.72rem; color:#16A34A; margin-top:2px;">
+            paymentInfo = `<div style="font-size:0.75rem; color:var(--status-success-fg); margin-top:2px;">
               ${escapeHtml(pGreg)}${pHijri ? ' · ' + escapeHtml(pHijri) : ''}
               · ${escapeHtml(getMethodLabel(payment.method, isAr))}
               · ${escapeHtml(payment.amount)} ${safeCurrency}
@@ -478,18 +517,21 @@
           }
         }
 
+        const periodIconSvg = typeof ttIcon === 'function'
+          ? ttIcon(isPaid ? 'check-circle' : 'x-circle', { size: 20 })
+          : '';
         html += `
           <div style="display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border);">
-            <div><img src="icons/${isPaid ? 'check-circle icon.svg' : 'x-circle icon.svg'}" style="width:22px; height:22px;" alt=""></div>
+            <div style="color:${isPaid ? 'var(--status-success-fg)' : 'var(--status-danger-fg)'}; display:inline-flex;">${periodIconSvg}</div>
             <div style="flex:1;">
               <div style="font-size:0.88rem; font-weight:700;">${escapeHtml(label)}</div>
               ${paymentInfo}
             </div>
             <div style="text-align:end;">
-              <div style="font-size:0.85rem; font-weight:700; color:${isPaid ? '#16A34A' : '#DC2626'};">
+              <div style="font-size:0.85rem; font-weight:700; color:${isPaid ? 'var(--status-success-fg)' : 'var(--status-danger-fg)'};">
                 ${escapeHtml(_student.feeAmount || 0)} ${safeCurrency}
               </div>
-              <div style="font-size:0.72rem; color:${isPaid ? '#16A34A' : '#DC2626'};">
+              <div style="font-size:0.75rem; font-weight:700; color:${isPaid ? 'var(--status-success-fg)' : 'var(--status-danger-fg)'};">
                 ${isPaid ? (isAr ? 'مدفوع' : 'Paid') : (isAr ? 'غير مدفوع' : 'Unpaid')}
               </div>
             </div>
@@ -502,6 +544,8 @@
     // ── Payment history ──
     const payments = (_student.feePayments || []).slice().reverse();
     if (payments.length) {
+      const histReceiptSvg = typeof ttIcon === 'function' ? ttIcon('receipt', { size: 20 }) : '';
+      const trashSvg = typeof ttIcon === 'function' ? ttIcon('trash', { size: 17 }) : '';
       html += `<section class="card">
         <div style="font-size:0.95rem; font-weight:800; margin-bottom:12px;">
           ${isAr ? 'سجل المدفوعات' : 'Payment History'}
@@ -511,14 +555,14 @@
         const hijriStr = typeof formatHijriDate === 'function' ? formatHijriDate(p.date, { lang: isAr ? 'ar' : 'en' }) : '';
         html += `
           <div style="display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border);">
-            <div><img src="icons/receipt icon.svg" style="width:20px; height:20px;" alt=""></div>
+            <div style="color:var(--text-muted); display:inline-flex;">${histReceiptSvg}</div>
             <div style="flex:1;">
               <div style="font-size:0.88rem; font-weight:700;">${escapeHtml(p.amount)} ${safeCurrency}</div>
               <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(dateStr)}${hijriStr ? ' · ' + escapeHtml(hijriStr) : ''} · ${escapeHtml(getMethodLabel(p.method, isAr))}</div>
               <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml((p.months || []).map(m => getPeriodLabel(m, _halaqah.feePeriod, isAr)).join('، '))}</div>
             </div>
-            <button type="button" class="btn" style="background:#FEE2E2; padding:0.35rem 0.55rem;" data-delete-payment="${escapeHtml(p.id)}" title="${isAr ? 'حذف' : 'Delete'}">
-              <img src="icons/delete icon.svg" style="width:16px; height:16px;" alt="">
+            <button type="button" class="btn btn-danger-soft fee-del-btn" data-delete-payment="${escapeHtml(p.id)}" aria-label="${isAr ? 'حذف الدفعة' : 'Delete payment'}" title="${isAr ? 'حذف' : 'Delete'}">
+              ${trashSvg}
             </button>
           </div>`;
       });

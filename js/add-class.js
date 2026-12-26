@@ -57,13 +57,25 @@
   };
 
   // ── Photo ─────────────────────────────────────────────────────────────────
+  function syncTeacherPhotoPreview(src) {
+    var img = qs('teacherPhotoPreview');
+    var ph = qs('teacherPhotoPlaceholder');
+    if (src) {
+      if (img) { img.src = src; img.style.display = 'block'; }
+      if (ph) ph.style.display = 'none';
+    } else {
+      if (img) { img.src = ''; img.style.display = 'none'; }
+      if (ph) ph.style.display = 'inline-flex';
+    }
+  }
+
   window.handleTeacherPhoto = function(input) {
     const file = input.files[0];
     if (!file) return;
     compressImageFile(file, 256, 0.75)
       .then(function(dataUrl) {
         teacherPhotoBase64 = dataUrl;
-        qs('teacherPhotoPreview').src = teacherPhotoBase64;
+        syncTeacherPhotoPreview(teacherPhotoBase64);
         qs('teacherPhotoClearBtn').style.display = 'block';
       })
       .catch(function() {
@@ -74,7 +86,7 @@
 
   window.clearTeacherPhoto = function() {
     teacherPhotoBase64 = '';
-    qs('teacherPhotoPreview').src = 'icons/Quran icon.svg';
+    syncTeacherPhotoPreview('');
     qs('teacherPhotoClearBtn').style.display = 'none';
     qs('teacherPhotoInput').value = '';
   };
@@ -161,13 +173,13 @@
 
       if (safePhotoUrl(h.teacherPhoto)) {
         teacherPhotoBase64 = safePhotoUrl(h.teacherPhoto);
-        qs('teacherPhotoPreview').src = teacherPhotoBase64;
+        syncTeacherPhotoPreview(teacherPhotoBase64);
         qs('teacherPhotoClearBtn').style.display = 'block';
       } else if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(h.teacherPhoto)) {
         TahfidhPhotoStore.getPhoto(h.teacherPhoto).then(function(url) {
           if (url && !teacherPhotoBase64) {
             teacherPhotoBase64 = url;
-            qs('teacherPhotoPreview').src = url;
+            syncTeacherPhotoPreview(url);
             qs('teacherPhotoClearBtn').style.display = 'block';
           }
         });

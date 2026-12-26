@@ -187,25 +187,23 @@
         const periods = getFeePeriods(s.feeStartMonth, halaqah.feePeriod);
         const hasBalance = periods.some(key => !paidPeriods.has(key));
 
-        const feeColor = hasBalance
-          ? 'invert(27%) sepia(51%) saturate(2878%) hue-rotate(346deg)' // red
-          : 'invert(48%) sepia(79%) saturate(476%) hue-rotate(86deg)';  // green
+        const feeToneCls = hasBalance ? 'student-fee-btn--due' : 'student-fee-btn--paid';
         feeIcon = `
-          <button type="button" style="background:none; border:none; cursor:pointer; padding:2px;"
+          <button type="button" class="student-fee-btn ${feeToneCls}"
             data-action="open-fees" data-student-id="${safeStudentId}" aria-label="${escapeHtml(getLang() === 'en' ? 'Student fees' : 'رسوم الطالب')}">
-            <img src="icons/fee icon.svg" style="width:22px; height:22px; filter:${feeColor};" alt="fees">
+            ${iconSvg('credit-card', { size: 20 })}
           </button>`;
       }
 
       // Keep class.html clean: hide "not recorded today" warning nudges on holidays/weekends; no Teacher's Absence badge on class.html
       const hasRealRecord = Boolean(todayRec && todayRec.attendance !== 'teacher_absent' && todayRec.status !== 'teacher_absent');
       const dailyStatusHtml = todayOff.isOff
-        ? `<div style="margin-top:4px; font-size:0.8rem; color:var(--color-primary-mid); font-weight:700;">
+        ? `<div style="margin-top:4px; font-size:0.8rem; color:var(--text-brand); font-weight:700;">
              ${escapeHtml(todayOff.type === 'holiday'
                ? (getLang() === 'ar' ? 'إجازة' : 'Holiday')
                : (getLang() === 'ar' ? 'عطلة أسبوعية' : 'Weekend'))}
            </div>`
-        : `<div style="margin-top:4px; font-size:0.82rem; color:${hasRealRecord ? '#16A34A' : 'var(--text-muted)'}; font-weight:700;">
+        : `<div style="margin-top:4px; font-size:0.82rem; color:${hasRealRecord ? 'var(--status-success-fg)' : 'var(--text-muted)'}; font-weight:700;">
              ${escapeHtml(hasRealRecord ? t('recordedToday') : t('notRecorded'))}
            </div>`;
 

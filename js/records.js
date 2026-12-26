@@ -315,9 +315,12 @@
     var scoreEl = qs(sec === 'tahfidh' ? 'tScore' : (sec === 'tilawah' ? 'tiScore' : 'mScore'));
     var gradeEl = qs(sec === 'tahfidh' ? 'tGrade' : (sec === 'tilawah' ? 'tiGrade' : 'mGrade'));
     if (scoreEl) scoreEl.textContent = g.score;
-    if (gradeEl) gradeEl.innerHTML = g.rating
-      ? '<img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;margin-left:3px;margin-right:3px;opacity:0.85;"> ' + g.rating
-      : '';
+    if (gradeEl) {
+      var starIco = typeof ttIcon === 'function' ? ttIcon('star-filled', { size: 13 }) : '';
+      gradeEl.innerHTML = g.rating
+        ? '<span style="display:inline-flex; align-items:center; gap:4px; color:var(--brand-gold-text);">' + starIco + '<span style="color:var(--text-muted);">' + escapeHtml(g.rating) + '</span></span>'
+        : '';
+    }
   }
 
   // ── Exam Form Helpers ────────────────────────────────────────────────────
@@ -808,7 +811,7 @@
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
           ${renderSessionHeadingDropdown('tahfidh')}
-          <button id="tahfidhToggleBtn" class="btn btn-primary" style="font-size:0.78rem; padding:0.35rem 0.8rem; flex-shrink:0;" onclick="toggleSection('tahfidh')">${t('tahfidhToggle')}</button>
+          <button id="tahfidhToggleBtn" class="btn btn-primary" style="font-size:0.82rem; padding:0.45rem 0.9rem; flex-shrink:0;" onclick="toggleSection('tahfidh')">${t('tahfidhToggle')}</button>
         </div>
         <div id="tahfidhLastBannerWrap"></div>
         <div id="tahfidhFields">
@@ -833,16 +836,16 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
             <div class="sub-stat-box">
               <div style="font-weight:700; margin-bottom:8px;" data-i18n="mistakes">الأخطاء</div>
-              <div style="display:flex; align-items:center; gap:12px;">
-                <button onclick="changeErr('tahfidh',-1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Decrease mistakes">−</button>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <button onclick="changeErr('tahfidh',-1)" class="btn btn-secondary err-step-btn" aria-label="Decrease mistakes">−</button>
                 <div id="tErrors" style="font-size:1.3rem; font-weight:900; min-width:24px; text-align:center;">0</div>
-                <button onclick="changeErr('tahfidh',1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Increase mistakes">+</button>
+                <button onclick="changeErr('tahfidh',1)" class="btn btn-secondary err-step-btn" aria-label="Increase mistakes">+</button>
               </div>
             </div>
             <div class="sub-stat-box">
               <div style="font-weight:700; margin-bottom:4px;" data-i18n="score">الدرجة</div>
               <div id="tScore" style="font-size:1.4rem; font-weight:900; color:var(--primary);">100</div>
-              <div id="tGrade" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;"><img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;opacity:0.85;"> ${t('excellent')}</div>
+              <div id="tGrade" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;"><span style="display:inline-flex; align-items:center; gap:4px; color:var(--brand-gold-text);">${typeof ttIcon === 'function' ? ttIcon('star-filled', { size: 13 }) : ''}<span style="color:var(--text-muted);">${t('excellent')}</span></span></div>
             </div>
           </div>
         </div>
@@ -859,7 +862,7 @@
       <section class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
           ${mode === 'murajaa' ? renderSessionHeadingDropdown('murajaa') : '<div style="font-size:1.05rem; font-weight:900;" data-i18n="murajaah">المراجعة</div>'}
-          <button id="murajaahToggleBtn" class="btn btn-primary" style="font-size:0.78rem; padding:0.35rem 0.8rem; flex-shrink:0;" onclick="toggleSection('murajaah')">${t('murajaahToggle')}</button>
+          <button id="murajaahToggleBtn" class="btn btn-primary" style="font-size:0.82rem; padding:0.45rem 0.9rem; flex-shrink:0;" onclick="toggleSection('murajaah')">${t('murajaahToggle')}</button>
         </div>
         <div id="murajaahLastBannerWrap"></div>
         <div id="murajaahFields">
@@ -884,16 +887,16 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
             <div class="sub-stat-box">
               <div style="font-weight:700; margin-bottom:8px;" data-i18n="mistakes">الأخطاء</div>
-              <div style="display:flex; align-items:center; gap:12px;">
-                <button onclick="changeErr('murajaah',-1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Decrease mistakes">−</button>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <button onclick="changeErr('murajaah',-1)" class="btn btn-secondary err-step-btn" aria-label="Decrease mistakes">−</button>
                 <div id="mErrors" style="font-size:1.3rem; font-weight:900; min-width:24px; text-align:center;">0</div>
-                <button onclick="changeErr('murajaah',1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Increase mistakes">+</button>
+                <button onclick="changeErr('murajaah',1)" class="btn btn-secondary err-step-btn" aria-label="Increase mistakes">+</button>
               </div>
             </div>
             <div class="sub-stat-box">
               <div style="font-weight:700; margin-bottom:4px;" data-i18n="score">الدرجة</div>
               <div id="mScore" style="font-size:1.4rem; font-weight:900; color:var(--primary);">100</div>
-              <div id="mGrade" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;"><img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;opacity:0.85;"> ${t('excellent')}</div>
+              <div id="mGrade" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;"><span style="display:inline-flex; align-items:center; gap:4px; color:var(--brand-gold-text);">${typeof ttIcon === 'function' ? ttIcon('star-filled', { size: 13 }) : ''}<span style="color:var(--text-muted);">${t('excellent')}</span></span></div>
             </div>
           </div>
         </div>
@@ -933,16 +936,16 @@
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
           <div class="sub-stat-box">
             <div style="font-weight:700; margin-bottom:8px;" data-i18n="mistakes">الأخطاء</div>
-            <div style="display:flex; align-items:center; gap:12px;">
-              <button onclick="changeErr('tilawah',-1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Decrease mistakes">−</button>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <button onclick="changeErr('tilawah',-1)" class="btn btn-secondary err-step-btn" aria-label="Decrease mistakes">−</button>
               <div id="tiErrors" style="font-size:1.3rem; font-weight:900; min-width:24px; text-align:center;">0</div>
-              <button onclick="changeErr('tilawah',1)" class="btn btn-secondary" style="padding:0.4rem 0.9rem;" aria-label="Increase mistakes">+</button>
+              <button onclick="changeErr('tilawah',1)" class="btn btn-secondary err-step-btn" aria-label="Increase mistakes">+</button>
             </div>
           </div>
           <div class="sub-stat-box">
             <div style="font-weight:700; margin-bottom:4px;" data-i18n="score">الدرجة</div>
             <div id="tiScore" style="font-size:1.4rem; font-weight:900; color:var(--primary);">100</div>
-            <div id="tiGrade" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;"><img src="icons/star icon.svg" style="width:13px;height:13px;vertical-align:middle;opacity:0.85;"> ${t('excellent')}</div>
+            <div id="tiGrade" style="font-size:0.8rem; color:var(--text-muted); margin-top:2px;"><span style="display:inline-flex; align-items:center; gap:4px; color:var(--brand-gold-text);">${typeof ttIcon === 'function' ? ttIcon('star-filled', { size: 13 }) : ''}<span style="color:var(--text-muted);">${t('excellent')}</span></span></div>
           </div>
         </div>
         <div class="form-group" style="margin-top:12px; margin-bottom:0;">
