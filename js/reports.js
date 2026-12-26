@@ -233,7 +233,7 @@ function showStudentReportPicker(type, classId) {
     <div class="tt-modal-box" style="max-width:360px; max-height:80vh; display:flex; flex-direction:column;">
       <div class="tt-modal-header">
         <div class="tt-modal-title">${escapeHtml(title)}</div>
-        <button type="button" class="tt-icon-btn" data-picker-close><img src="icons/close icon.svg" style="width:16px; height:16px;" alt=""></button>
+        <button type="button" class="tt-icon-btn" data-picker-close aria-label="Close">${typeof ttIcon === 'function' ? ttIcon('x', { size: 16 }) : ''}</button>
       </div>
       <div style="overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:6px 0;">
         ${students.map(s => `
@@ -305,7 +305,7 @@ function _showDateRangeModal(type) {
     <div class="tt-modal-box" style="max-width:340px;">
       <div class="tt-modal-header">
         <div class="tt-modal-title">${isAr ? 'اختر فترة التقرير' : 'Select Report Period'}</div>
-        <button class="tt-icon-btn" onclick="closeDateRangeModal()"><img src="icons/close icon.svg" style="width:16px; height:16px;" alt=""></button>
+        <button class="tt-icon-btn" onclick="closeDateRangeModal()" aria-label="Close">${typeof ttIcon === 'function' ? ttIcon('x', { size: 16 }) : ''}</button>
       </div>
       <div style="padding:12px 0;">
         <div class="form-group">
@@ -355,17 +355,17 @@ function _ensureReportFmtModal() {
       <div style="display:flex; flex-direction:column; gap:10px;">
         <button type="button" class="btn btn-primary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:10px;"
           onclick="submitReportFormat('pdf')">
-          <img src="icons/printer icon.svg" style="width:24px; height:24px; filter:brightness(0) invert(1);" alt="">
+          ${typeof ttIcon === 'function' ? ttIcon('printer', { size: 20 }) : ''}
           <span>${escapeHtml(t('reportFmtPdf'))}</span>
         </button>
         <button type="button" class="btn btn-secondary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:10px;"
           onclick="submitReportFormat('img')">
-          <img src="icons/image icon.svg" style="width:24px; height:24px;" alt="">
+          ${typeof ttIcon === 'function' ? ttIcon('image', { size: 20 }) : ''}
           <span>${escapeHtml(t('reportFmtImg'))}</span>
         </button>
         <button type="button" class="btn btn-secondary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:10px;"
           onclick="submitReportFormat('msg')">
-          <img src="icons/whatsapp icon.svg" style="width:24px; height:24px;" alt="">
+          ${typeof ttIcon === 'function' ? ttIcon('message', { size: 20 }) : ''}
           <span>${escapeHtml(t('reportFmtMsg'))}</span>
         </button>
         <button type="button" class="btn btn-secondary btn-full" style="padding:0.7rem; font-size:0.9rem;"
@@ -550,23 +550,30 @@ function _isMonthlyPeriod(fromDate, toDate, reportType) {
   return diffDays >= 14;
 }
 
-function _buildReportIntroAndClosing(isAr, isMonthly, gCtx) {
+function _buildReportIntroAndClosing(isAr, isMonthly, gCtx, hasActiveSessions) {
   const isFem = gCtx && gCtx.studentGender === 'female';
+  const hasActivity = hasActiveSessions !== false;
   if (isAr) {
     const periodWord = isMonthly ? 'التقرير الشهري' : 'التقرير الأسبوعي';
     const stTarget   = isFem ? 'للطالبة' : 'للطالب';
     const intro      = `يسرنا مشاركة ${periodWord} ${stTarget}:`;
-    const closing    = isFem
-      ? 'نسأل الله أن يبارك في حفظها ويثبتها ويجعلها من أهل القرآن.'
-      : 'نسأل الله أن يبارك في حفظه ويثبته ويجعله من أهل القرآن.';
+    const closing    = !hasActivity
+      ? (isFem
+          ? 'نتطلع لحضور الطالبة ومشاركتها في الحلقات القادمة.'
+          : 'نتطلع لحضور الطالب ومشاركته في الحلقات القادمة.')
+      : (isFem
+          ? 'نسأل الله أن يبارك في حفظها ويثبتها ويجعلها من أهل القرآن.'
+          : 'نسأل الله أن يبارك في حفظه ويثبته ويجعله من أهل القرآن.');
     const ratingLbl  = isMonthly ? 'التقييم الشهري:' : 'التقييم الأسبوعي:';
     return { intro, closing, ratingLbl };
   }
   const periodWordEn = isMonthly ? 'monthly' : 'weekly';
   const intro = `We are pleased to share the ${periodWordEn} progress report of the student:`;
-  const closing = isFem
-    ? "We ask Allah to bless her learning, grant her steadfastness, and make her among Ahlul-Qur'an."
-    : "We ask Allah to bless his learning, grant him steadfastness, and make him among Ahlul-Qur'an.";
+  const closing = !hasActivity
+    ? 'We look forward to welcoming the student in the upcoming sessions.'
+    : (isFem
+        ? "We ask Allah to bless her learning, grant her steadfastness, and make her among Ahlul-Qur'an."
+        : "We ask Allah to bless his learning, grant him steadfastness, and make him among Ahlul-Qur'an.");
   const ratingLbl = isMonthly ? 'Monthly Rating:' : 'Weekly Rating:';
   return { intro, closing, ratingLbl };
 }
@@ -614,8 +621,10 @@ function buildWeeklyReportText(studentId, classId, fromDate, toDate, reportType)
 
   const periodExams = typeof getStudentExams === 'function' ? getStudentExams(studentId, fromDate, toDate) : [];
 
+  const attendedSessions = records.filter(r => !isAbsent(r) && !isExcused(r) && !isTeacherAbsent(r));
+  const hasActiveSessions = attendedSessions.length > 0 || periodExams.length > 0;
   const gCtx = Object.assign(_resolveReportGenderTerms(student, halaqah), { halaqah });
-  const copy = _buildReportIntroAndClosing(isAr, isMonthly, gCtx);
+  const copy = _buildReportIntroAndClosing(isAr, isMonthly, gCtx, hasActiveSessions);
 
   let text = '';
   if (isAr) {

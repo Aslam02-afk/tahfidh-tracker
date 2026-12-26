@@ -18,7 +18,7 @@
 
 <header class="app-header live-exam-header">
   <button type="button" id="liveExamBackBtn" class="menu-btn" title="Back" aria-label="Back">
-    <img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back">
+    <span data-tt-icon="back" data-tt-size="20" data-tt-class="icon-back"></span>
   </button>
   <div class="live-header-center">
     <div id="liveStudentName" class="live-header-student">...</div>
@@ -29,10 +29,10 @@
   </div>
   <div style="display:flex; gap:4px; flex-shrink:0;">
     <button type="button" data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language">
-      <img src="icons/globe icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="Language">
+      <span data-tt-icon="globe" data-tt-size="18"></span>
     </button>
     <button type="button" data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode">
-      <img src="icons/day time icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
+      <span data-tt-icon="sun" data-tt-size="18"></span>
     </button>
   </div>
 </header>
@@ -54,8 +54,9 @@
           <span data-i18n="liveNewPassages">مواضع جديدة</span>
         </button>
       </div>
-      <button type="button" id="liveSwapOneBtn" class="btn btn-secondary live-mini-btn">
-        ↻ <span data-i18n="liveSwapQuestion">تبديل السؤال</span>
+      <button type="button" id="liveSwapOneBtn" class="btn btn-secondary live-mini-btn tt-icon-inline">
+        <span data-tt-icon="refresh-cw" data-tt-size="14"></span>
+        <span data-i18n="liveSwapQuestion">تبديل السؤال</span>
       </button>
     </div>
 
@@ -69,8 +70,9 @@
       <button type="button" id="livePrevQuestionBtn" class="btn btn-secondary live-nav-btn">
         <span data-i18n="livePrevQuestion">السؤال السابق</span>
       </button>
-      <button type="button" id="liveShowMoreLinesBtn" class="btn btn-secondary live-more-lines-btn">
-        ＋ <span data-i18n="liveShowMoreLines">إظهار أسطر إضافية</span>
+      <button type="button" id="liveShowMoreLinesBtn" class="btn btn-secondary live-more-lines-btn tt-icon-inline" style="justify-content:center;">
+        <span data-tt-icon="plus" data-tt-size="14"></span>
+        <span data-i18n="liveShowMoreLines">إظهار أسطر إضافية</span>
       </button>
       <button type="button" id="liveNextQuestionBtn" class="btn btn-secondary live-nav-btn">
         <span data-i18n="liveNextQuestion">السؤال التالي</span>
@@ -88,8 +90,9 @@
         <span data-tt-icon="undo" data-tt-size="15"></span>
         <span id="liveUndoBtnText" data-i18n="liveUndoLast">تراجع</span>
       </button>
-      <button type="button" id="liveResetAllBtn" class="btn btn-secondary live-reset-all-btn">
-        ↺ <span data-i18n="liveResetScore">تصفير</span>
+      <button type="button" id="liveResetAllBtn" class="btn btn-secondary live-reset-all-btn tt-icon-inline" style="justify-content:center;">
+        <span data-tt-icon="rotate-ccw" data-tt-size="14"></span>
+        <span data-i18n="liveResetScore">تصفير</span>
       </button>
     </div>
 

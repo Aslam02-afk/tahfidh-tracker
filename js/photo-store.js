@@ -191,6 +191,8 @@
         if (img.dataset.photoStyleLoaded) {
           img.setAttribute('style', img.dataset.photoStyleLoaded);
         }
+        const ph = img.parentElement && img.parentElement.querySelector('[data-photo-placeholder]');
+        if (ph) ph.style.display = 'none';
         return;
       }
       getPhoto(ref).then(function (url) {
@@ -199,6 +201,8 @@
         if (img.dataset.photoStyleLoaded) {
           img.setAttribute('style', img.dataset.photoStyleLoaded);
         }
+        const ph = img.parentElement && img.parentElement.querySelector('[data-photo-placeholder]');
+        if (ph) ph.style.display = 'none';
       });
     });
   }

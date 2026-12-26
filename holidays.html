@@ -12,65 +12,12 @@
   <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
   <link rel="manifest" href="manifest.json" />
-  <style>
-    .hl-holiday-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding: 12px;
-      border-radius: 14px;
-      background: var(--surface-subtle);
-      border: 1px solid var(--color-border-subtle);
-      margin-bottom: 8px;
-    }
-    .hl-holiday-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      flex-shrink: 0;
-    }
-    .hl-notice-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      min-height: 44px;
-      padding: 0 12px;
-      font-size: 0.8rem;
-      font-weight: 800;
-      border-radius: 11px;
-    }
-    .hl-icon-btn {
-      min-width: 44px;
-      min-height: 44px;
-      padding: 0 10px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .hl-badge {
-      display: inline-block;
-      font-size: 0.68rem;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 999px;
-      margin-inline-start: 6px;
-    }
-    .hl-badge-active   { background: rgba(183, 144, 46, 0.16); color: var(--color-primary); }
-    .hl-badge-upcoming { background: rgba(12, 45, 84, 0.1); color: var(--color-primary); }
-    .hl-badge-past     { background: var(--border); color: var(--text-muted); }
-    html.dark .hl-badge-active   { background: rgba(183, 144, 46, 0.26); color: #F7F0E7; }
-    html.dark .hl-badge-upcoming { background: rgba(22, 72, 117, 0.45); color: #F7F0E7; }
-  </style>
 </head>
 <body translate="no" class="notranslate">
 
 <header class="app-header">
   <button type="button" class="menu-btn" id="holidaysBackBtn" style="min-width:44px; min-height:44px;" title="Back" aria-label="Back">
-    <img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back">
+    <span data-tt-icon="back" data-tt-size="20" data-tt-class="icon-back"></span>
   </button>
   <div style="text-align:center;">
     <div class="app-title" data-i18n="classHolidaysPageTitle">إجازات الفصل</div>
@@ -78,10 +25,10 @@
   </div>
   <div style="display:flex; gap:4px;">
     <button type="button" data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language">
-      <img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language">
+      <span data-tt-icon="globe" data-tt-size="20"></span>
     </button>
     <button type="button" data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode">
-      <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+      <span data-tt-icon="sun" data-tt-size="20"></span>
     </button>
   </div>
 </header>
@@ -168,7 +115,7 @@
 
 </main>
 
-<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+<footer class="branding-footer" data-i18n="footer">تطوير وتشغيل برنامج الهدى الإسلامي</footer>
 
 <!-- ══ Post-Save Holiday Confirmation Modal ═══════════════════════════════ -->
 <div class="tt-modal" id="holidaySavedModal" role="dialog" aria-modal="true" aria-labelledby="holidaySavedTitle" onclick="if(event.target===this) closeHolidaySavedModal()">

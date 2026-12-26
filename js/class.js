@@ -68,7 +68,7 @@
       const rangeStr = h.startDate === h.endDate ? startFmt : `${startFmt} – ${endFmt}`;
 
       banner.innerHTML = `
-        <section class="card" style="background:linear-gradient(135deg, rgba(12,45,84,0.06), rgba(183,144,46,0.14)); border:1.5px solid rgba(183,144,46,0.42); margin-bottom:1rem;">
+        <section class="card" style="background:var(--bg-surface); border:1px solid var(--border-hairline); border-inline-start:3px solid var(--brand-gold); margin-bottom:1rem;">
           <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
             <div style="flex:1;">
               <div style="font-weight:900; font-size:0.95rem; color:var(--color-primary); display:flex; align-items:center; gap:6px;">
@@ -136,7 +136,7 @@
     if (filtered.length === 0) {
       container.innerHTML = `
         <div class="card" style="text-align:center; padding:2rem; color:var(--text-muted);">
-          <div><img src="icons/students icon.svg" style="width:32px; height:32px;" alt=""></div>
+          <div style="color:var(--text-brand); display:flex; justify-content:center;">${iconSvg('users', { size: 32 })}</div>
           <div style="margin-top:8px;">${query ? t('noResults') : t('noStudents')}</div>
         </div>`;
       return;
@@ -150,18 +150,19 @@
       const courseKey = s.course === 'talqin' ? 'courseTalqin' : s.course === 'murajaah' ? 'courseMurajaah' : s.course === 'tilawah' ? 'courseTilawah' : s.course === 'qaida' ? 'courseQaida' : 'courseHifdh';
       const courseCls = s.course === 'talqin' ? 'course-badge-talqin' : (s.course === 'murajaah' || s.course === 'tilawah') ? 'course-badge-murajaah' : s.course === 'qaida' ? 'course-badge-qaida' : 'course-badge-hifdh';
       const isFemale = (s.gender === 'أنثى' || s.gender === 'Female');
-      const studentIconSrc = isFemale
-        ? 'icons/female teacher icon.svg' : 'icons/male teacher icon.svg';
       const validPhoto = safePhotoUrl(s.studentPhoto);
       const isIdbPhoto = typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(s.studentPhoto);
-      const studentImgSrc = validPhoto || studentIconSrc;
-      const avatarBorder = isFemale ? '#FF5C77' : 'var(--color-secondary)';
-      const loadedImgStyle = `width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid ${avatarBorder}; flex-shrink:0; cursor:pointer;`;
-      const fallbackImgStyle = `width:44px; height:44px; border-radius:50%; border:2px solid ${avatarBorder}; padding:8px; background:var(--bg); flex-shrink:0; cursor:pointer;`;
-      const studentImgStyle = validPhoto ? loadedImgStyle : fallbackImgStyle;
+      const avatarBorder = isFemale ? 'var(--female)' : 'var(--brand-gold)';
+      const loadedImgStyle = 'width:100%; height:100%; object-fit:cover; display:block;';
       const photoRefAttr = isIdbPhoto && !validPhoto
         ? ` data-photo-ref="${escapeHtml(s.studentPhoto)}" data-photo-style-loaded="${escapeHtml(loadedImgStyle)}"`
         : '';
+      const studentAvatarHtml = `
+        <div style="width:44px; height:44px; border-radius:50%; border:2px solid ${avatarBorder}; background:var(--bg-subtle); color:${isFemale ? 'var(--female)' : 'var(--text-brand)'}; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; cursor:pointer;">
+          ${validPhoto
+            ? `<img src="${validPhoto}" alt="" style="${loadedImgStyle}">`
+            : `<span data-photo-placeholder style="display:inline-flex;">${iconSvg('user', { size: 22 })}</span>${isIdbPhoto ? `<img src="" alt="" style="display:none;"${photoRefAttr}>` : ''}`}
+        </div>`;
       const safeStudentId = escapeHtml(s.id);
       const encClassId = encodeURIComponent(classId || '');
       const encStudentId = encodeURIComponent(s.id || '');
@@ -227,7 +228,7 @@
           </div>
           <article class="card swipe-student-card${isStarred ? ' student-card--starred' : ''}${reportCardCls}" style="cursor:pointer;" data-action="open-student" data-student-id="${safeStudentId}">
             <div style="display:flex; align-items:center; gap:12px;">
-              <img src="${studentImgSrc}" alt="" style="${studentImgStyle}"${photoRefAttr}>
+              ${studentAvatarHtml}
               <div style="flex:1; min-width:0;">
                 <div style="font-size:1.05rem; font-weight:900; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                   ${escapeHtml(s.name)}
@@ -246,7 +247,7 @@
             <div style="display:flex; gap:8px; margin-top:10px;">
               <button type="button" class="btn btn-success" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;"
                 data-action="take-record" data-student-id="${safeStudentId}">
-                <img src="icons/file icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1);" alt="">
+                ${iconSvg('file-text', { size: 16 })}
                 <span>${escapeHtml(t('takeRecord'))}</span>
               </button>
             </div>

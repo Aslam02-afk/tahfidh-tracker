@@ -94,6 +94,49 @@
     };
   })();
 
+  // ── 0c. Class Card Accent Theme (Live Preview + Immediate Persistence) ──
+  (function initClassCardThemeSetting() {
+    const grid = qs('csCardThemeGrid');
+    if (!grid) return;
+    const preview = qs('csCardThemePreview');
+    const previewTitle = qs('csCardThemePreviewTitle');
+    const previewBadge = qs('csCardThemePreviewBadge');
+    const keyMap = { none: 'themeNone', navy: 'themeNavy', sage: 'themeSage', slate: 'themeSlate', rose: 'themeRose' };
+    if (previewTitle) previewTitle.textContent = halaqah.name || t('className');
+
+    function syncCsThemeUI(rawTheme) {
+      const norm = typeof normalizeThemeId === 'function' ? normalizeThemeId(rawTheme) : (rawTheme || 'none');
+      grid.querySelectorAll('[data-cs-card-theme]').forEach(function (btn) {
+        const active = btn.getAttribute('data-cs-card-theme') === norm;
+        btn.className = 'btn ' + (active ? 'btn-primary is-active' : 'btn-secondary') + ' card-theme-swatch-btn';
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      if (preview) {
+        preview.classList.remove('card-accent--navy', 'card-accent--sage', 'card-accent--slate', 'card-accent--rose');
+        if (norm !== 'none') preview.classList.add('card-accent--' + norm);
+      }
+      if (previewBadge) {
+        previewBadge.textContent = t(keyMap[norm] || 'themeNone');
+      }
+    }
+
+    syncCsThemeUI(halaqah.cardTheme);
+    grid.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-cs-card-theme]');
+      if (!btn) return;
+      const nextTheme = typeof normalizeThemeId === 'function'
+        ? normalizeThemeId(btn.getAttribute('data-cs-card-theme'))
+        : (btn.getAttribute('data-cs-card-theme') || 'none');
+      halaqah = getHalaqahById(classId) || halaqah;
+      const updated = Object.assign({}, halaqah, { cardTheme: nextTheme });
+      if (saveClass(updated)) {
+        halaqah = updated;
+        syncCsThemeUI(nextTheme);
+        showToast(t('classUpdatedMsg'), 'ok');
+      }
+    });
+  })();
+
   // ── Helper: format human date ────────────────────────────────────────────
   function formatPrettyDate(ymd) {
     if (!ymd) return '';
@@ -148,10 +191,10 @@
               <span>${escapeHtml(sendLabel)}</span>
             </button>
             <button type="button" class="btn btn-secondary cs-holiday-icon-btn" data-h-action="edit" data-h-id="${safeId}" title="Edit" aria-label="${escapeHtml(isAr ? 'تعديل الإجازة' : 'Edit holiday')}">
-              <img src="icons/edit icon.svg" style="width:16px; height:16px;" alt="">
+              ${typeof ttIcon === 'function' ? ttIcon('edit', { size: 16 }) : ''}
             </button>
             <button type="button" class="btn btn-danger-soft cs-holiday-icon-btn" data-h-action="delete" data-h-id="${safeId}" title="Delete" aria-label="${escapeHtml(isAr ? 'حذف الإجازة' : 'Delete holiday')}">
-              <img src="icons/delete icon.svg" style="width:16px; height:16px;" alt="">
+              ${typeof ttIcon === 'function' ? ttIcon('trash', { size: 16 }) : ''}
             </button>
           </div>
         </div>

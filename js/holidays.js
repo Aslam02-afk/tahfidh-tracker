@@ -156,10 +156,10 @@
               <span>${escapeHtml(sendLabel)}</span>
             </button>
             <button type="button" class="btn btn-secondary hl-icon-btn" data-h-action="edit" data-h-id="${safeId}" title="Edit" aria-label="${escapeHtml(isAr ? 'تعديل الإجازة' : 'Edit holiday')}">
-              <img src="icons/edit icon.svg" style="width:16px; height:16px;" alt="">
+              ${typeof ttIcon === 'function' ? ttIcon('edit', { size: 16 }) : ''}
             </button>
             <button type="button" class="btn btn-danger-soft hl-icon-btn" data-h-action="delete" data-h-id="${safeId}" title="Delete" aria-label="${escapeHtml(isAr ? 'حذف الإجازة' : 'Delete holiday')}">
-              <img src="icons/delete icon.svg" style="width:16px; height:16px;" alt="">
+              ${typeof ttIcon === 'function' ? ttIcon('trash', { size: 16 }) : ''}
             </button>
           </div>
         </div>

@@ -336,8 +336,7 @@
     if (typeof globalScope.ttIcon === 'function') {
       return globalScope.ttIcon('lock', { size: size || 26 });
     }
-    const s = size || 26;
-    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+    return '';
   }
 
   function hideLockOverlay() {
@@ -404,7 +403,7 @@
 
       overlay.innerHTML =
         '<div class="tt-applock-card">' +
-          '<img src="assets_icons/appicon.svg" alt="Alhudaa Program" class="tt-applock-logo" />' +
+          '<img src="assets_icons/appicon.svg" alt="Al Hudaa Islamic Program" class="tt-applock-logo" />' +
           '<div class="tt-applock-icon-ring">' + lockIconSvg(26) + '</div>' +
           '<h2 id="ttAppLockTitle" class="tt-applock-title">' + titleTxt + '</h2>' +
           '<p id="ttAppLockDesc" class="tt-applock-desc">' + descTxt + '</p>' +

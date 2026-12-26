@@ -3,7 +3,7 @@
 **Document Version:** 1.0  
 **Application Version:** 1.3.0  
 **Effective Date:** 2026-12-25  
-**Owner:** Alhudaa Program (برنامج الهدى)  
+**Owner:** Al Hudaa Islamic Program (برنامج الهدى الإسلامي)  
 **Scope:** All Markdown documentation, HTML policy and reference pages, print/PDF stylesheets, and generated student reports and class notices across Tahfidh Tracker.
 
 ---
@@ -86,7 +86,7 @@ Every printed or exported page must include a consistent footer separated by a `
 - **Verified Information Only:**
   - Reference only genuinely verified repository details:
     - **Application:** Tahfidh Tracker (متتبع التحفيظ), Version `1.3.0` (`package.json`)
-    - **Owner:** Alhudaa Program (برنامج الهدى)
+    - **Owner:** Al Hudaa Islamic Program (برنامج الهدى الإسلامي)
     - **Designer:** Abdalla Ashur Bahamesh (عبدالله عاشور باهمش)
     - **Contact Email:** `markazalhudaa143@gmail.com`
   - **Never** invent company registration numbers, physical street addresses, phone numbers, websites, usage statistics, third-party certifications, or accreditation badges.

@@ -27,7 +27,7 @@
         <button type="button" class="quran-ov-btn" id="quranBackBtn"
           onclick="if(typeof navigateBackFromTab==='function'){navigateBackFromTab();}else{history.back();}"
           data-i18n-title="back" title="رجوع" aria-label="Back">
-          <img src="icons/back icon.svg" class="icon-back" alt="">
+          <span data-tt-icon="back" data-tt-size="20" data-tt-class="icon-back"></span>
         </button>
 
         <button type="button" class="quran-ov-title-btn" id="quranTitleJumpBtn" onclick="openJumpModal('surah')">
@@ -38,19 +38,15 @@
         <div class="quran-ov-actions">
           <button type="button" class="quran-ov-btn" id="bkBtn" onclick="toggleBookmark()"
             data-i18n-title="bookmarkLabel" data-i18n-aria="bookmarkLabel" title="إشارة مرجعية" aria-label="Bookmark">
-            <img src="icons/bookmark icon.svg" alt="">
+            <span data-tt-icon="bookmark" data-tt-size="20"></span>
           </button>
           <button type="button" class="quran-ov-btn quran-ov-lang" data-lang-toggle
             onclick="toggleLang()" title="Language" aria-label="Language">
-            <img src="icons/globe icon.svg" alt="">
+            <span data-tt-icon="globe" data-tt-size="20"></span>
           </button>
           <button type="button" class="quran-ov-btn" id="quranMoreBtn" onclick="toggleQuranMoreMenu(event)"
             data-i18n-title="moreOptionsLabel" data-i18n-aria="moreOptionsLabel" title="المزيد" aria-label="More options">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-              <circle cx="12" cy="5" r="2"></circle>
-              <circle cx="12" cy="12" r="2"></circle>
-              <circle cx="12" cy="19" r="2"></circle>
-            </svg>
+            <span data-tt-icon="more-vertical" data-tt-size="20"></span>
           </button>
         </div>
       </header>
@@ -58,11 +54,11 @@
       <!-- ── Floating More (⋮) Popover Menu ── -->
       <div class="quran-more-menu" id="quranMoreMenu" role="menu" aria-hidden="true">
         <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); openJumpModal('surah');">
-          <img src="icons/menu icon.svg" alt="">
+          <span data-tt-icon="menu" data-tt-size="18"></span>
           <span data-i18n="quranIndex">الفهرس (سورة / جزء / صفحة)</span>
         </button>
         <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); openJumpModal('bookmarks');">
-          <img src="icons/bookmark icon.svg" alt="">
+          <span data-tt-icon="bookmark" data-tt-size="18"></span>
           <span data-i18n="quranBookmarks">الإشارات المرجعية</span>
         </button>
         <div class="quran-more-row">
@@ -75,7 +71,7 @@
         </div>
         <button type="button" class="quran-more-item" onclick="toggleDarkMode(); closeQuranMoreMenu();">
           <span data-dark-toggle data-icon-size="18" class="quran-more-dark-icon">
-            <img src="icons/day time icon.svg" alt="">
+            <span data-tt-icon="sun" data-tt-size="18"></span>
           </span>
           <span data-i18n="darkMode">الوضع الليلي</span>
         </button>
@@ -88,11 +84,11 @@
         </div>
         <div class="quran-more-divider"></div>
         <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); if(typeof navigateToTab==='function'){navigateToTab('home');}else{location.href='index.html';}">
-          <img src="icons/home icon.svg" alt="">
+          <span data-tt-icon="home" data-tt-size="18"></span>
           <span data-i18n="home">الرئيسية</span>
         </button>
         <button type="button" class="quran-more-item" onclick="closeQuranMoreMenu(); if(typeof navigateToTab==='function'){navigateToTab('settings');}else{location.href='settings.html';}">
-          <img src="icons/setting icon.svg" alt="">
+          <span data-tt-icon="settings" data-tt-size="18"></span>
           <span data-i18n="settings">الإعدادات</span>
         </button>
       </div>
@@ -212,7 +208,7 @@
           <!-- RTL-correct page navigation: Right (>) = Previous page, Left (<) = Next page -->
           <div class="quran-audio-page-row">
             <button type="button" class="quran-pg-btn" id="btnPrev" onclick="goPrevPage()">
-              <img src="icons/chevron-right icon.svg" class="quran-pg-arrow-prev" alt="">
+              <span data-tt-icon="chevron-right" data-tt-size="15" data-tt-class="quran-pg-arrow-prev"></span>
               <span data-i18n="quranPrevPage">السابقة</span>
             </button>
             <button type="button" class="quran-pg-indicator" onclick="openJumpModal('page')">
@@ -220,7 +216,7 @@
             </button>
             <button type="button" class="quran-pg-btn" id="btnNext" onclick="goNextPage()">
               <span data-i18n="quranNextPage">التالية</span>
-              <img src="icons/chevron-left icon.svg" class="quran-pg-arrow-next" alt="">
+              <span data-tt-icon="chevron-left" data-tt-size="15" data-tt-class="quran-pg-arrow-next"></span>
             </button>
           </div>
         </div>
@@ -228,9 +224,7 @@
         <!-- Compact Floating Audio Bar -->
         <div class="quran-audio-bar">
           <button type="button" class="quran-play-btn" id="quranPlayBtn" onclick="toggleQuranAudio()" aria-label="Play or pause recitation">
-            <svg id="quranPlayIcon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-              <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.86-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z"></path>
-            </svg>
+            <span id="quranPlayIcon" data-tt-icon="play" data-tt-size="20"></span>
           </button>
 
           <div class="quran-audio-info" onclick="toggleQuranAudioDrawer()">
@@ -243,9 +237,7 @@
           </button>
 
           <button type="button" class="quran-expand-btn" id="quranAudioExpandBtn" onclick="toggleQuranAudioDrawer()" aria-label="Toggle audio controls">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
+            <span data-tt-icon="chevron-down" data-tt-size="20"></span>
           </button>
         </div>
       </div>
@@ -258,7 +250,7 @@
             <div class="surah-modal-header-row">
               <span class="surah-modal-title" data-i18n="quranJumpTitle">الانتقال السريع</span>
               <button type="button" class="quran-modal-close" onclick="closeSurahModal()" aria-label="Close">
-                <img src="icons/close icon.svg" alt="Close">
+                <span data-tt-icon="x" data-tt-size="18"></span>
               </button>
             </div>
           </div>
@@ -274,7 +266,7 @@
           <div class="quran-jump-pane active" id="jumpPaneSurah">
             <div class="surah-modal-search">
               <div class="surah-search-input-wrap">
-                <img src="icons/search icon.svg" class="surah-search-icon" alt="" aria-hidden="true">
+                <span class="surah-search-icon" data-tt-icon="search" data-tt-size="16" aria-hidden="true"></span>
                 <input type="search" id="surahSearch" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
                   data-i18n-ph="quranSearchSurah" placeholder="ابحث عن سورة أو آية..."
                   onclick="expandJumpModal()" onfocus="expandJumpModal()" oninput="onQuranSearchInput(this.value)" />
@@ -319,7 +311,7 @@
           <div class="bk-modal-header">
             <span data-i18n="quranBookmarks">الإشارات المرجعية</span>
             <button type="button" class="quran-modal-close" onclick="closeBkModal()" aria-label="Close">
-              <img src="icons/close icon.svg" alt="Close">
+              <span data-tt-icon="x" data-tt-size="18"></span>
             </button>
           </div>
           <div class="bk-list" id="bkList"></div>

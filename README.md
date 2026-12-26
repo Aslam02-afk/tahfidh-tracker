@@ -1,7 +1,7 @@
 # Tahfidh Tracker
 
 **Version:** 1.3.0  
-**Owner:** Alhudaa Program (برنامج الهدى)  
+**Owner:** Al Hudaa Islamic Program (برنامج الهدى الإسلامي)  
 **Contact:** `markazalhudaa143@gmail.com`
 
 Tahfidh Tracker (متتبع التحفيظ) is a local-first Progressive Web Application (PWA) for managing Quran memorization circles, daily attendance, Hifdh and Muraja'ah records, offline Quran exams, tuition fees, class holidays, and parent progress reports in Arabic (RTL) and English (LTR).

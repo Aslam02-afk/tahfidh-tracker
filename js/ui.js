@@ -91,55 +91,77 @@ function updateDarkIcon() {
   if (!btns.length) return;
   const isDark = document.documentElement.classList.contains('dark');
   btns.forEach(btn => {
-    const size = btn.dataset.iconSize || '20';
-    btn.innerHTML = `<img src="icons/${isDark ? 'night time icon' : 'day time icon'}.svg" style="width:${size}px; height:${size}px; filter:brightness(0) invert(1);" alt="">`;
+    const size = Number(btn.dataset.iconSize) || 20;
+    btn.innerHTML = typeof ttIcon === 'function'
+      ? ttIcon(isDark ? 'moon' : 'sun', { size: size })
+      : '';
   });
 }
 
 initDarkMode();
 updateDarkIcon();
 
-// ===== Theme System =====
-const THEME_FILES = {
-  'green':  'themes/green_theme.png',
-  'pink':   'themes/Pink_theme.png',
-  'purple': 'themes/puple_theme.png'
-};
+// ===== Theme System (Solid Institutional Accent Bars — Legacy Values & Paths Preserved) =====
+const SOLID_THEMES = ['none', 'navy', 'sage', 'slate', 'rose'];
+
+function normalizeThemeId(raw) {
+  const key = String(raw || '').trim().toLowerCase();
+  if (!key || key === 'none') return 'none';
+  if (key === 'navy' || key.includes('navy')) return 'navy';
+  if (key === 'sage' || key === 'green' || key.includes('green')) return 'sage';
+  if (key === 'slate' || key === 'purple' || key === 'puple' || key.includes('purple') || key.includes('puple')) return 'slate';
+  if (key === 'rose' || key === 'pink' || key.includes('pink')) return 'rose';
+  return 'none';
+}
 
 function applyTheme(theme) {
-  if (!theme || theme === 'none') {
-    document.body.style.backgroundImage      = '';
-    document.body.style.backgroundSize       = '';
-    document.body.style.backgroundRepeat     = '';
-    document.body.style.backgroundAttachment = '';
-    document.body.style.backgroundPosition   = '';
-  } else {
-    const file = THEME_FILES[theme];
-    if (!file) return;
-    document.body.style.backgroundImage      = `url('${file}')`;
-    document.body.style.backgroundSize       = 'cover';
-    document.body.style.backgroundRepeat     = 'no-repeat';
-    document.body.style.backgroundAttachment = 'fixed';
-    document.body.style.backgroundPosition   = 'center center';
+  const normalized = normalizeThemeId(theme);
+  if (typeof document !== 'undefined' && document.documentElement) {
+    if (document.documentElement.dataset) {
+      document.documentElement.dataset.appTheme = normalized;
+    } else if (typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-app-theme', normalized);
+    }
+  }
+  if (typeof document !== 'undefined' && document.body) {
+    if (document.body.style) {
+      document.body.style.backgroundImage      = '';
+      document.body.style.backgroundSize       = '';
+      document.body.style.backgroundRepeat     = '';
+      document.body.style.backgroundAttachment = '';
+      document.body.style.backgroundPosition   = '';
+    }
+    if (document.body.classList) {
+      document.body.classList.remove('tt-theme-navy', 'tt-theme-sage', 'tt-theme-slate', 'tt-theme-rose');
+      if (normalized !== 'none') {
+        document.body.classList.add('tt-theme-' + normalized);
+      }
+    }
   }
 }
 
 function initTheme() {
-  const saved = localStorage.getItem('appTheme') || 'none';
+  const saved = normalizeThemeId(localStorage.getItem('appTheme') || 'none');
   applyTheme(saved);
   document.querySelectorAll('[data-theme]').forEach(btn => {
-    btn.classList.toggle('theme-active', btn.dataset.theme === saved);
+    const active = normalizeThemeId(btn.dataset.theme) === saved;
+    btn.classList.toggle('theme-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
 }
 
 function setTheme(theme) {
-  localStorage.setItem('appTheme', theme);
-  applyTheme(theme);
+  const normalized = normalizeThemeId(theme);
+  localStorage.setItem('appTheme', normalized);
+  applyTheme(normalized);
   document.querySelectorAll('[data-theme]').forEach(btn => {
-    btn.classList.toggle('theme-active', btn.dataset.theme === theme);
+    const active = normalizeThemeId(btn.dataset.theme) === normalized;
+    btn.classList.toggle('theme-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
 }
 
+window.normalizeThemeId = normalizeThemeId;
 initTheme();
 
 // Bottom navigation is now managed by the unified js/nav.js component.
@@ -204,12 +226,13 @@ function surahSelect(id, selected) {
 function surahSearchInput(id, selected) {
   const safeId = escapeHtml(id);
   const listId = safeId + '_list';
+  const searchSvg = typeof ttIcon === 'function' ? ttIcon('search', { size: 16 }) : '';
   return `<div style="position:relative;">
     <input id="${safeId}" class="form-input" list="${listId}"
       placeholder="${escapeHtml(t('chooseSurah'))}"
       value="${escapeHtml(selected || '')}" autocomplete="off"
       style="padding-inline-end:2.4rem;" />
-    <img src="icons/search icon.svg" style="position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;opacity:0.35;pointer-events:none;" alt="">
+    <span style="position:absolute;inset-inline-end:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);opacity:0.65;display:inline-flex;pointer-events:none;" aria-hidden="true">${searchSvg}</span>
   </div>
   <datalist id="${listId}">
     ${SURAHS.map((s, i) => `<option value="${escapeHtml(s)}">${i + 1}. ${escapeHtml(s)}</option>`).join('')}
@@ -1288,7 +1311,7 @@ function surahSearchInput(id, selected) {
                 (isEn ? 'Welcome to Tahfidh Tracker' : 'أهلاً بك في متتبع التحفيظ') +
               '</div>' +
               '<div class="tt-terms-owner">' +
-                (isEn ? 'Owned &amp; Designed for Alhudaa Program (برنامج الهدى)' : 'مملوك لبرنامج الهدى (Alhudaa Program)') +
+                (isEn ? 'Developed and operated by Al Hudaa Islamic Program' : 'تطوير وتشغيل برنامج الهدى الإسلامي') +
               '</div>' +
             '</div>' +
             '<button type="button" class="tt-terms-lang-btn" id="ttTermsLangBtn" aria-label="Switch language">' +
@@ -1300,10 +1323,10 @@ function surahSearchInput(id, selected) {
             '<div class="tt-terms-point">' +
               '<span class="tt-terms-point-ico">' + iconSvg('shield', 18) + '</span>' +
               '<div>' +
-                '<strong>' + (isEn ? 'Alhudaa Program Ownership' : 'ملكية برنامج الهدى') + '</strong>' +
+                '<strong>' + (isEn ? 'Al Hudaa Islamic Program Ownership' : 'ملكية برنامج الهدى الإسلامي') + '</strong>' +
                 '<p>' + (isEn
-                  ? 'Tahfidh Tracker is designed and owned by Alhudaa Program (برنامج الهدى).'
-                  : 'تطبيق متتبع التحفيظ صُمم وهو مملوك بالكامل لصالح برنامج الهدى (Alhudaa Program).') + '</p>' +
+                  ? 'Tahfidh Tracker is developed and operated by Al Hudaa Islamic Program (برنامج الهدى الإسلامي).'
+                  : 'تطبيق متتبع التحفيظ من تطوير وتشغيل برنامج الهدى الإسلامي (Al Hudaa Islamic Program).') + '</p>' +
               '</div>' +
             '</div>' +
 
@@ -1322,8 +1345,8 @@ function surahSearchInput(id, selected) {
               '<div>' +
                 '<strong>' + (isEn ? 'Backup &amp; Data Responsibility' : 'مسؤولية النسخ الاحتياطي') + '</strong>' +
                 '<p>' + (isEn
-                  ? 'Uninstalling the app, clearing browser/app storage, or losing/resetting your device permanently erases your data unless you export backups. You are responsible for safeguarding your backups; Alhudaa Program cannot recover lost local data.'
-                  : 'إلغاء تثبيت التطبيق أو مسح بيانات التخزين أو فقدان/إعادة ضبط الجهاز يؤدي إلى حذف بياناتك نهائياً ما لم تصدّر نسخاً احتياطية. أنت مسؤول عن حفظ نسخك الاحتياطية؛ ولا يمكن لبرنامج الهدى استعادة البيانات المحلية المفقودة.') + '</p>' +
+                  ? 'Uninstalling the app, clearing browser/app storage, or losing/resetting your device permanently erases your data unless you export backups. You are responsible for safeguarding your backups; Al Hudaa Islamic Program cannot recover lost local data.'
+                  : 'إلغاء تثبيت التطبيق أو مسح بيانات التخزين أو فقدان/إعادة ضبط الجهاز يؤدي إلى حذف بياناتك نهائياً ما لم تصدّر نسخاً احتياطية. أنت مسؤول عن حفظ نسخك الاحتياطية؛ ولا يمكن لبرنامج الهدى الإسلامي استعادة البيانات المحلية المفقودة.') + '</p>' +
               '</div>' +
             '</div>' +
           '</div>' +

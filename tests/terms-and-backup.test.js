@@ -138,15 +138,15 @@ test('Smart backup reminder triggers at 14+ days or 25+ new records, snoozes for
   assert.equal(ctx.shouldShowBackupReminder(t0 + 20 * DAY).show, false);
 });
 
-test('privacy.html contains official Alhudaa Program ownership, bilingual sections, and zero emojis', () => {
+test('privacy.html contains official Al Hudaa Islamic Program ownership, bilingual sections, and zero emojis', () => {
   const privacyHtml = fs.readFileSync(path.join(ROOT, 'privacy.html'), 'utf8');
-  assert.ok(privacyHtml.includes('Alhudaa Program'), 'privacy.html must state Alhudaa Program ownership');
-  assert.ok(privacyHtml.includes('برنامج الهدى'), 'privacy.html must include Arabic Alhudaa Program branding');
+  assert.ok(privacyHtml.includes('Al Hudaa Islamic Program'), 'privacy.html must state Al Hudaa Islamic Program ownership');
+  assert.ok(privacyHtml.includes('برنامج الهدى الإسلامي'), 'privacy.html must include Arabic Al Hudaa Islamic Program branding');
   assert.ok(privacyHtml.includes('Abdalla Ashur Bahamesh'), 'privacy.html must credit Abdalla Ashur Bahamesh');
   assert.ok(privacyHtml.includes('id="policyAr"') && privacyHtml.includes('id="policyEn"'), 'privacy.html must include AR and EN sections');
   assert.ok(privacyHtml.includes('src="js/icons.js"'), 'privacy.html must load js/icons.js');
 
   const settingsHtml = fs.readFileSync(path.join(ROOT, 'settings.html'), 'utf8');
   assert.ok(settingsHtml.includes('privacy.html'), 'settings.html must link to privacy.html');
-  assert.ok(settingsHtml.includes('Owned by Alhudaa Program • مملوك لبرنامج الهدى'), 'settings.html must show official ownership attribution');
+  assert.ok(settingsHtml.includes('تطوير وتشغيل برنامج الهدى الإسلامي'), 'settings.html must show official standardized attribution');
 });

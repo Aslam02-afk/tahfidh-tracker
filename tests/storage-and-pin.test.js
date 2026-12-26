@@ -324,13 +324,16 @@ test('Settings UI fixes: explicit vector rating stars, Terms icon, collapsed Con
   const settingsHtml = fs.readFileSync(path.join(ROOT, 'settings.html'), 'utf8');
   const navJs = fs.readFileSync(path.join(ROOT, 'js/nav.js'), 'utf8');
 
-  // 5 explicit inline SVG star buttons in #starContainer
-  const starMatches = settingsHtml.match(/class="tt-star"[\s\S]*?<svg[^>]*viewBox="0 0 24 24"/g) || [];
-  assert.equal(starMatches.length, 5, 'settings.html must render 5 explicit vector SVG star buttons');
+  // 5 vector SVG star buttons in #starContainer (via unified js/icons.js library)
+  const starMatches = settingsHtml.match(/class="tt-star"[\s\S]*?(?:data-tt-icon="star"|<svg[^>]*viewBox="0 0 24 24")/g) || [];
+  assert.equal(starMatches.length, 5, 'settings.html must render 5 vector SVG star buttons');
 
-  // Terms of Use row has explicit inline shield SVG inside .settings-row-icon-badge
+  // Terms of Use row has vector shield icon inside .settings-row-icon-badge
   assert.ok(settingsHtml.includes('id="privacyPolicyRow"'), 'settings.html must have #privacyPolicyRow');
-  assert.ok(settingsHtml.includes('M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'), 'Terms of Use row must include explicit inline shield SVG');
+  assert.ok(
+    settingsHtml.includes('id="privacyPolicyRow"') && /id="privacyPolicyRow"[\s\S]{0,400}(?:data-tt-icon="shield"|M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z)/.test(settingsHtml),
+    'Terms of Use row must include vector shield icon'
+  );
 
   // Contact row is collapsed by default
   assert.ok(settingsHtml.includes('id="contactRowTrigger"') && settingsHtml.includes('aria-expanded="false"'));

@@ -2540,9 +2540,13 @@ function syncAudioUI() {
   });
 
   if (iconEl) {
-    iconEl.innerHTML = audioPlaying
-      ? '<rect x="6" y="5" width="4" height="14" rx="1.2"></rect><rect x="14" y="5" width="4" height="14" rx="1.2"></rect>'
-      : '<path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.86-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z"></path>';
+    if (typeof ttIcon === 'function') {
+      iconEl.innerHTML = ttIcon(audioPlaying ? 'pause' : 'play', { size: 20 });
+    } else {
+      iconEl.innerHTML = audioPlaying
+        ? '<rect x="6" y="5" width="4" height="14" rx="1.2"></rect><rect x="14" y="5" width="4" height="14" rx="1.2"></rect>'
+        : '<path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l10.86-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z"></path>';
+    }
   }
 
   if (statusEl) {

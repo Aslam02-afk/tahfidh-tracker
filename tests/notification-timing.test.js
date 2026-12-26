@@ -235,7 +235,8 @@ test('Client TahfidhNotify evaluates wall-clock due reminders accurately and mea
   assert.ok(htmlSrc.includes('id="notifTimingTriggered"'));
   assert.ok(htmlSrc.includes('id="notifTimingDisplayed"'));
   assert.ok(htmlSrc.includes('id="notifTimingDelay"'));
-  assert.match(htmlSrc, /\.cs-test-notif-btn[\s\S]*?min-height:\s*44px/);
+  const styleCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  assert.match(styleCss, /\.cs-test-notif-btn[\s\S]*?min-height:\s*44px/);
 
   // Boot js/db.js + js/ui.js in a minimal DOM/SW sandbox
   const store = new Map([

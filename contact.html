@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>التواصل مع برنامج الهدى</title>
+  <title>التواصل مع برنامج الهدى الإسلامي</title>
   <link rel="stylesheet" href="css/style.css" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
   <link rel="manifest" href="manifest.json" />
@@ -17,15 +17,14 @@
 <body translate="no" class="notranslate">
 
   <header class="app-header">
-    <button class="menu-btn" onclick="history.back()" title="Back" aria-label="Back"><img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
+    <button class="menu-btn" onclick="history.back()" title="Back" aria-label="Back"><span data-tt-icon="back" data-tt-size="20" data-tt-class="icon-back"></span></button>
     <div style="text-align:center;">
       <div class="app-title">Tahfidh Tracker</div>
-      <div class="app-subtitle" data-i18n="contactAlHudaa">التواصل مع برنامج الهدى</div>
+      <div class="app-subtitle" data-i18n="contactAlHudaa">التواصل مع برنامج الهدى الإسلامي</div>
     </div>
     <div style="display:flex; gap:4px;">
-      <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
-      <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode"><img src="icons/day time icon.svg"
-          style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
+      <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language"><span data-tt-icon="globe" data-tt-size="20"></span></button>
+      <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode"><span data-tt-icon="sun" data-tt-size="20"></span></button>
     </div>
   </header>
 
@@ -34,7 +33,7 @@
     <section class="card">
       <h3 style="margin-bottom:8px;" data-i18n="contactUsTitle">تواصل معنا</h3>
       <p style="color:var(--text-muted); line-height:1.7;" data-i18n="contactUsDesc">
-        إذا كان لديك اقتراح، مشكلة تقنية، أو طلب خاص، يسعدنا تواصلك مع برنامج الهدى.
+        إذا كان لديك اقتراح، مشكلة تقنية، أو طلب خاص، يسعدنا تواصلك مع برنامج الهدى الإسلامي.
       </p>
     </section>
 
@@ -67,7 +66,7 @@
       </div>
 
       <button id="sendBtn" class="btn btn-primary btn-full" onclick="sendMessage()" style="display:flex; align-items:center; justify-content:center; gap:8px;">
-        <img src="icons/send icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
+        <span data-tt-icon="send" data-tt-size="18"></span>
         <span data-i18n="sendMessage">إرسال الرسالة</span>
       </button>
     </section>
@@ -83,9 +82,7 @@
 
   </main>
 
-  <footer class="branding-footer" data-i18n="footer">
-    Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى
-  </footer>
+  <footer class="branding-footer" data-i18n="footer">تطوير وتشغيل برنامج الهدى الإسلامي</footer>
 
   <script src="js/icons.js"></script>
   <script src="js/photo-store.js"></script>

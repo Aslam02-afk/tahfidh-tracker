@@ -24,13 +24,28 @@
     }
   };
 
-  // ── Card theme ────────────────────────────────────────────────────────────
+  // ── Card theme (Solid accent bars; maps legacy green/pink/purple/puple & paths) ──
   window.selectCardTheme = function(theme) {
-    qs('cardTheme').value = theme;
-    ['none','pink','green','purple'].forEach(function(k) {
+    var normalized = typeof normalizeThemeId === 'function' ? normalizeThemeId(theme) : (theme || 'none');
+    qs('cardTheme').value = normalized;
+    ['none','navy','sage','slate','rose'].forEach(function(k) {
       var btn = document.getElementById('cardTheme-' + k);
-      if (btn) btn.className = 'btn ' + (k === theme ? 'btn-primary' : 'btn-secondary');
+      if (btn) {
+        var isActive = k === normalized;
+        btn.className = 'btn ' + (isActive ? 'btn-primary is-active' : 'btn-secondary') + ' card-theme-swatch-btn';
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      }
     });
+    var preview = document.getElementById('cardThemeLivePreview');
+    if (preview) {
+      preview.classList.remove('card-accent--navy', 'card-accent--sage', 'card-accent--slate', 'card-accent--rose');
+      if (normalized !== 'none') preview.classList.add('card-accent--' + normalized);
+    }
+    var badge = document.getElementById('cardThemeLiveBadge');
+    if (badge && typeof t === 'function') {
+      var keyMap = { none: 'themeNone', navy: 'themeNavy', sage: 'themeSage', slate: 'themeSlate', rose: 'themeRose' };
+      badge.textContent = t(keyMap[normalized] || 'themeNone');
+    }
   };
 
   // ── Time mode ─────────────────────────────────────────────────────────────

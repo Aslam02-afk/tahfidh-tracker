@@ -194,31 +194,33 @@
     const monthExams = allExams.filter(e => e.date >= monthStart && e.date <= today);
 
     // --- Header card ---
-    const studentIconSrc   = (student.gender === 'أنثى' || student.gender === 'Female') ? 'icons/female teacher icon.svg' : 'icons/male teacher icon.svg';
     const validPhoto       = safePhotoUrl(student.studentPhoto);
     const isIdbPhoto       = typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(student.studentPhoto);
-    const headerPhotoSrc   = validPhoto || studentIconSrc;
-    const loadedHeaderStyle   = 'width:72px; height:72px; border-radius:50%; object-fit:cover; border:3px solid rgba(255,255,255,0.5); margin-bottom:10px;';
-    const fallbackHeaderStyle = 'width:72px; height:72px; border-radius:50%; border:3px solid rgba(255,255,255,0.5); padding:14px; background:rgba(255,255,255,0.15); margin-bottom:10px;';
-    const headerPhotoStyle = validPhoto ? loadedHeaderStyle : fallbackHeaderStyle;
+    const loadedHeaderStyle = 'width:100%; height:100%; object-fit:cover; display:block;';
     const headerPhotoRefAttr = isIdbPhoto && !validPhoto
       ? ` data-photo-ref="${escapeHtml(student.studentPhoto)}" data-photo-style-loaded="${escapeHtml(loadedHeaderStyle)}"`
       : '';
+    const headerAvatarHtml = `
+      <div style="width:72px; height:72px; border-radius:50%; border:2px solid rgba(255,255,255,0.45); background:rgba(255,255,255,0.14); color:#FFFFFF; display:inline-flex; align-items:center; justify-content:center; margin:0 auto 10px; overflow:hidden;">
+        ${validPhoto
+          ? `<img src="${validPhoto}" alt="" style="${loadedHeaderStyle}">`
+          : `<span data-photo-placeholder style="display:inline-flex;">${iconSvg('user', { size: 32 })}</span>${isIdbPhoto ? `<img src="" alt="" style="display:none;"${headerPhotoRefAttr}>` : ''}`}
+      </div>`;
 
     let html = `
-      <section class="card" style="background:var(--grad-navy-primary); color:#fff; border:1px solid rgba(183,144,46,0.35); text-align:center;">
-        <img src="${headerPhotoSrc}" alt="" style="${headerPhotoStyle}"${headerPhotoRefAttr}>
+      <section class="card" style="background:var(--brand-navy); color:#fff; border:1px solid rgba(179,139,45,0.35); text-align:center;">
+        ${headerAvatarHtml}
         <div style="font-size:1.4rem; font-weight:900;">${escapeHtml(student.name)}</div>
         <div style="opacity:0.85; font-size:0.85rem; margin-top:4px;">
           ${halaqah ? escapeHtml(halaqah.name) : ''} ${halaqah && halaqah.teacher ? '— ' + escapeHtml(halaqah.teacher) : ''}
         </div>
         <div style="margin-top:6px;">
-          <span style="background:rgba(255,255,255,0.2); padding:3px 12px; border-radius:8px; font-size:0.8rem;">${escapeHtml(t(courseKey))}</span>
+          <span style="background:rgba(255,255,255,0.2); padding:3px 12px; border-radius:6px; font-size:0.8rem;">${escapeHtml(t(courseKey))}</span>
         </div>
         <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:14px;">
-          <button type="button" class="btn btn-success" style="padding:0.65rem 1.35rem; font-size:0.9rem; display:inline-flex; align-items:center; gap:6px;"
+          <button type="button" class="btn btn-success" style="padding:0.65rem 1.35rem; font-size:0.9rem; display:inline-flex; align-items:center; gap:6px; border-color:rgba(255,255,255,0.28);"
             data-action="take-record">
-            <img src="icons/file icon.svg" style="width:17px; height:17px; filter:brightness(0) invert(1);" alt="">
+            ${iconSvg('file-text', { size: 17 })}
             ${escapeHtml(t('takeRecord'))}
           </button>
           <button type="button" class="btn btn-secondary" style="padding:0.65rem 1.15rem; font-size:0.9rem; display:inline-flex; align-items:center; gap:6px; background:rgba(255,255,255,0.16); color:#fff; border-color:rgba(255,255,255,0.35);"
@@ -273,7 +275,7 @@
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.88rem;">
           <div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px;">
             <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('gender'))}</div>
-            <div style="font-weight:700; margin-top:2px; ${(student.gender === 'أنثى' || student.gender === 'Female') ? 'color:#FF5C77;' : ''}">${escapeHtml(student.gender || t('male'))}</div>
+            <div style="font-weight:700; margin-top:2px; ${(student.gender === 'أنثى' || student.gender === 'Female') ? 'color:var(--female);' : ''}">${escapeHtml(student.gender || t('male'))}</div>
           </div>
           <div style="background:var(--surface-subtle); border:1px solid var(--color-border-subtle); padding:10px; border-radius:10px;">
             <div style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(t('phoneLabel'))}</div>
@@ -317,7 +319,7 @@
         ${reportStatus}
         <button type="button" class="btn btn-primary btn-full" style="margin-bottom:8px; padding:0.85rem; font-size:0.98rem; display:flex; align-items:center; justify-content:center; gap:8px;"
           data-action="open-export-modal">
-          <img src="icons/share icon.svg" style="width:19px; height:19px; filter:brightness(0) invert(1);" alt="">
+          ${iconSvg('share', { size: 19 })}
           ${escapeHtml(t('shareExportRecord'))}
         </button>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">

@@ -69,18 +69,22 @@
     nav.setAttribute('role', 'tablist');
     nav.setAttribute('aria-label', 'Main navigation');
 
+    const homeSvg = typeof ttIcon === 'function' ? ttIcon('home', { size: 22 }) : '';
+    const quranSvg = typeof ttIcon === 'function' ? ttIcon('quran', { size: 22 }) : '';
+    const settingsSvg = typeof ttIcon === 'function' ? ttIcon('settings', { size: 22 }) : '';
+
     nav.innerHTML = `
       <span class="nav-indicator no-animate" id="navIndicator" aria-hidden="true"></span>
       <button type="button" class="nav-btn ${activeTab === 'home' ? 'active' : ''}" data-tab="home" role="tab" aria-selected="${activeTab === 'home' ? 'true' : 'false'}">
-        <div class="nav-icon"><img src="icons/home icon.svg" alt=""></div>
+        <div class="nav-icon">${homeSvg}</div>
         <div class="nav-text" data-i18n="home">الرئيسية</div>
       </button>
       <button type="button" class="nav-btn ${activeTab === 'quran' ? 'active' : ''}" data-tab="quran" role="tab" aria-selected="${activeTab === 'quran' ? 'true' : 'false'}">
-        <div class="nav-icon"><img src="icons/Quran icon.svg" alt=""></div>
+        <div class="nav-icon">${quranSvg}</div>
         <div class="nav-text" data-i18n="quran">القرآن</div>
       </button>
       <button type="button" class="nav-btn ${activeTab === 'settings' ? 'active' : ''}" data-tab="settings" role="tab" aria-selected="${activeTab === 'settings' ? 'true' : 'false'}">
-        <div class="nav-icon"><img src="icons/setting icon.svg" alt=""></div>
+        <div class="nav-icon">${settingsSvg}</div>
         <div class="nav-text" data-i18n="settings">الإعدادات</div>
       </button>
     `;

@@ -6,10 +6,16 @@
 
   var studentPhotoBase64 = '';
 
-  function genderIconSrc(genderVal) {
-    return (genderVal === 'أنثى' || genderVal === 'Female')
-      ? 'icons/female teacher icon.svg'
-      : 'icons/male teacher icon.svg';
+  function syncStudentPhotoPreview(src) {
+    var img = qs('studentPhotoPreview');
+    var ph = qs('studentPhotoPlaceholder');
+    if (src) {
+      if (img) { img.src = src; img.style.display = 'block'; }
+      if (ph) ph.style.display = 'none';
+    } else {
+      if (img) { img.src = ''; img.style.display = 'none'; }
+      if (ph) ph.style.display = 'inline-flex';
+    }
   }
 
   window.selectStudentGender = function(val) {
@@ -33,7 +39,7 @@
 
   window.onGenderChange = function(val) {
     if (!studentPhotoBase64) {
-      qs('studentPhotoPreview').src = genderIconSrc(val);
+      syncStudentPhotoPreview('');
     }
   };
 
@@ -43,7 +49,7 @@
     compressImageFile(file, 256, 0.75)
       .then(function(dataUrl) {
         studentPhotoBase64 = dataUrl;
-        qs('studentPhotoPreview').src = studentPhotoBase64;
+        syncStudentPhotoPreview(studentPhotoBase64);
         qs('studentPhotoClearBtn').style.display = 'block';
       })
       .catch(function() {
@@ -54,7 +60,7 @@
 
   window.clearStudentPhoto = function() {
     studentPhotoBase64 = '';
-    qs('studentPhotoPreview').src = genderIconSrc(qs('gender').value);
+    syncStudentPhotoPreview('');
     qs('studentPhotoClearBtn').style.display = 'none';
     qs('studentPhotoInput').value = '';
   };
@@ -135,19 +141,19 @@
       qs("btnDelete").style.display = "block";
       if (safePhotoUrl(s.studentPhoto)) {
         studentPhotoBase64 = safePhotoUrl(s.studentPhoto);
-        qs('studentPhotoPreview').src = studentPhotoBase64;
+        syncStudentPhotoPreview(studentPhotoBase64);
         qs('studentPhotoClearBtn').style.display = 'block';
       } else if (typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(s.studentPhoto)) {
-        qs('studentPhotoPreview').src = genderIconSrc(s.gender || "ذكر");
+        syncStudentPhotoPreview('');
         TahfidhPhotoStore.getPhoto(s.studentPhoto).then(function(url) {
           if (url && !studentPhotoBase64) {
             studentPhotoBase64 = url;
-            qs('studentPhotoPreview').src = url;
+            syncStudentPhotoPreview(url);
             qs('studentPhotoClearBtn').style.display = 'block';
           }
         });
       } else {
-        qs('studentPhotoPreview').src = genderIconSrc(s.gender || "ذكر");
+        syncStudentPhotoPreview('');
       }
       // Load fee fields
       if (halaqah && halaqah.feesEnabled) {

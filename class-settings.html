@@ -12,215 +12,12 @@
   <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
   <link rel="manifest" href="manifest.json" />
-  <style>
-    .cs-day-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .cs-day-btn {
-      padding: 0.5rem 0.35rem;
-      font-size: 0.82rem;
-      border-radius: 12px;
-      text-align: center;
-    }
-    .cs-holiday-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding: 12px;
-      border-radius: 14px;
-      background: var(--surface-subtle);
-      border: 1px solid var(--color-border-subtle);
-      margin-bottom: 8px;
-    }
-    .cs-holiday-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      flex-shrink: 0;
-    }
-    .cs-holiday-notice-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      min-height: 44px;
-      padding: 0 12px;
-      font-size: 0.8rem;
-      font-weight: 800;
-      border-radius: 11px;
-    }
-    .cs-holiday-icon-btn {
-      min-width: 44px;
-      min-height: 44px;
-      padding: 0 10px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .cs-holiday-badge {
-      display: inline-block;
-      font-size: 0.68rem;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 999px;
-      margin-inline-start: 6px;
-    }
-    .cs-badge-active   { background: rgba(183, 144, 46, 0.16); color: var(--color-primary); }
-    .cs-badge-upcoming { background: rgba(12, 45, 84, 0.1); color: var(--color-primary); }
-    .cs-badge-past     { background: var(--border); color: var(--text-muted); }
-    html.dark .cs-badge-active   { background: rgba(183, 144, 46, 0.26); color: #F7F0E7; }
-    html.dark .cs-badge-upcoming { background: rgba(22, 72, 117, 0.45); color: #F7F0E7; }
-    .cs-toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px;
-      border-radius: 14px;
-      background: var(--surface-subtle);
-      border: 1px solid var(--color-border-subtle);
-    }
-    .cs-switch {
-      position: relative;
-      display: inline-block;
-      width: 50px;
-      height: 28px;
-      flex-shrink: 0;
-    }
-    .cs-switch input { opacity: 0; width: 0; height: 0; }
-    .cs-slider {
-      position: absolute;
-      inset: 0;
-      cursor: pointer;
-      background: #CBD5E1;
-      border-radius: 999px;
-      transition: background 0.2s;
-    }
-    .cs-slider::before {
-      content: '';
-      position: absolute;
-      width: 22px;
-      height: 22px;
-      left: 3px;
-      bottom: 3px;
-      background: #fff;
-      border-radius: 50%;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-      transition: transform 0.2s;
-    }
-    .cs-switch input:checked + .cs-slider { background: var(--color-primary); }
-    html.dark .cs-switch input:checked + .cs-slider { background: var(--color-secondary); }
-    .cs-switch input:checked + .cs-slider::before { transform: translateX(22px); }
-    .cs-ios-hint {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: rgba(12, 45, 84, 0.05);
-      border: 1px solid rgba(183, 144, 46, 0.3);
-      font-size: 0.78rem;
-      color: var(--text-muted);
-      line-height: 1.6;
-    }
-    html.dark .cs-ios-hint { background: rgba(22, 72, 117, 0.28); }
-    .cs-status-pill {
-      margin-top: 8px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 6px 10px;
-      border-radius: 10px;
-      display: none;
-    }
-    .cs-status-pill.show { display: block; }
-    .cs-verified-badge {
-      margin-top: 10px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: rgba(22, 163, 74, 0.12);
-      color: #15803D;
-      border: 1px solid rgba(22, 163, 74, 0.25);
-    }
-    html.dark .cs-verified-badge {
-      background: rgba(22, 163, 74, 0.22);
-      color: #86EFAC;
-      border-color: rgba(134, 239, 172, 0.3);
-    }
-    .cs-test-notif-btn {
-      margin-top: 10px;
-      min-height: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      background: #132B47;
-      color: #FFFFFF;
-      border: 1px solid #132B47;
-      font-weight: 800;
-    }
-    .cs-test-notif-btn:hover {
-      background: #1B3B60;
-      color: #FFFFFF;
-    }
-    html.dark .cs-test-notif-btn {
-      background: #1D436D;
-      border-color: rgba(212, 175, 74, 0.45);
-      color: #FFFFFF;
-    }
-    .cs-timing-box {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--surface-subtle);
-      border: 1px solid rgba(19, 43, 71, 0.16);
-      display: none;
-      font-size: 0.78rem;
-      line-height: 1.55;
-    }
-    .cs-timing-box.show { display: block; }
-    html.dark .cs-timing-box {
-      border-color: rgba(212, 175, 74, 0.28);
-    }
-    .cs-timing-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-    .cs-timing-cell {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .cs-timing-label {
-      font-size: 0.7rem;
-      color: var(--text-muted);
-      font-weight: 700;
-    }
-    .cs-timing-val {
-      font-weight: 900;
-      color: var(--text-main);
-      font-variant-numeric: tabular-nums;
-    }
-    .cs-timing-delay-ok { color: #196941; }
-    .cs-timing-delay-warn { color: #B45309; }
-    html.dark .cs-timing-delay-ok { color: #5EE19E; }
-    html.dark .cs-timing-delay-warn { color: #FCD34D; }
-  </style>
 </head>
 <body translate="no" class="notranslate">
 
 <header class="app-header">
   <button class="menu-btn" id="backToClassBtn" title="Back" aria-label="Back">
-    <img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back">
+    <span data-tt-icon="back" data-tt-size="20" data-tt-class="icon-back"></span>
   </button>
   <div style="text-align:center;">
     <div class="app-title" data-i18n="classSettingsTitle">إعدادات الحلقة والجدول</div>
@@ -228,10 +25,10 @@
   </div>
   <div style="display:flex; gap:4px;">
     <button data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language">
-      <img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language">
+      <span data-tt-icon="globe" data-tt-size="20"></span>
     </button>
     <button data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode">
-      <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+      <span data-tt-icon="sun" data-tt-size="20"></span>
     </button>
   </div>
 </header>
@@ -268,11 +65,45 @@
     </div>
   </section>
 
+  <!-- ══ 0c. Class Card Accent Theme (Solid 5px Accent Bar + Live Preview) ═ -->
+  <section class="card" id="csCardThemeCard">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+      <span data-tt-icon="layers" data-tt-size="20" style="color:var(--text-brand);"></span>
+      <div style="font-weight:900; font-size:1.02rem;" data-i18n="cardThemeLabel">لون شريط بطاقة الحلقة</div>
+    </div>
+    <div class="card-theme-picker-grid" id="csCardThemeGrid">
+      <button type="button" class="btn btn-secondary card-theme-swatch-btn" data-cs-card-theme="none">
+        <span class="card-theme-dot card-theme-dot--none" aria-hidden="true"></span>
+        <span data-i18n="themeNone">افتراضي</span>
+      </button>
+      <button type="button" class="btn btn-secondary card-theme-swatch-btn" data-cs-card-theme="navy">
+        <span class="card-theme-dot card-theme-dot--navy" aria-hidden="true"></span>
+        <span data-i18n="themeNavy">كحلي</span>
+      </button>
+      <button type="button" class="btn btn-secondary card-theme-swatch-btn" data-cs-card-theme="sage">
+        <span class="card-theme-dot card-theme-dot--sage" aria-hidden="true"></span>
+        <span data-i18n="themeSage">زمردي</span>
+      </button>
+      <button type="button" class="btn btn-secondary card-theme-swatch-btn" data-cs-card-theme="slate">
+        <span class="card-theme-dot card-theme-dot--slate" aria-hidden="true"></span>
+        <span data-i18n="themeSlate">رمادي</span>
+      </button>
+      <button type="button" class="btn btn-secondary card-theme-swatch-btn" data-cs-card-theme="rose">
+        <span class="card-theme-dot card-theme-dot--rose" aria-hidden="true"></span>
+        <span data-i18n="themeRose">وردي</span>
+      </button>
+    </div>
+    <div id="csCardThemePreview" class="card card-theme-live-preview">
+      <span id="csCardThemePreviewTitle" style="font-weight:800; font-size:0.86rem;"></span>
+      <span id="csCardThemePreviewBadge" style="font-size:0.78rem; color:var(--text-muted); font-weight:700;"></span>
+    </div>
+  </section>
+
   <!-- ══ 1. Holiday Manager (Routes to Full-Screen holidays.html) ════════ -->
   <section class="card">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
       <div style="display:flex; align-items:center; gap:8px;">
-        <img src="icons/calendar icon.svg" style="width:20px; height:20px;" alt="">
+        <span data-tt-icon="calendar" data-tt-size="20" style="color:var(--text-brand);"></span>
         <div style="font-weight:900; font-size:1.02rem;" data-i18n="holidayManagerTitle">إدارة الإجازات</div>
       </div>
       <button type="button" id="openHolidaysPageBtn" class="btn btn-primary" style="min-height:44px; padding:0 14px; font-size:0.84rem; display:inline-flex; align-items:center; gap:6px;">
@@ -328,7 +159,7 @@
   <!-- ══ 2. Class Schedule & Smart Notifications ══════════════════════════ -->
   <section class="card">
     <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-      <img src="icons/bell icon.svg" style="width:20px; height:20px;" alt="">
+      <span data-tt-icon="bell" data-tt-size="20" style="color:var(--text-brand);"></span>
       <div style="font-weight:900; font-size:1.02rem;" data-i18n="scheduleNotifTitle">جدول الحلقة والتنبيهات الذكية</div>
     </div>
 
@@ -409,14 +240,14 @@
   <!-- ══ 3. Edit Class Info Shortcut (Unboxed) ════════════════════════════ -->
   <div class="standalone-action-wrap">
     <button type="button" id="editClassInfoBtn" class="btn btn-secondary btn-full" style="display:flex; align-items:center; justify-content:center; gap:8px;">
-      <img src="icons/edit icon.svg" style="width:18px; height:18px;" alt="">
+      <span data-tt-icon="edit" data-tt-size="18"></span>
       <span data-i18n="editClassDetails">تعديل بيانات الحلقة والرسوم</span>
     </button>
   </div>
 
 </main>
 
-<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+<footer class="branding-footer" data-i18n="footer">تطوير وتشغيل برنامج الهدى الإسلامي</footer>
 
 <!-- ══ Post-Save Holiday Confirmation Modal ═══════════════════════════════ -->
 <div class="tt-modal" id="holidaySavedModal" role="dialog" aria-modal="true" aria-labelledby="holidaySavedTitle" onclick="if(event.target===this) closeHolidaySavedModal()">

@@ -21,9 +21,7 @@ function initDates() {
 
   const wm = document.getElementById('watermark');
   if (wm) {
-    const zap = typeof ttIcon === 'function' ? ttIcon('zap', { size: 13 }) : '';
-    const txt = lang === 'en' ? 'Powered by AL HUDAA Program' : 'برعاية برنامج الهدى';
-    wm.innerHTML = `<span style="display:inline-flex; align-items:center; gap:5px;">${zap}<span>${escapeHtml(txt)}</span></span>`;
+    wm.textContent = lang === 'en' ? 'Al Hudaa Islamic Program' : 'برنامج الهدى الإسلامي';
   }
 }
 initDates();
@@ -40,9 +38,10 @@ function renderClasses() {
   const isAr = getLang() !== 'en';
 
   if (data.halaqah.length === 0) {
+    const emptyQuranSvg = typeof ttIcon === 'function' ? ttIcon('quran', { size: 42 }) : '';
     container.innerHTML = `
       <div class="card" style="text-align:center; padding:2rem; color:var(--text-muted);">
-        <div style="margin-bottom:10px;"><img src="icons/Quran icon.svg" style="width:40px; height:40px;" alt=""></div>
+        <div style="margin-bottom:10px; color:var(--text-brand); display:flex; justify-content:center;">${emptyQuranSvg}</div>
         <div style="font-weight:700;">${t('noClassesYet')}</div>
         <div style="font-size:0.85rem; margin-top:6px;">${t('noClassesHint')}</div>
       </div>`;
@@ -51,6 +50,7 @@ function renderClasses() {
 
   const trashSvg = typeof ttIcon === 'function' ? ttIcon('trash', { size: 22 }) : '';
   const settingsSvg = typeof ttIcon === 'function' ? ttIcon('settings', { size: 22 }) : '';
+  const userSvg = typeof ttIcon === 'function' ? ttIcon('user', { size: 24 }) : '';
   const deleteLabel = isAr ? 'حذف' : 'Delete';
   const settingsLabel = t('classSettingsEditSwipe');
 
@@ -58,28 +58,27 @@ function renderClasses() {
     const students = data.students.filter(s => s.classId === h.id);
     const doneToday = data.records.filter(r => r.classId === h.id && r.date === today).length;
     const pct = students.length ? Math.round(doneToday / students.length * 100) : 0;
-    const CARD_THEMES = { pink: 'Pink_theme.png', green: 'green_theme.png', purple: 'puple_theme.png' };
-    const cardBgStyle = (h.cardTheme && CARD_THEMES[h.cardTheme])
-      ? `background-image:url('themes/${CARD_THEMES[h.cardTheme]}'); background-size:cover; background-repeat:no-repeat; background-position:center;`
-      : '';
-    const genderIcon = h.teacherGender === 'female' ? 'female teacher icon' : 'male teacher icon';
+    const normalizedCardTheme = typeof normalizeThemeId === 'function' ? normalizeThemeId(h.cardTheme) : 'none';
+    const cardAccentCls = normalizedCardTheme !== 'none' ? ` card-accent--${normalizedCardTheme}` : '';
     const nightTimes = { evening: 1, fajr: 1, maghrib: 1, isha: 1 };
-    const timeIcon = nightTimes[h.classTime] ? 'night time icon' : 'day time icon';
+    const timeSvg = typeof ttIcon === 'function' ? ttIcon(nightTimes[h.classTime] ? 'moon' : 'sun', { size: 16 }) : '';
     const salahLabel = h.classTime === 'custom' && h.classTimeCustom
       ? h.classTimeCustom
       : (t(h.classTime) !== h.classTime ? t(h.classTime) : '');
     const isTeacherFemale = h.teacherGender === 'female';
-    const teacherBorder = isTeacherFemale ? '#FF5C77' : 'var(--color-secondary)';
+    const teacherBorder = isTeacherFemale ? 'var(--female)' : 'var(--brand-gold)';
     const validPhoto = safePhotoUrl(h.teacherPhoto);
     const isIdbPhoto = typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore && TahfidhPhotoStore.isIdbRef(h.teacherPhoto);
-    const loadedTeacherStyle = `width:52px; height:52px; border-radius:50%; object-fit:cover; border:2px solid ${teacherBorder}; flex-shrink:0;`;
-    const fallbackTeacherStyle = `width:52px; height:52px; border-radius:50%; border:2px solid ${teacherBorder}; padding:10px; background:var(--card-bg); flex-shrink:0;`;
+    const loadedTeacherStyle = 'width:100%; height:100%; object-fit:cover; display:block;';
     const photoRefAttr = isIdbPhoto && !validPhoto
       ? ` data-photo-ref="${escapeHtml(h.teacherPhoto)}" data-photo-style-loaded="${escapeHtml(loadedTeacherStyle)}"`
       : '';
-    const teacherImgHtml = validPhoto
-      ? `<img src="${validPhoto}" alt="" style="${loadedTeacherStyle}">`
-      : `<img src="icons/${genderIcon}.svg" alt="" style="${fallbackTeacherStyle}"${photoRefAttr}>`;
+    const teacherImgHtml = `
+      <div style="width:52px; height:52px; border-radius:50%; border:2px solid ${teacherBorder}; background:var(--bg-subtle); color:${isTeacherFemale ? 'var(--female)' : 'var(--text-brand)'}; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden;">
+        ${validPhoto
+          ? `<img src="${validPhoto}" alt="" style="${loadedTeacherStyle}">`
+          : `<span data-photo-placeholder style="display:inline-flex;">${userSvg}</span>${isIdbPhoto ? `<img src="" alt="" style="display:none;"${photoRefAttr}>` : ''}`}
+      </div>`;
     const safeId = escapeHtml(h.id);
 
     return `
@@ -96,14 +95,14 @@ function renderClasses() {
             <span>${escapeHtml(deleteLabel)}</span>
           </div>
         </div>
-        <article class="card home-class-card swipe-class-card" style="cursor:pointer; position:relative; ${cardBgStyle}" data-action="open-class" data-class-id="${safeId}">
+        <article class="card home-class-card swipe-class-card${cardAccentCls}" style="cursor:pointer; position:relative;" data-action="open-class" data-class-id="${safeId}">
           <div style="display:flex; align-items:flex-start; gap:12px;">
             ${teacherImgHtml}
             <div style="flex:1; min-width:0;">
               <div style="font-size:1.1rem; font-weight:900; overflow-wrap:anywhere;">${escapeHtml(h.name)}</div>
               <div style="margin-top:4px; color:var(--text-muted); font-size:0.9rem;">${escapeHtml(t('teacher'))}: ${escapeHtml(h.teacher || '—')}</div>
-              <div style="display:flex; gap:8px; margin-top:6px; align-items:center;">
-                <img src="icons/${timeIcon}.svg" style="width:18px; height:18px; opacity:0.7;" alt="">
+              <div style="display:flex; gap:6px; margin-top:6px; align-items:center; color:var(--text-muted);">
+                <span style="display:inline-flex;">${timeSvg}</span>
                 ${salahLabel ? `<span style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(salahLabel)}</span>` : ''}
               </div>
             </div>
@@ -252,9 +251,28 @@ function openClassSettingsModal(classId) {
       </div>
 
       <div class="form-group">
+        <label class="form-label">${escapeHtml(t('cardThemeLabel'))}</label>
+        <div class="card-theme-picker-grid" id="homeEditCardThemeGrid">
+          ${['none', 'navy', 'sage', 'slate', 'rose'].map(tk => {
+            const curTheme = typeof normalizeThemeId === 'function' ? normalizeThemeId(h.cardTheme) : (h.cardTheme || 'none');
+            const isAct = curTheme === tk;
+            const lblKey = { none: 'themeNone', navy: 'themeNavy', sage: 'themeSage', slate: 'themeSlate', rose: 'themeRose' }[tk];
+            return `<button type="button" class="btn ${isAct ? 'btn-primary is-active' : 'btn-secondary'} card-theme-swatch-btn" data-home-card-theme="${tk}" aria-pressed="${isAct ? 'true' : 'false'}">
+              <span class="card-theme-dot card-theme-dot--${tk}" aria-hidden="true"></span>
+              <span>${escapeHtml(t(lblKey))}</span>
+            </button>`;
+          }).join('')}
+        </div>
+        <input type="hidden" id="homeEditCardTheme" value="${escapeHtml(typeof normalizeThemeId === 'function' ? normalizeThemeId(h.cardTheme) : (h.cardTheme || 'none'))}" />
+      </div>
+
+      <div class="form-group">
         <label class="form-label">${escapeHtml(t('teacherPhotoLabel'))}</label>
         <div class="home-class-logo-row">
-          <img id="homeEditLogoPreview" class="home-class-logo-preview" src="${validPhoto || 'icons/Quran icon.svg'}" alt="" />
+          <div class="home-class-logo-preview" style="display:inline-flex; align-items:center; justify-content:center; overflow:hidden; color:var(--text-brand);">
+            <img id="homeEditLogoPreview" src="${validPhoto || ''}" alt="" style="${validPhoto ? 'width:100%; height:100%; object-fit:cover; display:block;' : 'display:none; width:100%; height:100%; object-fit:cover;'}" />
+            <span id="homeEditLogoPlaceholder" style="${validPhoto ? 'display:none;' : 'display:inline-flex;'}">${typeof ttIcon === 'function' ? ttIcon('quran', { size: 32 }) : ''}</span>
+          </div>
           <div style="display:flex; gap:8px; flex:1; flex-wrap:wrap;">
             <label class="btn btn-secondary" style="flex:1; padding:0.5rem 0.7rem; font-size:0.82rem; display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
               ${cameraSvg}
@@ -292,8 +310,11 @@ function openClassSettingsModal(classId) {
   if (!validPhoto && isIdbPhoto && typeof TahfidhPhotoStore !== 'undefined' && TahfidhPhotoStore) {
     TahfidhPhotoStore.getPhoto(h.teacherPhoto).then(function (url) {
       const preview = document.getElementById('homeEditLogoPreview');
+      const ph = document.getElementById('homeEditLogoPlaceholder');
       if (url && preview && _homeEditClassId === h.id && _homeEditPhotoValue === h.teacherPhoto) {
         preview.src = url;
+        preview.style.display = 'block';
+        if (ph) ph.style.display = 'none';
       }
     }).catch(() => {});
   }
@@ -308,6 +329,22 @@ function openClassSettingsModal(classId) {
   const juzOrderSelect = document.getElementById('homeEditJuzOrder');
   const logoInput = document.getElementById('homeEditLogoInput');
   const logoClear = document.getElementById('homeEditLogoClearBtn');
+  const cardThemeGrid = document.getElementById('homeEditCardThemeGrid');
+  const cardThemeHidden = document.getElementById('homeEditCardTheme');
+
+  if (cardThemeGrid && cardThemeHidden) {
+    cardThemeGrid.addEventListener('click', function (ev) {
+      const btn = ev.target.closest('[data-home-card-theme]');
+      if (!btn) return;
+      const val = btn.getAttribute('data-home-card-theme') || 'none';
+      cardThemeHidden.value = val;
+      cardThemeGrid.querySelectorAll('[data-home-card-theme]').forEach(function (b) {
+        const act = b.getAttribute('data-home-card-theme') === val;
+        b.className = 'btn ' + (act ? 'btn-primary is-active' : 'btn-secondary') + ' card-theme-swatch-btn';
+        b.setAttribute('aria-pressed', act ? 'true' : 'false');
+      });
+    });
+  }
 
   if (closeBtn) closeBtn.onclick = closeClassSettingsModal;
   if (cancelBtn) cancelBtn.onclick = closeClassSettingsModal;
@@ -335,7 +372,9 @@ function openClassSettingsModal(classId) {
         .then(function (dataUrl) {
           _homeEditPhotoValue = dataUrl;
           const preview = document.getElementById('homeEditLogoPreview');
-          if (preview) preview.src = dataUrl;
+          const ph = document.getElementById('homeEditLogoPlaceholder');
+          if (preview) { preview.src = dataUrl; preview.style.display = 'block'; }
+          if (ph) ph.style.display = 'none';
           if (logoClear) logoClear.style.display = 'inline-flex';
         })
         .catch(function () {
@@ -349,7 +388,9 @@ function openClassSettingsModal(classId) {
     logoClear.onclick = function () {
       _homeEditPhotoValue = '';
       const preview = document.getElementById('homeEditLogoPreview');
-      if (preview) preview.src = 'icons/Quran icon.svg';
+      const ph = document.getElementById('homeEditLogoPlaceholder');
+      if (preview) { preview.src = ''; preview.style.display = 'none'; }
+      if (ph) ph.style.display = 'inline-flex';
       if (logoInput) logoInput.value = '';
       logoClear.style.display = 'none';
     };
@@ -383,6 +424,7 @@ function openClassSettingsModal(classId) {
         classTimeCustom: chosenTime === 'custom' ? (customTimeInput ? customTimeInput.value : '') : '',
         trackScope: chosenScope,
         juzOrder: chosenJuzOrder,
+        cardTheme: cardThemeHidden ? (typeof normalizeThemeId === 'function' ? normalizeThemeId(cardThemeHidden.value) : cardThemeHidden.value) : (existing.cardTheme || 'none'),
         teacherPhoto: _homeEditPhotoValue
       });
       if (!saveClass(updated)) return;

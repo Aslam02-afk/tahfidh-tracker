@@ -12,70 +12,18 @@
   <link rel="icon" type="image/svg+xml" href="assets_icons/appicon.svg" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
   <link rel="manifest" href="manifest.json" />
-  <style>
-    .last-read-banner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      border-radius: 12px;
-      background: rgba(12, 45, 84, 0.05);
-      border: 1px solid rgba(183, 144, 46, 0.35);
-      font-size: 0.8rem;
-    }
-    html.dark .last-read-banner {
-      background: rgba(22, 72, 117, 0.32);
-      border-color: rgba(183, 144, 46, 0.38);
-    }
-    .last-read-btn {
-      background: var(--grad-navy-soft);
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      min-height: 44px;
-      padding: 8px 12px;
-      font-family: inherit;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.14s ease, opacity 0.15s ease;
-    }
-    .last-read-btn:active { transform: scale(0.95); }
-    .auto-absent-tag {
-      display: inline-block;
-      font-size: 0.7rem;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(198, 106, 28, 0.14);
-      color: var(--color-accent);
-      margin-inline-start: 6px;
-      vertical-align: middle;
-    }
-    html.dark .auto-absent-tag {
-      background: rgba(198, 106, 28, 0.24);
-      color: #FDBA74;
-    }
-  </style>
 </head>
 <body translate="no" class="notranslate">
 
 <header class="app-header">
-  <button class="menu-btn" onclick="history.back()" title="Back" aria-label="Back"><img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
+  <button class="menu-btn" onclick="history.back()" title="Back" aria-label="Back"><span data-tt-icon="back" data-tt-size="20" data-tt-class="icon-back"></span></button>
   <div style="text-align:center;">
     <div class="app-title" data-i18n="takeRecord">تسجيل يومي</div>
     <div id="studentNameDisplay" style="font-size:0.85rem; opacity:0.9;"></div>
   </div>
   <div style="display:flex; gap:4px;">
-    <button data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
-    <button data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode"><img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
+    <button data-lang-toggle id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language"><span data-tt-icon="globe" data-tt-size="20"></span></button>
+    <button data-dark-toggle id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode"><span data-tt-icon="sun" data-tt-size="20"></span></button>
   </div>
 </header>
 
@@ -112,12 +60,12 @@
 
   <!-- Save -->
   <div class="standalone-action-wrap" id="saveCard">
-    <button id="btnSave" class="btn btn-success btn-full" style="font-size:1.05rem; padding:0.9rem; display:flex; align-items:center; justify-content:center; gap:8px;"><img src="icons/save icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""><span data-i18n="saveRecord">حفظ سجل اليوم</span></button>
+    <button id="btnSave" class="btn btn-success btn-full" style="font-size:1.05rem; padding:0.9rem; display:flex; align-items:center; justify-content:center; gap:8px;"><span data-tt-icon="save" data-tt-size="20"></span><span data-i18n="saveRecord">حفظ سجل اليوم</span></button>
   </div>
 
 </main>
 
-<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+<footer class="branding-footer" data-i18n="footer">تطوير وتشغيل برنامج الهدى الإسلامي</footer>
 
 <script src="js/icons.js"></script>
 <script src="js/photo-store.js"></script>

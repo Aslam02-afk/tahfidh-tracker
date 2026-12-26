@@ -29,7 +29,7 @@ const LANG = {
 
     // Record page
     studentRecord: 'سجل الطالب', date: 'التاريخ',
-    tahfidh: 'الحفظ (Tahfidh)', murajaah: 'المراجعة (Murājaʿah)',
+    tahfidh: 'الحفظ', murajaah: 'المراجعة',
     fromSurah: 'من سورة', toSurah: 'إلى سورة',
     fromAyah: 'من آية', toAyah: 'إلى آية',
     errors: 'عدد الأخطاء', rating: 'التقييم',
@@ -72,7 +72,7 @@ const LANG = {
     importData: 'استيراد البيانات',
     danger: 'خطر', clearAll: 'مسح جميع البيانات',
     clearWarning: 'سيتم حذف جميع الحلقات والطلاب والسجلات بشكل نهائي',
-    contactSection: 'التواصل', contactBtn: 'تواصل مع برنامج الهدى',
+    contactSection: 'التواصل', contactBtn: 'تواصل مع برنامج الهدى الإسلامي',
     selectFile: 'يرجى اختيار ملف JSON',
     importSuccess: 'تم استيراد البيانات بنجاح',
     importFail: 'فشل الاستيراد. تأكد من أن الملف صحيح.',
@@ -80,9 +80,9 @@ const LANG = {
     clearDone: 'تم مسح جميع البيانات.',
 
     // Contact
-    contactTitle: 'التواصل مع برنامج الهدى',
+    contactTitle: 'التواصل مع برنامج الهدى الإسلامي',
     contactIntro: 'إذا كان لديك اقتراح، مشكلة تقنية، أو طلب خاص، يسعدنا تواصلك مع',
-    contactHudaa: 'برنامج الهدى',
+    contactHudaa: 'برنامج الهدى الإسلامي',
     contactNameLabel: 'اسم المعلم (اختياري)', contactNamePh: 'اكتب اسمك',
     contactSubject: 'الموضوع',
     subSuggestion: 'اقتراح تطوير', subBug: 'مشكلة تقنية',
@@ -113,7 +113,7 @@ const LANG = {
     appearanceSection: 'المظهر', darkModeLabel: 'الوضع الليلي',
     backupSection: 'النسخ الاحتياطي', importBackup: 'استيراد نسخة احتياطية',
     dangerSection: 'خطر', clearAllData: 'مسح جميع البيانات',
-    contactAlHudaa: 'تواصل مع برنامج الهدى',
+    contactAlHudaa: 'التواصل مع برنامج الهدى الإسلامي',
     v13notes: 'قارئ القرآن — اختبارات الطلاب — تقارير إسلامية محسّنة — أيقونات مخصصة',
     v12notes: 'دعم اللغة الإنجليزية — تقارير ثنائية اللغة للأولياء',
     v11notes: 'حفظ ومراجعة مع قائمة 114 سورة — تقارير أسبوعية وشهرية — الوضع الليلي — نسخ احتياطي — تسجيل الحضور',
@@ -121,7 +121,7 @@ const LANG = {
 
     // Contact (extra keys for HTML data-i18n)
     contactUsTitle: 'تواصل معنا',
-    contactUsDesc: 'إذا كان لديك اقتراح، مشكلة تقنية، أو طلب خاص، يسعدنا تواصلك مع برنامج الهدى.',
+    contactUsDesc: 'إذا كان لديك اقتراح، مشكلة تقنية، أو طلب خاص، يسعدنا تواصلك مع برنامج الهدى الإسلامي.',
     teacherNameOptional: 'اسم المعلم (اختياري)',
     teacherNameContactPh: 'اكتب اسمك',
     subject: 'الموضوع', message: 'الرسالة',
@@ -144,11 +144,11 @@ const LANG = {
     hijriDate: 'التاريخ الهجري', gregorianDate: 'التاريخ الميلادي',
 
     // About
-    aboutTitle: 'برنامج الهدى | Al Hudaa Program', aboutSub: 'Al Hudaa Program',
+    aboutTitle: 'برنامج الهدى الإسلامي | Al Hudaa Islamic Program', aboutSub: 'Al Hudaa Islamic Program',
     aboutDesc: 'تطبيق إدارة التحفيظ لمساعدة معلمي القرآن في متابعة بيانات الطلاب وتسجيل الحفظ والمراجعة اليومية',
     aboutDescEn: 'Designed to help Quran teachers track student progress, record daily memorization & revision, and send reports to parents.',
     whatsNew: 'ما الجديد | What\'s New',
-    footer: 'Developed by Al Hudaa Program | طُوِّر بواسطة برنامج الهدى',
+    footer: 'تطوير وتشغيل برنامج الهدى الإسلامي',
 
     // Reports
     rptWeekly: 'تقرير أسبوعي', rptMonthly: 'تقرير شهري',
@@ -157,7 +157,7 @@ const LANG = {
     rptRating: 'تقييم:', rptMurajaah: 'مراجعة:', rptMurajaahErrors: 'أخطاء:',
     rptTotalErrors: 'إجمالي أخطاء الحفظ:', rptDays: 'أيام التسجيل:',
     rptAbsences: 'غياب:', rptLate: 'تأخر:',
-    rptErrorsSuffix: 'أخطاء', rptSignature: '— Tahfidh Tracker | برنامج الهدى',
+    rptErrorsSuffix: 'أخطاء', rptSignature: '— متتبع التحفيظ | برنامج الهدى الإسلامي',
 
     noExportData: 'لا توجد بيانات للتصدير',
 
@@ -205,8 +205,8 @@ const LANG = {
     revision: 'مراجعة',
 
     // Theme Picker
-    themeSection: 'خلفية التطبيق',
-    themeNone: 'بلا خلفية', themeGreen: 'أخضر', themePink: 'وردي', themePurple: 'بنفسجي', themeArabic: 'أنماط عربية',
+    themeSection: 'لون السمة',
+    themeNone: 'افتراضي', themeNavy: 'كحلي', themeSage: 'زمردي', themeSlate: 'رمادي', themeRose: 'وردي', themeGreen: 'زمردي', themePink: 'وردي', themePurple: 'رمادي', themeArabic: 'أنماط عربية',
     themeFlower: 'أزهار', themeBg: 'خلفية كاملة',
 
     // Share
@@ -367,13 +367,13 @@ thankMsg: "شكرًا لتقييمك.",
     addStudentBtnLabel: 'إضافة طالب',
     privacyTermsTitle: 'الشروط وسياسة الخصوصية',
     privacyTermsSub: 'الملكية، التخزين المحلي، ومسؤولية النسخ الاحتياطي',
-    ownedByAlhudaa: 'Owned by Alhudaa Program • مملوك لبرنامج الهدى',
+    ownedByAlhudaa: 'تطوير وتشغيل برنامج الهدى الإسلامي',
     backupBannerTitle: 'تذكير بالنسخ الاحتياطي',
     backupBannerDesc: 'بياناتك محفوظة على جهازك فقط. احفظ نسخة احتياطية الآن لحمايتها.',
     backupNowBtn: 'نسخ احتياطي الآن',
     backupLaterBtn: 'لاحقاً',
-    cardThemeLabel: 'تصميم بطاقة الحلقة',
-    cardThemeNone: 'بلا',
+    cardThemeLabel: 'لون شريط بطاقة الحلقة',
+    cardThemeNone: 'افتراضي',
     classDaysLabel: 'أيام الحلقة',
     classDaysHint: 'اتركها فارغة إذا كانت الحلقة يومية',
     daySat: 'السبت',
@@ -499,7 +499,7 @@ thankMsg: "شكرًا لتقييمك.",
     appLockedTitle: 'التطبيق مقفل',
     appLockedDesc: 'استخدم رمز قفل الهاتف أو البصمة لفتح متتبع التحفيظ',
     unlockWithPhoneBtn: 'فتح بقفل الهاتف',
-    contactRowSubtitle: 'اقتراح، مشكلة تقنية، أو استفسار لفريق برنامج الهدى',
+    contactRowSubtitle: 'اقتراح، مشكلة تقنية، أو استفسار لفريق برنامج الهدى الإسلامي',
     madrasaProfileSection: 'بيانات المدرسة / المركز',
     madrasaProfileDesc: 'تُستخدم تلقائياً في ترويسة إشعارات الإجازة الرسمية للطلاب وأولياء الأمور.',
     madrasaNameLabel: 'اسم المدرسة / المركز',
@@ -650,7 +650,7 @@ thankMsg: "شكرًا لتقييمك.",
     importData: 'Import Data',
     danger: 'Danger Zone', clearAll: 'Clear All Data',
     clearWarning: 'All classes, students and records will be permanently deleted',
-    contactSection: 'Contact', contactBtn: 'Contact Al Hudaa Program',
+    contactSection: 'Contact', contactBtn: 'Contact Al Hudaa Islamic Program',
     selectFile: 'Please select a JSON file',
     importSuccess: 'Data imported successfully',
     importFail: 'Import failed. Make sure the file is valid.',
@@ -658,9 +658,9 @@ thankMsg: "شكرًا لتقييمك.",
     clearDone: 'All data has been cleared.',
 
     // Contact
-    contactTitle: 'Contact Al Hudaa Program',
+    contactTitle: 'Contact Al Hudaa Islamic Program',
     contactIntro: 'If you have a suggestion, technical issue, or special request, we\'d love to hear from',
-    contactHudaa: 'Al Hudaa Program',
+    contactHudaa: 'Al Hudaa Islamic Program',
     contactNameLabel: 'Teacher name (optional)', contactNamePh: 'Enter your name',
     contactSubject: 'Subject',
     subSuggestion: 'Feature suggestion', subBug: 'Technical issue',
@@ -691,7 +691,7 @@ thankMsg: "شكرًا لتقييمك.",
     appearanceSection: 'Appearance', darkModeLabel: 'Dark Mode',
     backupSection: 'Backup & Restore', importBackup: 'Import Backup',
     dangerSection: 'Danger Zone', clearAllData: 'Clear All Data',
-    contactAlHudaa: 'Contact Al Hudaa Program',
+    contactAlHudaa: 'Contact Al Hudaa Islamic Program',
     v13notes: 'Quran reader — Student exams — Enhanced Islamic reports — Custom icons',
     v12notes: 'English language support — Bilingual reports for parents',
     v11notes: 'Tahfidh & revision with 114 surahs — Weekly & monthly reports — Dark mode — Backup — Attendance',
@@ -699,7 +699,7 @@ thankMsg: "شكرًا لتقييمك.",
 
     // Contact (extra keys)
     contactUsTitle: 'Contact Us',
-    contactUsDesc: 'If you have a suggestion, technical issue, or special request, we\'d love to hear from Al Hudaa Program.',
+    contactUsDesc: 'If you have a suggestion, technical issue, or special request, we\'d love to hear from you.',
     teacherNameOptional: 'Teacher name (optional)',
     teacherNameContactPh: 'Enter your name',
     subject: 'Subject', message: 'Message',
@@ -722,11 +722,11 @@ thankMsg: "شكرًا لتقييمك.",
     hijriDate: 'Hijri Date', gregorianDate: 'Gregorian Date',
 
     // About
-    aboutTitle: 'Al Hudaa Program | برنامج الهدى', aboutSub: 'برنامج الهدى',
+    aboutTitle: 'Al Hudaa Islamic Program | برنامج الهدى الإسلامي', aboutSub: 'برنامج الهدى الإسلامي',
     aboutDesc: 'Designed to help Quran teachers track student progress, record daily memorization & revision, and send reports to parents.',
     aboutDescEn: 'تطبيق إدارة حلقات التحفيظ مصمم لمساعدة المعلمين في متابعة بيانات الطلاب.',
     whatsNew: 'What\'s New',
-    footer: 'Developed by Al Hudaa Program',
+    footer: 'Developed and operated by Al Hudaa Islamic Program',
 
     // Reports
     rptWeekly: 'Weekly Report', rptMonthly: 'Monthly Report',
@@ -735,7 +735,7 @@ thankMsg: "شكرًا لتقييمك.",
     rptRating: 'Rating:', rptMurajaah: 'Revision:', rptMurajaahErrors: 'errors:',
     rptTotalErrors: 'Total tahfidh errors:', rptDays: 'Days recorded:',
     rptAbsences: 'Absences:', rptLate: 'Late:',
-    rptErrorsSuffix: 'errors', rptSignature: '— Tahfidh Tracker | Al Hudaa Program',
+    rptErrorsSuffix: 'errors', rptSignature: '— Tahfidh Tracker | Al Hudaa Islamic Program',
 
     noExportData: 'No data to export',
 
@@ -755,7 +755,7 @@ thankMsg: "شكرًا لتقييمك.",
     rptFrom: 'From',
     rptTo: 'to',
     rptWeeklyRating: 'Weekly Rating:',
-    rptClosing: 'Alhamdulillah, the student is showing good effort. We ask Allah to bless his learning and make him among Ahlul-Qur\'an.',
+    rptClosing: 'We ask Allah to bless the student\'s learning and grant them steadfastness.',
     rptBarakallah: 'Barakallahu feekum.',
     rptClassName: '—',
 
@@ -783,8 +783,8 @@ thankMsg: "شكرًا لتقييمك.",
     revision: 'Revision',
 
     // Theme Picker
-    themeSection: 'App Background',
-    themeNone: 'None', themeGreen: 'Green', themePink: 'Pink', themePurple: 'Purple', themeArabic: 'Arabic Patterns',
+    themeSection: 'App Accent Theme',
+    themeNone: 'Default', themeNavy: 'Navy', themeSage: 'Sage', themeSlate: 'Slate', themeRose: 'Rose', themeGreen: 'Sage', themePink: 'Rose', themePurple: 'Slate', themeArabic: 'Arabic Patterns',
     themeFlower: 'Flowers', themeBg: 'Full Background',
 
     // Share
@@ -945,13 +945,13 @@ thankMsg: "Thank you for your rating.",
     addStudentBtnLabel: 'Add Student',
     privacyTermsTitle: 'Terms of Use & Privacy Policy',
     privacyTermsSub: 'Ownership, local-only storage & backup responsibility',
-    ownedByAlhudaa: 'Owned by Alhudaa Program • مملوك لبرنامج الهدى',
+    ownedByAlhudaa: 'تطوير وتشغيل برنامج الهدى الإسلامي',
     backupBannerTitle: 'Backup Reminder',
     backupBannerDesc: 'Your records are stored locally on this device. Export a backup to keep them safe.',
     backupNowBtn: 'Export Backup',
     backupLaterBtn: 'Later',
-    cardThemeLabel: 'Class Card Theme',
-    cardThemeNone: 'None',
+    cardThemeLabel: 'Class Card Accent',
+    cardThemeNone: 'Default',
     classDaysLabel: 'Class Days',
     classDaysHint: 'Leave empty if the class meets daily',
     daySat: 'Saturday',
@@ -1077,7 +1077,7 @@ thankMsg: "Thank you for your rating.",
     appLockedTitle: 'App Locked',
     appLockedDesc: 'Use your phone passcode or biometrics to unlock Tahfidh Tracker',
     unlockWithPhoneBtn: 'Unlock with Phone Passcode',
-    contactRowSubtitle: 'Suggestions, technical issues, or inquiries for Alhudaa Program',
+    contactRowSubtitle: 'Suggestions, technical issues, or inquiries for Al Hudaa Islamic Program',
     madrasaProfileSection: 'Madrasa / Center Profile',
     madrasaProfileDesc: 'Automatically reused in the header of official holiday notices shared with students and parents.',
     madrasaNameLabel: 'Madrasa / Center Name',
@@ -1382,8 +1382,9 @@ function applyLang() {
   });
 
   // Update all lang toggle buttons across mounted tabs while keeping globe icon
+  const globeSvg = typeof ttIcon === 'function' ? ttIcon('globe', { size: 16, style: 'margin-inline-end:4px;' }) : '';
   document.querySelectorAll('[data-lang-toggle], #langToggle').forEach(btn => {
-    btn.innerHTML = `<img src="icons/globe icon.svg" style="width:16px; height:16px; filter:brightness(0) invert(1); margin-inline-end:4px;" alt=""><span>${lang === 'ar' ? 'EN' : 'ع'}</span>`;
+    btn.innerHTML = `${globeSvg}<span>${lang === 'ar' ? 'EN' : 'ع'}</span>`;
   });
 }
 

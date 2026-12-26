@@ -24,16 +24,13 @@
       <header class="app-header">
         <button class="menu-btn"
           onclick="if(typeof navigateToTab==='function'){navigateToTab('home');}else{location.href='index.html';}"
-          title="Back" aria-label="Back"><img src="icons/back icon.svg" class="icon-back"
-            style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
+          title="Back" aria-label="Back"><span data-tt-icon="back" data-tt-size="20" data-tt-class="icon-back"></span></button>
         <div class="app-title" data-i18n="settings">الإعدادات</div>
         <div style="display:flex; gap:4px;">
           <button data-lang-toggle class="lang-switcher" onclick="toggleLang()" title="Language"
-            aria-label="Switch language"><img src="icons/globe icon.svg"
-              style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
+            aria-label="Switch language"><span data-tt-icon="globe" data-tt-size="20"></span></button>
           <button data-dark-toggle data-icon-size="20" class="lang-switcher" onclick="toggleDarkMode()"
-            title="Dark mode" aria-label="Toggle dark mode"><img src="icons/day time icon.svg"
-              style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
+            title="Dark mode" aria-label="Toggle dark mode"><span data-tt-icon="sun" data-tt-size="20"></span></button>
         </div>
       </header>
 
@@ -44,7 +41,7 @@
           <div class="section-heading" data-i18n="shareSection">شارك التطبيق</div>
           <button class="btn btn-primary btn-full" onclick="shareApp()"
             style="display:flex; align-items:center; justify-content:center; gap:8px;">
-            <img src="icons/share icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
+            <span data-tt-icon="share" data-tt-size="18"></span>
             <span data-i18n="shareBtn">مشاركة التطبيق</span>
           </button>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px; text-align:center;"
@@ -100,17 +97,11 @@
           <button type="button" id="saveMadrasaProfileBtn" class="btn btn-primary btn-full" onclick="saveSettingsMadrasaProfile()" data-i18n="saveMadrasaProfileBtn">حفظ بيانات المدرسة</button>
         </section>
 
-        <!-- Class Holidays (Dedicated Full Page) -->
-        <section class="card settings-row-card" id="classHolidaysRow" onclick="location.href='holidays.html?from=settings'">
+        <!-- Class Holidays (Dedicated Full Page — Semantic Link) -->
+        <a href="holidays.html?from=settings" class="card settings-row-card settings-row-link" id="classHolidaysRow">
           <div style="display:flex; align-items:center; gap:14px;">
             <div class="settings-row-icon-badge" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                <line x1="16" y1="2" x2="16" y2="6" />
-                <line x1="8" y1="2" x2="8" y2="6" />
-                <line x1="3" y1="10" x2="21" y2="10" />
-              </svg>
+              <span data-tt-icon="calendar" data-tt-size="22"></span>
             </div>
             <div style="flex:1; min-width:0;">
               <div style="font-weight:900; font-size:1rem;" data-i18n="classHolidaysPageTitle">إجازات الفصل</div>
@@ -118,22 +109,16 @@
                 تسجيل وإدارة إجازات الحلقات وإرسال الإشعارات الرسمية</div>
             </div>
             <span class="settings-row-chevron" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" class="icon-back">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
+              <span data-tt-icon="chevron-right" data-tt-size="18" data-tt-class="icon-back"></span>
             </span>
           </div>
-        </section>
+        </a>
 
-        <!-- Teacher's Absence Notice (Relocated from class.html) -->
-        <section class="card settings-row-card" id="teacherAbsenceRow" onclick="location.href='teacher-absence.html?from=settings'">
+        <!-- Teacher's Absence Notice (Semantic Link) -->
+        <a href="teacher-absence.html?from=settings" class="card settings-row-card settings-row-link" id="teacherAbsenceRow">
           <div style="display:flex; align-items:center; gap:14px;">
             <div class="settings-row-icon-badge" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              </svg>
+              <span data-tt-icon="shield" data-tt-size="22"></span>
             </div>
             <div style="flex:1; min-width:0;">
               <div style="font-weight:900; font-size:1rem;" data-i18n="teacherAbsenceSectionTitle">إشعار اعتذار المعلم</div>
@@ -141,35 +126,34 @@
                 إنشاء وإرسال إشعارات اعتذار المعلم وحماية سجل الحضور</div>
             </div>
             <span class="settings-row-chevron" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" class="icon-back">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
+              <span data-tt-icon="chevron-right" data-tt-size="18" data-tt-class="icon-back"></span>
             </span>
           </div>
-        </section>
+        </a>
 
-        <!-- Background Theme -->
+        <!-- Accent Bar Theme (Solid Institutional Swatches, Zero Wallpapers) -->
         <section class="card">
-          <div style="font-weight:900; font-size:1rem; margin-bottom:12px;" data-i18n="themeSection">خلفية التطبيق</div>
+          <div style="font-weight:900; font-size:1rem; margin-bottom:12px;" data-i18n="themeSection">لون السمة</div>
           <div class="theme-grid">
-            <button class="theme-btn" data-theme="none" onclick="setTheme('none')">
-              <div class="theme-preview"
-                style="background-image: radial-gradient(circle, rgba(183,144,46,0.18) 2px, transparent 2px); background-size: 24px 24px;">
-              </div>
-              <div class="theme-label" data-i18n="themeNone">بلا خلفية</div>
+            <button type="button" class="theme-btn" data-theme="none" onclick="setTheme('none')">
+              <div class="theme-preview"><div class="theme-swatch-bar theme-swatch--none"></div></div>
+              <div class="theme-label" data-i18n="themeNone">افتراضي</div>
             </button>
-            <button class="theme-btn" data-theme="green" onclick="setTheme('green')">
-              <div class="theme-preview" style="background-image: url('themes/green_theme.png');"></div>
-              <div class="theme-label" data-i18n="themeGreen">أخضر</div>
+            <button type="button" class="theme-btn" data-theme="navy" onclick="setTheme('navy')">
+              <div class="theme-preview"><div class="theme-swatch-bar theme-swatch--navy"></div></div>
+              <div class="theme-label" data-i18n="themeNavy">كحلي</div>
             </button>
-            <button class="theme-btn" data-theme="pink" onclick="setTheme('pink')">
-              <div class="theme-preview" style="background-image: url('themes/Pink_theme.png');"></div>
-              <div class="theme-label" data-i18n="themePink">وردي</div>
+            <button type="button" class="theme-btn" data-theme="sage" onclick="setTheme('sage')">
+              <div class="theme-preview"><div class="theme-swatch-bar theme-swatch--sage"></div></div>
+              <div class="theme-label" data-i18n="themeSage">زمردي</div>
             </button>
-            <button class="theme-btn" data-theme="purple" onclick="setTheme('purple')">
-              <div class="theme-preview" style="background-image: url('themes/puple_theme.png');"></div>
-              <div class="theme-label" data-i18n="themePurple">بنفسجي</div>
+            <button type="button" class="theme-btn" data-theme="slate" onclick="setTheme('slate')">
+              <div class="theme-preview"><div class="theme-swatch-bar theme-swatch--slate"></div></div>
+              <div class="theme-label" data-i18n="themeSlate">رمادي</div>
+            </button>
+            <button type="button" class="theme-btn" data-theme="rose" onclick="setTheme('rose')">
+              <div class="theme-preview"><div class="theme-swatch-bar theme-swatch--rose"></div></div>
+              <div class="theme-label" data-i18n="themeRose">وردي</div>
             </button>
           </div>
         </section>
@@ -177,12 +161,7 @@
         <!-- App Lock (Device Passcode / Biometrics Only) -->
         <section class="card" id="appLockCard">
           <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-              style="color:var(--color-primary); flex-shrink:0;">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
+            <span data-tt-icon="lock" data-tt-size="20" style="color:var(--text-brand); display:inline-flex; flex-shrink:0;"></span>
             <div style="font-weight:900; font-size:1rem;" data-i18n="appLockSectionTitle">قفل التطبيق — قفل الهاتف</div>
           </div>
           <div class="tt-pin-toggle-row">
@@ -207,7 +186,7 @@
           </div>
           <button class="btn btn-primary btn-full" onclick="exportDB()"
             style="margin-bottom:10px; display:flex; align-items:center; justify-content:center; gap:8px;">
-            <img src="icons/download icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
+            <span data-tt-icon="download" data-tt-size="18"></span>
             <span data-i18n="exportData">تصدير البيانات (JSON)</span>
           </button>
           <div class="form-group" style="margin-bottom:0;">
@@ -226,7 +205,7 @@
           <div class="section-heading" data-i18n="dangerSection">خطر</div>
           <button class="btn btn-danger-soft btn-full" onclick="clearAllData()"
             style="font-weight:700; display:flex; align-items:center; justify-content:center; gap:8px;">
-            <img src="icons/delete icon.svg" style="width:18px; height:18px;" alt="">
+            <span data-tt-icon="trash" data-tt-size="18"></span>
             <span data-i18n="clearAllData">مسح جميع البيانات</span>
           </button>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px; text-align:center;"
@@ -240,28 +219,22 @@
           <button type="button" id="contactRowTrigger" class="settings-row-header" aria-expanded="false"
             aria-controls="contactExpandBody" onclick="toggleContactSection()">
             <div class="settings-row-icon-badge" aria-hidden="true">
-              <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-              </svg>
+              <span data-tt-icon="message" data-tt-size="22"></span>
             </div>
             <div style="flex:1; min-width:0;">
               <div style="font-weight:900; font-size:1rem;" data-i18n="contactSection">التواصل</div>
               <div style="font-size:0.8rem; color:var(--text-muted); margin-top:3px;" data-i18n="contactRowSubtitle">
-                اقتراح، مشكلة تقنية، أو استفسار لفريق برنامج الهدى</div>
+                اقتراح، مشكلة تقنية، أو استفسار لفريق برنامج الهدى الإسلامي</div>
             </div>
             <span class="settings-row-chevron" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" class="icon-back">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
+              <span data-tt-icon="chevron-right" data-tt-size="18" data-tt-class="icon-back"></span>
             </span>
           </button>
 
           <div id="contactExpandBody" class="settings-collapsible-body" style="display:none;" hidden>
             <p style="color:var(--text-muted); line-height:1.7; margin-bottom:12px; font-size:0.85rem;"
               data-i18n="contactUsDesc">
-              إذا كان لديك اقتراح، مشكلة تقنية، أو طلب خاص، يسعدنا تواصلك مع برنامج الهدى.
+              إذا كان لديك اقتراح، مشكلة تقنية، أو طلب خاص، يسعدنا تواصلك مع برنامج الهدى الإسلامي.
             </p>
             <div class="form-group">
               <label class="form-label" data-i18n="teacherNameOptional">اسم المعلم (اختياري)</label>
@@ -289,8 +262,7 @@
                 placeholder="اكتب رسالتك هنا..."></textarea>
             </div>
             <button id="contactSubmitBtn" class="btn btn-primary btn-full" onclick="sendContactMessage()"
-              style="display:flex; align-items:center; justify-content:center; gap:8px;"><img src="icons/send icon.svg"
-                style="width:18px; height:18px; filter:brightness(0) invert(1);" alt=""><span
+              style="display:flex; align-items:center; justify-content:center; gap:8px;"><span data-tt-icon="send" data-tt-size="18"></span><span
                 data-i18n="sendMessage">إرسال الرسالة</span></button>
             <p style="font-size:0.82rem; color:var(--text-muted); margin-top:10px; text-align:center; line-height:1.6;"
               data-i18n="contactDirectNote">
@@ -302,59 +274,32 @@
           </div>
         </section>
 
-        <!-- Rate Us -->
-        <section class="card settings-row-card" id="rate" style="border-color:rgba(183,144,46,0.32);"
+        <!-- Rate Us (Semantic Button) -->
+        <button type="button" class="card settings-row-card settings-row-btn" id="rate" style="border-color:rgba(179,139,45,0.36);"
           onclick="openRateModal()">
           <div style="display:flex; align-items:center; gap:14px;">
             <div class="settings-row-icon-badge" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="#C59B27" stroke="#C59B27" stroke-width="1.8"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon
-                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg>
+              <span data-tt-icon="star-filled" data-tt-size="24"></span>
             </div>
             <div style="flex:1; min-width:0;">
               <div style="font-weight:900; font-size:1rem;" id="rateCardTitle" data-i18n="rateCardTitle">قيّم التطبيق
               </div>
               <div style="font-size:0.8rem; color:var(--text-muted); margin-top:3px;" id="rateCardSubtitle"
                 data-i18n="rateCardSubtitle">ساعدنا في تحسين Tahfidh Tracker</div>
-              <div style="margin-top:5px; display:inline-flex; align-items:center; gap:3px; color:#C59B27;"
+              <div style="margin-top:5px; display:inline-flex; align-items:center; gap:3px; color:var(--brand-gold);"
                 aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="#C59B27" stroke="#C59B27" stroke-width="1.8"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <polygon
-                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="#C59B27" stroke="#C59B27" stroke-width="1.8"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <polygon
-                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="#C59B27" stroke="#C59B27" stroke-width="1.8"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <polygon
-                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="#C59B27" stroke="#C59B27" stroke-width="1.8"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <polygon
-                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="#C59B27" stroke="#C59B27" stroke-width="1.8"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <polygon
-                    points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </svg>
+                <span data-tt-icon="star-filled" data-tt-size="14"></span>
+                <span data-tt-icon="star-filled" data-tt-size="14"></span>
+                <span data-tt-icon="star-filled" data-tt-size="14"></span>
+                <span data-tt-icon="star-filled" data-tt-size="14"></span>
+                <span data-tt-icon="star-filled" data-tt-size="14"></span>
               </div>
             </div>
             <span class="settings-row-chevron" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" class="icon-back">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
+              <span data-tt-icon="chevron-right" data-tt-size="18" data-tt-class="icon-back"></span>
             </span>
           </div>
-        </section>
+        </button>
 
         <!-- What's New -->
         <section class="card">
@@ -381,14 +326,11 @@
           </div>
         </section>
 
-        <!-- Terms of Use & Privacy Policy (Immediate crisp vector shield icon matching Rating & Contact rows) -->
-        <section class="card settings-row-card" id="privacyPolicyRow" onclick="location.href='privacy.html'">
+        <!-- Terms of Use & Privacy Policy (Semantic Link) -->
+        <a href="privacy.html" class="card settings-row-card settings-row-link" id="privacyPolicyRow">
           <div style="display:flex; align-items:center; gap:14px;">
             <div class="settings-row-icon-badge" aria-hidden="true">
-              <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              </svg>
+              <span data-tt-icon="shield" data-tt-size="22"></span>
             </div>
             <div style="flex:1; min-width:0;">
               <div style="font-weight:900; font-size:1rem;" data-i18n="privacyTermsTitle">الشروط وسياسة الخصوصية</div>
@@ -396,75 +338,42 @@
                 الملكية، التخزين المحلي، ومسؤولية النسخ الاحتياطي</div>
             </div>
             <span class="settings-row-chevron" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" class="icon-back">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
+              <span data-tt-icon="chevron-right" data-tt-size="18" data-tt-class="icon-back"></span>
             </span>
           </div>
-        </section>
+        </a>
 
         <!-- About (Open Footer Section) -->
         <section class="open-section" style="text-align:center; padding:0.75rem 0.5rem 0.25rem;">
-          <img src="assets_icons/appicon.svg" alt="Al Hudaa"
-            style="width:52px; height:52px; border-radius:14px; margin-bottom:10px; box-shadow:0 2px 8px rgba(0,0,0,0.12);" />
-          <div style="font-weight:900;" data-i18n="aboutTitle">برنامج الهدى | Alhudaa Program</div>
+          <img src="assets_icons/appicon.svg" alt="Al Hudaa Islamic Program"
+            style="width:52px; height:52px; border-radius:12px; margin-bottom:10px;" />
+          <div style="font-weight:900;" data-i18n="aboutTitle">برنامج الهدى الإسلامي | Al Hudaa Islamic Program</div>
           <div style="font-size:0.82rem; color:var(--text-muted); margin-top:6px; line-height:1.6;"
             data-i18n="aboutDesc">
             تطبيق لمساعدة معلمي القرآن في متابعة بيانات الطلاب وتسجيل الحفظ والمراجعة اليومية
           </div>
-          <div style="font-size:0.78rem; font-weight:800; color:var(--color-primary); margin-top:10px;"
-            data-i18n="ownedByAlhudaa">Owned by Alhudaa Program • مملوك لبرنامج الهدى</div>
+          <div style="font-size:0.78rem; font-weight:800; color:var(--text-brand); margin-top:10px;"
+            data-i18n="ownedByAlhudaa">تطوير وتشغيل برنامج الهدى الإسلامي</div>
           <div style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">Tahfidh Tracker v1.3</div>
         </section>
 
       </main>
 
-      <footer class="branding-footer" data-i18n="ownedByAlhudaa">Owned by Alhudaa Program • مملوك لبرنامج الهدى</footer>
+      <footer class="branding-footer" data-i18n="ownedByAlhudaa">تطوير وتشغيل برنامج الهدى الإسلامي</footer>
 
       <!-- Rate Modal -->
       <div class="tt-modal" id="rateModal" role="dialog" aria-modal="true" aria-labelledby="rateModalTitle">
         <div class="tt-modal-box">
           <div class="tt-modal-header">
             <div class="tt-modal-title" id="rateModalTitle" data-i18n="rateModalTitle">قيّم Tahfidh Tracker</div>
-            <button class="tt-icon-btn" id="rateCloseBtn" type="button" aria-label="Close"><svg width="16" height="16"
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg></button>
+            <button class="tt-icon-btn" id="rateCloseBtn" type="button" aria-label="Close"><span data-tt-icon="x" data-tt-size="16"></span></button>
           </div>
           <div class="tt-stars" id="starContainer">
-            <button type="button" class="tt-star" data-value="1" aria-label="1 star"><svg width="24" height="24"
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <polygon
-                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg></button>
-            <button type="button" class="tt-star" data-value="2" aria-label="2 stars"><svg width="24" height="24"
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <polygon
-                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg></button>
-            <button type="button" class="tt-star" data-value="3" aria-label="3 stars"><svg width="24" height="24"
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <polygon
-                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg></button>
-            <button type="button" class="tt-star" data-value="4" aria-label="4 stars"><svg width="24" height="24"
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <polygon
-                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg></button>
-            <button type="button" class="tt-star" data-value="5" aria-label="5 stars"><svg width="24" height="24"
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <polygon
-                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </svg></button>
+            <button type="button" class="tt-star" data-value="1" aria-label="1 star"><span data-tt-icon="star" data-tt-size="24"></span></button>
+            <button type="button" class="tt-star" data-value="2" aria-label="2 stars"><span data-tt-icon="star" data-tt-size="24"></span></button>
+            <button type="button" class="tt-star" data-value="3" aria-label="3 stars"><span data-tt-icon="star" data-tt-size="24"></span></button>
+            <button type="button" class="tt-star" data-value="4" aria-label="4 stars"><span data-tt-icon="star" data-tt-size="24"></span></button>
+            <button type="button" class="tt-star" data-value="5" aria-label="5 stars"><span data-tt-icon="star" data-tt-size="24"></span></button>
           </div>
           <input id="rateName" class="form-input" style="margin-top:10px;" data-i18n-ph="nameOptionalPh"
             placeholder="الاسم (اختياري)" />
@@ -480,12 +389,7 @@
       <!-- Thank You Modal -->
       <div class="tt-modal" id="thankYouModal" role="dialog" aria-modal="true" aria-labelledby="thankYouTitle">
         <div class="tt-modal-box tt-thanks">
-          <div class="tt-thanks-icon" style="color:#C59B27;"><svg width="40" height="40" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-              aria-hidden="true">
-              <path
-                d="M12 3l1.91 5.81a2 2 0 0 0 1.28 1.28L21 12l-5.81 1.91a2 2 0 0 0-1.28 1.28L12 21l-1.91-5.81a2 2 0 0 0-1.28-1.28L3 12l5.81-1.91a2 2 0 0 0 1.28-1.28L12 3z" />
-            </svg></div>
+          <div class="tt-thanks-icon" style="color:var(--status-success-fg);"><span data-tt-icon="check-circle" data-tt-size="36"></span></div>
           <div class="tt-modal-title" id="thankYouTitle" data-i18n="thankTitle">شكرًا لك!</div>
           <div id="thankYouStars" class="tt-thanks-stars"></div>
           <p id="thankYouMessage" data-i18n="thankMsg">شكرًا لتقييمك.</p>

@@ -147,15 +147,13 @@ function setTextSafe(id, text) {
 
 function buildStarSvg(filled, size) {
   const s = size || 24;
-  const fill = filled ? '#C59B27' : 'none';
-  const stroke = filled ? '#C59B27' : 'currentColor';
-  return (
-    '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" ' +
-    'fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.9" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>' +
-    '</svg>'
-  );
+  if (typeof ttIcon === 'function') {
+    return ttIcon(filled ? 'star-filled' : 'star', {
+      size: s,
+      style: filled ? 'color:#C59B27;' : 'color:currentColor;'
+    });
+  }
+  return '';
 }
 
 function toggleContactSection(forceOpen) {

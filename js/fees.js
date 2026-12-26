@@ -431,7 +431,7 @@
     // ── Summary card ──
     const safeCurrency = escapeHtml(currency);
     html += `
-      <section id="feesStudentSummary" class="card" style="background:${hasBalance ? 'linear-gradient(135deg,#7F1D1D,#DC2626)' : 'var(--grad-navy-primary)'}; color:#fff; border:${hasBalance ? 'none' : '1px solid rgba(183,144,46,0.35)'};">
+      <section id="feesStudentSummary" class="card" style="background:${hasBalance ? '#9E2626' : 'var(--brand-navy)'}; color:#fff; border:${hasBalance ? '1px solid #9E2626' : '1px solid rgba(179,139,45,0.35)'};">
         <div style="font-size:0.85rem; opacity:0.9; margin-bottom:4px;">${isAr ? 'سجل رسوم' : 'Fee Record'} — ${escapeHtml(_student.name)}</div>
         <div style="font-size:0.82rem; opacity:0.8; margin-bottom:14px;">${escapeHtml(_halaqah.name)}</div>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; text-align:center;">

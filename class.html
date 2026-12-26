@@ -11,307 +11,28 @@
   <link rel="stylesheet" href="css/style.css" />
   <link rel="icon" type="image/png" sizes="64x64" href="assets_icons/appicon-64.png" />
   <link rel="manifest" href="manifest.json" />
-  <style>
-    /* ── Decluttered Top App Header ── */
-    .class-app-header {
-      padding: 10px 8px;
-      padding-top: calc(10px + env(safe-area-inset-top, 0px));
-      gap: 4px;
-    }
-
-    .hdr-ghost-btn {
-      background: transparent;
-      border: none;
-      color: #fff;
-      min-width: 44px;
-      height: 44px;
-      padding: 0 6px;
-      border-radius: 12px;
-      font-family: inherit;
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      -webkit-tap-highlight-color: transparent;
-      transition: background-color 0.18s ease, transform 0.14s ease;
-    }
-
-    .hdr-ghost-btn:hover {
-      background: rgba(255, 255, 255, 0.12);
-    }
-
-    .hdr-ghost-btn:active {
-      background: rgba(255, 255, 255, 0.22);
-      transform: scale(0.94);
-    }
-
-    .class-header-trigger {
-      flex: 1;
-      min-width: 0;
-      min-height: 44px;
-      background: transparent;
-      border: none;
-      color: #fff;
-      border-radius: 12px;
-      padding: 4px 6px;
-      cursor: pointer;
-      text-align: center;
-      display: inline-flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      font-family: inherit;
-      -webkit-tap-highlight-color: transparent;
-      transition: background-color 0.18s ease, transform 0.14s ease;
-    }
-
-    .class-header-trigger:hover {
-      background: rgba(255, 255, 255, 0.1);
-    }
-
-    .class-header-trigger:active {
-      background: rgba(255, 255, 255, 0.18);
-      transform: scale(0.98);
-    }
-
-    .class-header-title-row {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      max-width: 100%;
-    }
-
-    .class-header-name {
-      font-size: clamp(0.94rem, 4vw, 1.12rem);
-      font-weight: 800;
-      line-height: 1.25;
-      letter-spacing: 0.1px;
-      white-space: normal;
-      word-break: break-word;
-    }
-
-    .class-header-chevron {
-      color: var(--color-secondary);
-      opacity: 1;
-      flex-shrink: 0;
-      margin-top: 1px;
-    }
-
-    .class-header-teacher {
-      font-size: 0.76rem;
-      opacity: 0.86;
-      line-height: 1.25;
-      max-width: 100%;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* ── Clean Light Student Count & Reports Summary Card ── */
-    .class-summary-card {
-      background: var(--color-surface);
-      border: 1px solid rgba(15, 23, 42, 0.08);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-      padding: 0.85rem 0.95rem 0.8rem;
-      margin-bottom: 0.85rem;
-    }
-
-    html.dark .class-summary-card {
-      background: var(--card-bg);
-      border-color: rgba(255, 255, 255, 0.08);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
-    }
-
-    .summary-top-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .summary-count-label {
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: var(--text-muted);
-    }
-
-    .summary-count-value {
-      font-size: 1.75rem;
-      font-weight: 900;
-      line-height: 1.1;
-      color: var(--color-primary);
-      margin-top: 1px;
-    }
-
-    html.dark .summary-count-value {
-      color: #F7F0E7;
-    }
-
-    .summary-icon-badge {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: rgba(183, 144, 46, 0.14);
-      border: 1px solid rgba(183, 144, 46, 0.25);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    html.dark .summary-icon-badge {
-      background: rgba(183, 144, 46, 0.18);
-      border-color: rgba(183, 144, 46, 0.32);
-    }
-
-    .summary-icon-badge img {
-      width: 20px;
-      height: 20px;
-      /* Antique Gold (#B7902E) icon tint */
-      filter: brightness(0) saturate(100%) invert(56%) sepia(56%) saturate(560%) hue-rotate(8deg) brightness(95%) contrast(90%);
-    }
-
-    html.dark .summary-icon-badge img {
-      filter: brightness(0) saturate(100%) invert(66%) sepia(52%) saturate(560%) hue-rotate(6deg) brightness(98%) contrast(92%);
-    }
-
-    .summary-actions-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--color-border-subtle);
-    }
-
-    html.dark .summary-actions-row {
-      border-top-color: var(--border);
-    }
-
-    .summary-pill-btn {
-      flex: 1;
-      min-width: 0;
-      min-height: 44px;
-      border-radius: 11px;
-      padding: 6px 4px;
-      font-family: inherit;
-      font-size: 0.72rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      -webkit-tap-highlight-color: transparent;
-      transition: background-color 0.16s ease, transform 0.14s ease, border-color 0.16s ease;
-    }
-
-    .summary-pill-btn:active {
-      transform: scale(0.96);
-    }
-
-    .summary-pill-btn img {
-      width: 14px;
-      height: 14px;
-      flex-shrink: 0;
-    }
-
-    html[lang="en"] .summary-pill-btn {
-      font-size: 0.68rem;
-      gap: 3px;
-      padding: 6px 3px;
-    }
-
-    html[lang="en"] .summary-pill-btn img {
-      width: 13px;
-      height: 13px;
-    }
-
-    .summary-pill-weekly {
-      background: var(--status-warn-bg);
-      color: var(--status-warn-fg);
-      border: 1px solid rgba(138, 75, 8, 0.30);
-    }
-
-    .summary-pill-weekly:hover {
-      background: rgba(180, 83, 9, 0.18);
-    }
-
-    html.dark .summary-pill-weekly {
-      background: var(--status-warn-bg);
-      color: var(--status-warn-fg);
-      border-color: rgba(252, 211, 77, 0.38);
-    }
-
-    .summary-pill-monthly {
-      background: rgba(12, 45, 84, 0.08);
-      color: var(--color-primary);
-      border: 1px solid rgba(12, 45, 84, 0.2);
-    }
-
-    .summary-pill-monthly:hover {
-      background: rgba(12, 45, 84, 0.14);
-    }
-
-    html.dark .summary-pill-monthly {
-      background: rgba(22, 72, 117, 0.42);
-      color: #F7F0E7;
-      border-color: rgba(183, 144, 46, 0.35);
-    }
-
-    .summary-pill-excel {
-      background: rgba(183, 144, 46, 0.08);
-      color: var(--color-primary);
-      border: 1px solid rgba(183, 144, 46, 0.34);
-    }
-
-    .summary-pill-excel:hover {
-      background: rgba(183, 144, 46, 0.15);
-    }
-
-    html.dark .summary-pill-excel {
-      background: rgba(183, 144, 46, 0.14);
-      color: #F7F0E7;
-      border-color: rgba(183, 144, 46, 0.34);
-    }
-
-    html.dark .summary-pill-btn img {
-      filter: brightness(0) invert(1);
-      opacity: 0.9;
-    }
-  </style>
 </head>
 <body translate="no" class="notranslate">
 
 <header class="app-header class-app-header">
   <button type="button" class="hdr-ghost-btn" onclick="location.href='index.html'" title="Back" aria-label="Back">
-    <img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back">
+    <span data-tt-icon="back" data-tt-size="20" data-tt-class="icon-back"></span>
   </button>
 
   <button type="button" id="classHeaderBtn" class="class-header-trigger" title="Class Settings & Holidays">
     <span class="class-header-title-row">
       <span id="className" class="class-header-name"></span>
-      <svg class="class-header-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="6 9 12 15 18 9"></polyline>
-      </svg>
+      <span class="class-header-chevron" data-tt-icon="chevron-down" data-tt-size="16"></span>
     </span>
     <span class="class-header-teacher"><span data-i18n="teacherLabel">المعلم:</span> <span id="teacherName"></span></span>
   </button>
 
   <div style="display:flex; align-items:center; gap:0; flex-shrink:0;">
     <button type="button" id="langToggle" data-lang-toggle class="hdr-ghost-btn" onclick="toggleLang(); location.reload();" title="Language" aria-label="Language">
-      <img src="icons/globe icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="Language">
+      <span data-tt-icon="globe" data-tt-size="18"></span>
     </button>
     <button type="button" id="darkToggle" data-dark-toggle data-icon-size="20" class="hdr-ghost-btn" onclick="toggleDarkMode()" aria-label="Toggle theme">
-      <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+      <span data-tt-icon="sun" data-tt-size="20"></span>
     </button>
   </div>
 </header>
@@ -326,21 +47,21 @@
         <div id="studentCount" class="summary-count-value">0</div>
       </div>
       <div class="summary-icon-badge" aria-hidden="true">
-        <img src="icons/students icon.svg" alt="">
+        <span data-tt-icon="users" data-tt-size="20"></span>
       </div>
     </div>
 
     <div class="summary-actions-row">
       <button type="button" id="weeklyReportBtn" class="summary-pill-btn summary-pill-weekly">
-        <img src="icons/calendar icon.svg" alt="">
+        <span data-tt-icon="calendar" data-tt-size="15"></span>
         <span data-i18n="weeklyReport">تقرير أسبوعي</span>
       </button>
       <button type="button" id="monthlyReportBtn" class="summary-pill-btn summary-pill-monthly">
-        <img src="icons/calendar icon.svg" alt="">
+        <span data-tt-icon="calendar" data-tt-size="15"></span>
         <span data-i18n="monthlyReport">تقرير شهري</span>
       </button>
       <button type="button" id="exportBtn" class="summary-pill-btn summary-pill-excel">
-        <img src="icons/excel icon.svg" alt="">
+        <span data-tt-icon="spreadsheet" data-tt-size="15"></span>
         <span data-i18n="exportExcel">تصدير Excel</span>
       </button>
     </div>
@@ -372,7 +93,7 @@
   <div id="studentsContainer"></div>
 </main>
 
-<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+<footer class="branding-footer" data-i18n="footer">تطوير وتشغيل برنامج الهدى الإسلامي</footer>
 
 <script src="js/icons.js"></script>
 <script src="js/photo-store.js"></script>

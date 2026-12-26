@@ -16,11 +16,11 @@
 <body translate="no" class="notranslate">
 
 <header class="app-header">
-  <button class="menu-btn" onclick="history.back()" title="Back" aria-label="Back"><img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
+  <button class="menu-btn" onclick="history.back()" title="Back" aria-label="Back"><span data-tt-icon="back" data-tt-size="20" data-tt-class="icon-back"></span></button>
   <div class="app-title" id="pageTitle" data-i18n="addStudent">إضافة طالب</div>
   <div style="display:flex; gap:4px;">
-    <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
-    <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode"><img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
+    <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language"><span data-tt-icon="globe" data-tt-size="20"></span></button>
+    <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode"><span data-tt-icon="sun" data-tt-size="20"></span></button>
   </div>
 </header>
 
@@ -34,11 +34,11 @@
       <label class="form-label" data-i18n="gender">الجنس</label>
       <div style="display:flex; gap:10px;">
         <button type="button" id="genderMale" class="btn btn-primary" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:0.6rem;" onclick="selectStudentGender('male')">
-          <img src="icons/male teacher icon.svg" style="width:24px; height:24px;" alt="">
+          <span data-tt-icon="user" data-tt-size="18"></span>
           <span data-i18n="male">ذكر</span>
         </button>
         <button type="button" id="genderFemale" class="btn btn-secondary" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:0.6rem;" onclick="selectStudentGender('female')">
-          <img src="icons/female teacher icon.svg" style="width:24px; height:24px;" alt="">
+          <span data-tt-icon="user" data-tt-size="18"></span>
           <span data-i18n="female">أنثى</span>
         </button>
       </div>
@@ -47,16 +47,16 @@
     <div class="form-group">
       <label class="form-label" data-i18n="studentPhotoLabel">صورة الطالب (اختياري)</label>
       <div style="display:flex; align-items:center; gap:14px; margin-top:6px;">
-        <img id="studentPhotoPreview" src="icons/male teacher icon.svg" alt=""
-          style="width:64px; height:64px; border-radius:50%; object-fit:cover; border:2px solid var(--border); background:var(--bg); flex-shrink:0;" />
+        <div class="class-logo-preview-wrap"><img id="studentPhotoPreview" src="" alt="" style="display:none; width:100%; height:100%; object-fit:cover;" /><span id="studentPhotoPlaceholder" data-tt-icon="user" data-tt-size="26" style="color:var(--text-brand); display:inline-flex;"></span></div>
+          <!-- student photo preview styled by .class-logo-preview-wrap -->
         <div style="display:flex; flex-direction:column; gap:8px; flex:1;">
           <label class="btn btn-secondary" for="studentPhotoInput"
             style="cursor:pointer; padding:0.4rem 1rem; font-size:0.85rem; text-align:center; display:block; margin:0;"
             data-i18n="uploadPhoto">رفع صورة</label>
           <input type="file" id="studentPhotoInput" accept="image/*" style="display:none;"
             onchange="handleStudentPhoto(this)" />
-          <button type="button" id="studentPhotoClearBtn" class="btn" onclick="clearStudentPhoto()"
-            style="display:none; padding:0.4rem 1rem; font-size:0.85rem; background:#FEE2E2; color:#DC2626; margin:0;"
+          <button type="button" id="studentPhotoClearBtn" class="btn btn-danger-soft" onclick="clearStudentPhoto()"
+            style="display:none; padding:0.4rem 1rem; font-size:0.85rem; margin:0;"
             data-i18n="removePhoto">حذف الصورة</button>
         </div>
       </div>
@@ -111,8 +111,8 @@
 
     <!-- Fee Section -->
     <div id="studentFeeSection" style="display:none; border-top:2px solid var(--border); padding-top:16px; margin-top:8px;">
-      <div style="font-size:0.95rem; font-weight:800; margin-bottom:12px; color:var(--primary); display:flex; align-items:center; gap:6px;">
-        <img src="icons/fee icon.svg" style="width:18px;height:18px;" alt="">
+      <div style="font-size:0.95rem; font-weight:800; margin-bottom:12px; color:var(--text-brand); display:flex; align-items:center; gap:6px;">
+        <span data-tt-icon="credit-card" data-tt-size="18"></span>
         <span data-i18n="feeSettingsTitle">إعدادات الرسوم</span>
       </div>
       <div class="form-group">
@@ -129,17 +129,17 @@
     </div>
 
     <button id="btnSave" class="btn btn-success btn-full" style="font-size:1.05rem; padding:0.85rem; margin-top:6px; display:flex; align-items:center; justify-content:center; gap:8px;">
-      <img src="icons/save icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+      <span data-tt-icon="save" data-tt-size="20"></span>
       <span data-i18n="saveStudent">حفظ الطالب</span>
     </button>
     <button id="btnDelete" class="btn btn-danger-soft btn-full" style="margin-top:10px; display:none; gap:8px;">
-      <img src="icons/delete icon.svg" style="width:18px; height:18px;" alt="">
+      <span data-tt-icon="trash" data-tt-size="18"></span>
       <span data-i18n="deleteStudent">حذف الطالب</span>
     </button>
   </section>
 </main>
 
-<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+<footer class="branding-footer" data-i18n="footer">تطوير وتشغيل برنامج الهدى الإسلامي</footer>
 
 <script src="js/icons.js"></script>
 <script src="js/photo-store.js"></script>

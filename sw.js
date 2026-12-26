@@ -1,5 +1,5 @@
-// Service Worker – Tahfidh Tracker v144
-const CACHE = 'tahfidh-v144';
+// Service Worker – Tahfidh Tracker v147
+const CACHE = 'tahfidh-v147';
 const AUDIO_CACHE_NAME = 'tahfidh-quran-audio-v1';
 
 // ── ESSENTIAL files only — must exist on server ───────────────────────────
@@ -123,9 +123,6 @@ const OPTIONAL = [
   'icons/salah-isha.svg',
   'icons/save icon.svg',
   'icons/certificate icon.svg',
-  'themes/Pink_theme.png',
-  'themes/green_theme.png',
-  'themes/puple_theme.png',
   'kfgqpc_hafs_smart_data/hafs_smart_v8.json',
   'kfgqpc_hafs_smart_font/HafsSmart_08.ttf',
 ];
@@ -183,7 +180,7 @@ self.addEventListener('activate', e => {
 function isAppShell(url, req) {
   if (req.mode === 'navigate') return true;
   return /\.(html|js|css|json)$/i.test(url.pathname) &&
-         !url.pathname.includes('kfgqpc_hafs_smart_data');
+    !url.pathname.includes('kfgqpc_hafs_smart_data');
 }
 
 function offlineFallback(req) {
@@ -259,20 +256,20 @@ self.addEventListener('fetch', e => {
 
 // ── WEB PUSH & LOCAL SW NOTIFICATIONS (Merged into existing PWA Service Worker) ──
 function buildNotificationOptions(payload) {
-  const iconUrl  = new URL((payload && payload.icon)  || 'assets_icons/appicon-192.png', self.location.origin).href;
-  const badgeUrl = new URL((payload && payload.badge) || 'assets_icons/appicon-64.png',  self.location.origin).href;
+  const iconUrl = new URL((payload && payload.icon) || 'assets_icons/appicon-192.png', self.location.origin).href;
+  const badgeUrl = new URL((payload && payload.badge) || 'assets_icons/appicon-64.png', self.location.origin).href;
   const targetUrl = (payload && payload.data && payload.data.url) || (payload && payload.url) || 'index.html';
   const sentAt = (payload && typeof payload.sentAt === 'number') ? payload.sentAt : Date.now();
 
   const opts = {
-    body:      (payload && payload.body) || 'حان وقت الحلقة',
-    icon:      iconUrl,
-    badge:     badgeUrl,
-    tag:       (payload && payload.tag)  || 'tahfidh-class-reminder',
-    renotify:  payload && typeof payload.renotify === 'boolean' ? payload.renotify : true,
-    silent:    Boolean(payload && payload.silent),
+    body: (payload && payload.body) || 'حان وقت الحلقة',
+    icon: iconUrl,
+    badge: badgeUrl,
+    tag: (payload && payload.tag) || 'tahfidh-class-reminder',
+    renotify: payload && typeof payload.renotify === 'boolean' ? payload.renotify : true,
+    silent: Boolean(payload && payload.silent),
     timestamp: sentAt,
-    data:      Object.assign({}, (payload && payload.data) || {}, { url: targetUrl, sentAt: sentAt })
+    data: Object.assign({}, (payload && payload.data) || {}, { url: targetUrl, sentAt: sentAt })
   };
 
   if (payload && payload.requireInteraction) {
@@ -284,9 +281,9 @@ function buildNotificationOptions(payload) {
 self.addEventListener('push', e => {
   let payload = {
     title: 'Tahfidh Tracker',
-    body:  'حان وقت الحلقة',
-    url:   'index.html',
-    tag:   'tahfidh-class-reminder',
+    body: 'حان وقت الحلقة',
+    url: 'index.html',
+    tag: 'tahfidh-class-reminder',
     renotify: true
   };
   if (e.data) {
@@ -313,7 +310,7 @@ self.addEventListener('message', e => {
 
   if (msg.type === 'SHOW_NOTIFICATION') {
     const title = msg.title || 'Tahfidh Tracker';
-    const opts  = buildNotificationOptions(Object.assign({}, msg.options || {}, {
+    const opts = buildNotificationOptions(Object.assign({}, msg.options || {}, {
       url: (msg.options && msg.options.data && msg.options.data.url) || msg.url || 'index.html'
     }));
     const replyPort = e.ports && e.ports[0];

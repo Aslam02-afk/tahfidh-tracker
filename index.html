@@ -23,25 +23,36 @@
 <body translate="no" class="notranslate">
 
   <!-- ══════════════════════════════════════
-       SPLASH SCREEN (Seamless Handoff from Android)
+       CALM CORPORATE INTRO SCREEN (2.0s once per session, tap to dismiss)
   ══════════════════════════════════════ -->
-  <div id="splashScreen">
-    <script>
-      if (sessionStorage.getItem('splashShown')) {
-        document.getElementById('splashScreen').style.display = 'none';
-      }
-    </script>
-    <img class="splash-logo" src="assets_icons/appicon.svg" alt="Tahfidh Tracker" />
-    <div class="splash-arabic">متتبع التحفيظ</div>
-    <div class="splash-english">Tahfidh Tracker</div>
-    <div class="splash-divider"></div>
-    <div class="splash-welcome">أهلاً بك في متتبع التحفيظ</div>
-    <div class="splash-loader">
-      <div class="splash-dot"></div>
-      <div class="splash-dot"></div>
-      <div class="splash-dot"></div>
+  <div id="splashScreen" class="tt-intro-screen" role="status" aria-live="polite">
+    <div class="tt-intro-inner">
+      <img class="tt-intro-logo" src="assets_icons/appicon.svg" alt="Tahfidh Tracker" />
+      <div class="tt-intro-primary" id="introPrimaryTitle">متتبع التحفيظ</div>
+      <div class="tt-intro-secondary" id="introSecondaryTitle">Tahfidh Tracker</div>
+      <div class="tt-intro-rule" aria-hidden="true"></div>
+      <div class="tt-intro-attribution splash-dev" id="introAttribution" data-i18n="ownedByAlhudaa">تطوير وتشغيل برنامج الهدى الإسلامي</div>
     </div>
-    <div class="splash-dev">Developed by Al Hudaa Program</div>
+    <script>
+      (function () {
+        var el = document.getElementById('splashScreen');
+        if (!el) return;
+        if (sessionStorage.getItem('tt_intro_shown')) {
+          el.style.display = 'none';
+          el.setAttribute('aria-hidden', 'true');
+          return;
+        }
+        var isEn = localStorage.getItem('appLang') === 'en';
+        el.setAttribute('dir', isEn ? 'ltr' : 'rtl');
+        el.setAttribute('lang', isEn ? 'en' : 'ar');
+        var p = document.getElementById('introPrimaryTitle');
+        var s = document.getElementById('introSecondaryTitle');
+        var a = document.getElementById('introAttribution');
+        if (p) p.textContent = isEn ? 'Tahfidh Tracker' : 'متتبع التحفيظ';
+        if (s) s.textContent = isEn ? 'متتبع التحفيظ' : 'Tahfidh Tracker';
+        if (a) a.textContent = isEn ? 'Developed and operated by Al Hudaa Islamic Program' : 'تطوير وتشغيل برنامج الهدى الإسلامي';
+      })();
+    </script>
   </div>
 
   <!-- ══════════════════════════════════════
@@ -51,14 +62,14 @@
     <div id="tab-home" class="app-tab-view active" data-tab="home">
       <header class="app-header">
         <button id="langToggle" data-lang-toggle class="lang-switcher" onclick="toggleLang()" title="Language" aria-label="Switch language">
-          <img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language">
+          <span data-tt-icon="globe" data-tt-size="20"></span>
         </button>
         <div style="text-align:center;">
           <div class="app-title" data-i18n="appTitle">متتبع التحفيظ</div>
           <div style="font-size:0.75rem; opacity:0.85;" data-i18n="appSub">نظام إدارة التحفيظ</div>
         </div>
         <button id="darkToggle" data-dark-toggle data-icon-size="20" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode">
-          <img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+          <span data-tt-icon="sun" data-tt-size="20"></span>
         </button>
       </header>
 
@@ -84,7 +95,7 @@
         <h2 style="margin-bottom:16px; font-size:1rem; color:var(--text-muted);" data-i18n="classes">الحلقات</h2>
         <div id="classesContainer"></div>
         <button class="btn btn-success btn-full" onclick="goToAddClass()" style="margin-top:4px; padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:8px;">
-          <img src="icons/add icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="">
+          <span data-tt-icon="plus" data-tt-size="20"></span>
           <span data-i18n="addNewClass">إضافة حلقة جديدة</span>
         </button>
       </main>
@@ -93,8 +104,7 @@
         <div id="watermark" style="
           font-size: 0.72rem;
           color: var(--text-muted);
-          opacity: 0.7;
-          letter-spacing: 0.5px;
+          opacity: 0.75;
           padding: 0.5rem 0 1rem;
         "></div>
       </footer>
@@ -102,10 +112,10 @@
       <!-- Rate Prompt Modal -->
       <div class="tt-modal" id="ratePromptModal" role="dialog" aria-modal="true" aria-label="Rate Tahfidh Tracker" onclick="if(event.target===this) document.getElementById('ratePromptModal').classList.remove('show')">
         <div class="tt-modal-box" style="text-align:center; max-width:360px;">
-          <div style="margin-bottom:8px;">
-            <img src="icons/star-gold icon.svg" style="width:52px; height:52px;" alt="Star">
+          <div style="margin-bottom:8px; color:var(--brand-gold); display:flex; justify-content:center;">
+            <span data-tt-icon="star-filled" data-tt-size="44"></span>
           </div>
-          <div style="font-size:1.1rem; font-weight:900; color:var(--primary); margin-bottom:6px;" data-i18n="ratePromptTitle">
+          <div style="font-size:1.1rem; font-weight:900; color:var(--text-brand); margin-bottom:6px;" data-i18n="ratePromptTitle">
             هل أعجبك التطبيق؟
           </div>
           <div style="font-size:0.82rem; color:var(--text-muted); line-height:1.6; margin:10px 0 18px;" data-i18n="ratePromptDesc">
@@ -118,7 +128,7 @@
             </button>
             <button class="btn btn-primary" style="flex:1; display:flex; align-items:center; justify-content:center; gap:6px;"
               onclick="document.getElementById('ratePromptModal').classList.remove('show'); if(typeof navigateToTab==='function'){navigateToTab('settings','#rate');}else{location.href='settings.html#rate';}">
-              <img src="icons/star-gold icon.svg" style="width:18px; height:18px; filter:brightness(0) invert(1);" alt="">
+              <span data-tt-icon="star-filled" data-tt-size="16"></span>
               <span data-i18n="rateNow">تقييم</span>
             </button>
           </div>
@@ -137,22 +147,44 @@
   <script src="js/nav.js"></script>
   <script src="js/home.js"></script>
   <script>
-    // ── Splash screen — seamless handoff from Android (show once per session) ──
     (function () {
-      const splash = document.getElementById('splashScreen');
-      if (!splash || splash.style.display === 'none') return;
+      var intro = document.getElementById('splashScreen');
+      if (!intro || intro.style.display === 'none') return;
 
-      sessionStorage.setItem('splashShown', '1');
+      var isEn = localStorage.getItem('appLang') === 'en';
+      var primaryEl = document.getElementById('introPrimaryTitle');
+      var secondaryEl = document.getElementById('introSecondaryTitle');
+      var attrEl = document.getElementById('introAttribution');
+      if (primaryEl) primaryEl.textContent = isEn ? 'Tahfidh Tracker' : 'متتبع التحفيظ';
+      if (secondaryEl) secondaryEl.textContent = isEn ? 'متتبع التحفيظ' : 'Tahfidh Tracker';
+      if (attrEl) {
+        attrEl.textContent = isEn
+          ? 'Developed and operated by Al Hudaa Islamic Program'
+          : 'تطوير وتشغيل برنامج الهدى الإسلامي';
+      }
 
-      const SPLASH_DURATION = 2200;
-      const FADE_DURATION   = 500;
+      sessionStorage.setItem('tt_intro_shown', '1');
 
-      setTimeout(function () {
-        splash.classList.add('hide');
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var VISIBLE_MS = reducedMotion ? 600 : 1900;
+      var FADE_MS = reducedMotion ? 200 : 400;
+      var dismissed = false;
+      var showTimer = null;
+
+      function dismissIntro() {
+        if (dismissed) return;
+        dismissed = true;
+        if (showTimer) clearTimeout(showTimer);
+        intro.classList.add('hide');
+        intro.setAttribute('aria-hidden', 'true');
         setTimeout(function () {
-          splash.style.display = 'none';
-        }, FADE_DURATION);
-      }, SPLASH_DURATION);
+          intro.style.display = 'none';
+        }, FADE_MS);
+      }
+
+      intro.addEventListener('click', dismissIntro, { once: true });
+      intro.addEventListener('touchstart', dismissIntro, { once: true, passive: true });
+      showTimer = setTimeout(dismissIntro, VISIBLE_MS);
     })();
   </script>
 

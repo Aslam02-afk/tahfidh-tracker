@@ -16,11 +16,11 @@
 <body translate="no" class="notranslate">
 
 <header class="app-header">
-  <button class="menu-btn" onclick="history.back()" title="Back" aria-label="Back"><img src="icons/back icon.svg" class="icon-back" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Back"></button>
+  <button class="menu-btn" onclick="history.back()" title="Back" aria-label="Back"><span data-tt-icon="back" data-tt-size="20" data-tt-class="icon-back"></span></button>
   <div class="app-title" data-i18n="studentDetail">بيانات الطالب</div>
   <div style="display:flex; gap:4px;">
-    <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language"><img src="icons/globe icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt="Language"></button>
-    <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode"><img src="icons/day time icon.svg" style="width:20px; height:20px; filter:brightness(0) invert(1);" alt=""></button>
+    <button id="langToggle" class="lang-switcher" onclick="toggleLang(); location.reload();" title="Language" aria-label="Switch language"><span data-tt-icon="globe" data-tt-size="20"></span></button>
+    <button id="darkToggle" class="lang-switcher" onclick="toggleDarkMode()" title="Dark mode" aria-label="Toggle dark mode"><span data-tt-icon="sun" data-tt-size="20"></span></button>
   </div>
 </header>
 
@@ -36,19 +36,19 @@
 
       <button class="btn btn-primary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:10px;"
         onclick="submitReportFormat('pdf')">
-        <img src="icons/printer icon.svg" style="width:24px; height:24px; filter:brightness(0) invert(1);" alt="">
+        <span data-tt-icon="printer" data-tt-size="20"></span>
         <span data-i18n="reportFmtPdf">PDF احترافي</span>
       </button>
 
       <button class="btn btn-secondary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:10px;"
         onclick="submitReportFormat('img')">
-        <img src="icons/image icon.svg" style="width:24px; height:24px; filter:brightness(0) invert(1);" alt="">
-        <span data-i18n="reportFmtImg">صورة للمشاركة</span>
+        <span data-tt-icon="image" data-tt-size="20"></span>
+        <span data-i18n="reportFmtImg">صورة (PNG)</span>
       </button>
 
       <button class="btn btn-secondary btn-full" style="padding:0.85rem; font-size:1rem; display:flex; align-items:center; justify-content:center; gap:10px;"
         onclick="submitReportFormat('msg')">
-        <img src="icons/whatsapp icon.svg" style="width:24px; height:24px; filter:brightness(0) invert(1);" alt="">
+        <span data-tt-icon="message" data-tt-size="20"></span>
         <span data-i18n="reportFmtMsg">رسالة واتساب</span>
       </button>
 
@@ -58,7 +58,7 @@
   </div>
 </div>
 
-<footer class="branding-footer" data-i18n="footer">Made by Al Hudaa Program | صُنع بواسطة برنامج الهدى</footer>
+<footer class="branding-footer" data-i18n="footer">تطوير وتشغيل برنامج الهدى الإسلامي</footer>
 
 <script src="js/icons.js"></script>
 <script src="js/photo-store.js"></script>
